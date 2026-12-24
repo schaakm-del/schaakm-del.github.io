@@ -7,6 +7,7 @@
 - Offen: Merge nach `main` (erst dann ist `/geschenk/` öffentlich erreichbar), Test auf echtem iPhone
 
 **Entscheidungen**
+- Startbild zeigt nur Bilder und Geschenkwert, keine Namen darunter
 - Eine HTML-Datei ohne Build: am schnellsten zu ändern, keine Abhängigkeiten
 - Auslosung per `crypto.getRandomValues`, unabhängig von der Animation: Mitverfolgen verrät nichts
 - Vor dem Klick steht kein Geschenk im Seiteninhalt oder Browserspeicher
