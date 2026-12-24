@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dein Geschenk</title>
+<meta name="description" content="Zwei Geschenke, einmal mischen, eine Karte wählen.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#4a0e22">
+<style>
+  /* Schrift: Gloock, © 2022 The Gloock Project Authors, SIL Open Font License 1.1 (scripts.sil.org/OFL) */
+  @font-face { font-family: Gloock; src: url(gloock.woff2) format("woff2"); font-display: swap; }
+
+  :root {
+    color-scheme: dark;
+    --wine: #4a0e22;
+    --wine-light: #7c1a38;
+    --wine-dark: #2e0714;
+    --paper: #f8d9d3;
+    --paper-print: #efb9b4;
+    --cream: #fff4ea;
+    --gold: #f0bd55;
+    --gold-dark: #c98d2b;
+    --gap: 16px;
+    --vh: 1vh;
+    /* Kartenbreite: zwei nebeneinander, begrenzt durch Fensterbreite und -höhe */
+    --w: max(130px, min(50vw - 24px, 320px, (100 * var(--vh) - 340px) * .75));
+    /* Breite der gewählten Karte nach der Enthüllung */
+    --w-big: max(150px, min(72vw, 350px, (100 * var(--vh) - 370px) * .75));
+  }
+  @supports (height: 1svh) { :root { --vh: 1svh; } }
+
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+
+  html { background: radial-gradient(circle at 50% 42%, var(--wine-light), var(--wine) 45%, var(--wine-dark)) fixed; }
+  body {
+    min-height: calc(100 * var(--vh));
+    padding: 20px 16px;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 22px;
+    overflow-x: clip;
+    text-align: center;
+    color: var(--cream);
+    font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+
+  h1, .name, .amount, .tag b { font-family: Gloock, Georgia, serif; font-weight: 400; }
+  h1 { font-size: clamp(26px, 8vw, 52px); line-height: 1.08; word-spacing: .08em; text-wrap: balance; outline: none; }
+  header { position: relative; z-index: 3; min-height: 66px; display: grid; align-content: end; gap: 6px; transition: opacity .3s; }
+  [data-phase=reveal] header { opacity: 0; }
+  .lead { font-size: 19px; }
+  .amount { color: var(--gold); font-size: 26px; line-height: 1.2; }
+
+  /* ---------- Karten ---------- */
+  .stage {
+    position: relative;
+    width: 100%;
+    height: calc(var(--w) * 4 / 3);
+    transition: height .7s;
+  }
+  .card {
+    --dx: calc((var(--w) + var(--gap)) / 2);
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: var(--w);
+    aspect-ratio: 3 / 4;
+    margin-left: calc(var(--w) / -2);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    perspective: 1200px;
+    transform: translateX(calc(var(--side) * var(--dx)));
+    transform-origin: 50% 100%;
+    transition: transform .7s, width .7s, margin .7s, translate .2s, filter .7s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .card:nth-child(1) { --side: -1; }
+  .card:nth-child(2) { --side: 1; }
+
+  .inner, .face { position: absolute; inset: 0; display: block; border-radius: 14px; }
+  .inner { transform-style: preserve-3d; transform: rotateY(180deg); transition: transform .8s cubic-bezier(.5, 0, .2, 1); }
+  .open .inner { transform: none; }
+  .face {
+    overflow: hidden;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    box-shadow: 0 14px 34px #1a030b99;
+  }
+  .front { background: var(--wine-dark); }
+  .front img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .back { background: var(--paper); transform: rotateY(180deg); }
+  .back svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .tag {
+    position: absolute;
+    left: 50%;
+    bottom: 9%;
+    width: 48%;
+    padding: 5% 0 6%;
+    border-radius: 10px;
+    translate: -50% 0;
+    background: var(--cream);
+    color: var(--wine);
+    box-shadow: 0 3px 8px #4a0e2255;
+    line-height: 1;
+  }
+  .tag b { display: block; font-size: calc(var(--w) * .24); }
+  [data-phase=start] .tag, [data-phase=mixing] .tag { visibility: hidden; }
+
+  /* Auswahl: beide Karten verhalten sich exakt gleich */
+  [data-phase=choose] .card { cursor: pointer; animation: sway 2.6s ease-in-out infinite; }
+  [data-phase=choose] .card:focus-visible { outline: 3px solid var(--gold); outline-offset: 6px; border-radius: 14px; }
+  @media (hover: hover) { [data-phase=choose] .card:hover { translate: 0 -10px; } }
+  @keyframes sway { 0%, 100% { rotate: -.8deg; } 50% { rotate: .8deg; } }
+
+  /* Enthüllung: gewählte Karte groß in die Mitte, die andere bleibt klein und geschlossen dahinter */
+  .stage:has(.chosen) { --w: var(--w-big); }
+  .stage:has(.chosen) .card:not(.chosen) { transform: translateX(calc(var(--side) * var(--w) * .62)) scale(.42); filter: brightness(.6); }
+  .chosen { z-index: 1; transform: none; }
+
+  /* ---------- Bereich unter den Karten ---------- */
+  footer { min-height: 150px; display: grid; align-content: start; justify-items: center; gap: 18px; }
+  .captions { display: grid; grid-template-columns: repeat(2, var(--w)); gap: var(--gap); }
+  .name { display: block; font-size: clamp(17px, 2.4vw, 23px); line-height: 1.2; }
+  .value { display: block; font-size: 15px; }
+  .value .amount { display: block; }
+  .hint { font-size: 19px; max-width: 26em; text-wrap: balance; }
+
+  .button {
+    min-height: 54px;
+    padding: 12px 30px;
+    border: 0;
+    border-radius: 27px;
+    background: var(--gold);
+    color: var(--wine-dark);
+    font: inherit;
+    font-size: 19px;
+    font-weight: 600;
+    box-shadow: 0 4px 0 var(--gold-dark);
+    cursor: pointer;
+  }
+  .button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--gold-dark); }
+  .button.quiet { min-height: 46px; padding: 10px 20px; background: none; color: var(--cream); font-size: 16px; font-weight: 500; box-shadow: inset 0 0 0 1.5px #fff4ea88; }
+  .button:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
+  .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
+
+  .confetti { position: fixed; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+  .confetti i { position: absolute; left: 50%; top: 45%; width: 9px; height: 15px; border-radius: 2px; }
+
+  /* Handy im Querformat: Karten links, Text und Knöpfe rechts */
+  @media (max-height: 480px) and (min-width: 540px) {
+    :root {
+      --w: min((100vw - 350px) / 2, (100 * var(--vh) - 48px) * .75);
+      --w-big: min(100vw - 420px, (100 * var(--vh) - 48px) * .75);
+    }
+    body { grid-template-columns: calc(2 * var(--w) + var(--gap)) minmax(0, 1fr); gap: 14px 24px; }
+    header { grid-column: 2; align-self: end; }
+    .stage { grid-column: 1; grid-row: 1 / 3; align-self: center; }
+    footer { grid-column: 2; min-height: 0; gap: 14px; }
+    .captions { grid-template-columns: 1fr 1fr; }
+    h1 { font-size: 26px; }
+    .hint { font-size: 17px; }
+    .button { padding-inline: 18px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .inner, .card, .stage, header { transition: none; }
+    [data-phase=choose] .card { animation: none; }
+  }
+</style>
+</head>
+<!-- Erst sichtbar, wenn das Skript die Karten aufgebaut hat: So läuft beim Laden keine Drehung ab. -->
+<body hidden>
+
+  <header>
+    <p class="lead" data-in="done confirm">🎁 Dein Geschenk ist:</p>
+    <h1 id="title" tabindex="-1"></h1>
+    <p class="amount" id="amount" data-in="done confirm"></p>
+  </header>
+
+  <main class="stage">
+    <!-- Beide Karten sind bis auf den Buchstaben identisch. Vorderseiten füllt das Skript. -->
+    <button class="card" type="button">
+      <span class="inner">
+        <span class="face front"></span>
+        <span class="face back"><svg aria-hidden="true"><use href="#wrapping"/></svg><span class="tag">Karte <b>A</b></span></span>
+      </span>
+    </button>
+    <button class="card" type="button">
+      <span class="inner">
+        <span class="face front"></span>
+        <span class="face back"><svg aria-hidden="true"><use href="#wrapping"/></svg><span class="tag">Karte <b>B</b></span></span>
+      </span>
+    </button>
+  </main>
+
+  <footer>
+    <div class="captions" id="captions" data-in="start"></div>
+    <button class="button" id="mix" type="button" data-in="start">🎲 Geschenke mischen</button>
+    <p class="hint" id="status" role="status" data-in="mixing choose reveal done confirm"></p>
+    <div class="row" data-in="done">
+      <button class="button quiet" id="replay" type="button">Noch einmal ansehen</button>
+      <button class="button quiet" id="restart" type="button">Neustart</button>
+    </div>
+    <div class="row" data-in="confirm">
+      <button class="button quiet" id="restart-yes" type="button">Ja, neu starten</button>
+      <button class="button quiet" id="restart-no" type="button">Abbrechen</button>
+    </div>
+  </footer>
+
+  <!-- Geschenkpapier mit Schleife (Rückseite beider Karten) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <pattern id="hearts" width="50" height="50" patternUnits="userSpaceOnUse">
+        <path id="heart" d="M12 21C5 15 4 8 8 7c2-.6 3.5.5 4 2 .5-1.5 2-2.6 4-2 4 1 3 8-4 14z" fill="var(--paper-print)"/>
+        <use href="#heart" x="25" y="25"/>
+      </pattern>
+    </defs>
+    <symbol id="wrapping" viewBox="0 0 300 400" preserveAspectRatio="none">
+      <path fill="url(#hearts)" d="M0 0h300v400H0z"/>
+      <path fill="#c4183f" d="M130 0h40v400h-40zM0 112h300v40H0z"/>
+      <path fill="#e2466a" d="M130 0h7v400h-7zM0 112h300v7H0z"/>
+      <path fill="#8d0f2c" d="M134 140 96 214l24-5 12 20 24-80zM166 140l38 74-24-5-12 20-24-80z"/>
+      <path fill="#d42a51" d="M150 132C126 84 70 58 56 88s6 82 24 84 52-16 70-40zM150 132c24-48 80-74 94-44s-6 82-24 84-52-16-70-40z"/>
+      <path fill="#8d0f2c" d="M146 132c-22-22-56-36-66-24s4 36 14 36 34-4 52-12zM154 132c22-22 56-36 66-24s-4 36-14 36-34-4-52-12z"/>
+      <rect fill="#e2466a" x="132" y="112" width="36" height="42" rx="11"/>
+    </symbol>
+  </svg>
+
+<script>
+"use strict";
+{
+  /* ==========================================================
+     GESCHENKE – hier Namen, Werte (in Euro) und Bilder ändern.
+     Bilder im Hochformat 3:4 in den Ordner "bilder" legen.
+     Das erste Geschenk steht am Anfang links, das zweite rechts.
+     ========================================================== */
+  const GIFTS = [
+    { id: "reise",    name: "Reisegutschein",     value: 500, image: "bilder/reisegutschein.jpg" },
+    { id: "piercing", name: "Piercing-Gutschein", value: 90,  image: "bilder/piercing-gutschein.jpg" },
+  ];
+
+  const STORAGE_KEY = "geschenkspiel";
+  const SHUFFLE_MS = 3400; // zusammen mit dem Umdrehen gut 4 Sekunden
+  const SWAPS = 6;
+  const STATUS = {
+    mixing: "Die Geschenke werden gemischt …",
+    choose: "Wähle eine Karte aus und entdecke dein Geschenk!",
+    done: "Viel Freude mit deinem Geschenk!",
+    confirm: "Ergebnis löschen und von vorn beginnen?",
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const cards = [...document.querySelectorAll(".card")];
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const euro = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+
+  // Wartet, bis die laufenden CSS-Übergänge einer Karte fertig sind (bei reduzierter Bewegung: sofort).
+  const settled = (card) => Promise.allSettled(card.getAnimations({ subtree: true }).map((a) => a.finished));
+
+  // Bilder einmal laden und wiederverwenden: Beim Enthüllen gibt es keine Ladezeit.
+  for (const gift of GIFTS) gift.picture = Object.assign(new Image(), { src: gift.image, alt: gift.name });
+  const showFront = (card, gift) => card.querySelector(".front").replaceChildren(gift.picture);
+
+  // Einzige Stelle, an der die Spielphase wechselt: start → mixing → choose → reveal → done (→ confirm)
+  function setPhase(phase) {
+    document.body.dataset.phase = phase;
+    for (const el of document.querySelectorAll("[data-in]")) el.hidden = !el.dataset.in.split(" ").includes(phase);
+    for (const card of cards) card.disabled = phase !== "choose";
+    $("status").textContent = STATUS[phase] ?? "";
+  }
+
+  /* ---------- Ergebnis merken: Neuladen darf keinen zweiten Versuch ermöglichen ---------- */
+  // Ist der Speicher gesperrt (z. B. strenger Privatmodus), läuft das Spiel ohne Merken weiter.
+  function saveResult(cardIndex, gift) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ cardIndex, giftId: gift.id })); } catch {}
+  }
+  function loadResult() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      const card = cards[saved?.cardIndex];
+      const gift = GIFTS.find((g) => g.id === saved?.giftId);
+      return card && gift ? { card, gift } : null;
+    } catch { return null; }
+  }
+  function clearResult() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch {}
+  }
+
+  /* ---------- 1. Beide Geschenke zeigen ---------- */
+  function start() {
+    $("title").textContent = "Welches Geschenk darf es sein?";
+    $("captions").replaceChildren(...GIFTS.map((gift) => {
+      const caption = document.createElement("p");
+      caption.innerHTML = '<span class="name"></span><span class="value">Geschenkwert <span class="amount"></span></span>';
+      caption.querySelector(".name").textContent = gift.name;
+      caption.querySelector(".amount").textContent = euro.format(gift.value);
+      return caption;
+    }));
+    cards.forEach((card, i) => {
+      card.classList.remove("chosen");
+      card.classList.add("open");
+      showFront(card, GIFTS[i]);
+    });
+    setPhase("start");
+  }
+
+  /* ---------- 2. Mischen ---------- */
+  // Die Karten tauschen mehrfach die Plätze und liegen am Ende deckungsgleich übereinander.
+  // Ab da ist nicht mehr erkennbar, welche welche war.
+  function shufflePath(side) {
+    const at = (x, y, turn, scale, zIndex) => ({
+      transform: `translateX(calc(${x} * var(--dx))) translateY(${y}%) rotate(${turn}deg) scale(${scale})`,
+      zIndex,
+      easing: "ease-in-out",
+    });
+    const path = [at(side, 0, 0, 1, 1)];
+    for (let swap = 0; swap < SWAPS; swap++) {
+      // Die von rechts kommende Karte (side = 1) zieht vorne vorbei.
+      path.push(at(0, side * 9, side * 9, 1 + side * .1, 1 + side));
+      side = -side;
+      path.push(at(side, 0, 0, 1, 1));
+    }
+    path.push(at(0, 0, 0, 1, 1), at(0, 0, 360, .85, 1), at(side, 0, 360, 1, 1));
+    return path;
+  }
+
+  function drawAssignment() {
+    const [random] = crypto.getRandomValues(new Uint8Array(1));
+    return random % 2 ? [GIFTS[0], GIFTS[1]] : [GIFTS[1], GIFTS[0]];
+  }
+
+  function shuffle(card, side) {
+    if (calm) return card.animate({ opacity: [1, .2, .2, 1] }, SHUFFLE_MS).finished;
+    const path = shufflePath(side);
+    // Getrennte Animationen: Nur eine reine transform-Animation läuft ruckelfrei auf der Grafikkarte.
+    card.animate(path.map(({ zIndex }) => ({ zIndex })), SHUFFLE_MS);
+    return card.animate(path.map(({ transform, easing }) => ({ transform, easing })), SHUFFLE_MS).finished;
+  }
+
+  async function mix() {
+    setPhase("mixing");
+    $("captions").replaceChildren();
+    for (const card of cards) card.classList.remove("open");
+    await Promise.all(cards.map(settled));
+    for (const card of cards) card.querySelector(".front").replaceChildren();
+    await Promise.all([shuffle(cards[0], -1), shuffle(cards[1], 1)]);
+
+    // Die Auslosung ist unabhängig von der gezeigten Bewegung und steht vor der Wahl fest.
+    // Sie steht nur hier im Speicher, nicht im Seiteninhalt.
+    const drawn = drawAssignment();
+    cards.forEach((card, i) => {
+      card.onclick = () => {
+        saveResult(i, drawn[i]);
+        reveal(card, drawn[i]);
+      };
+    });
+    setPhase("choose");
+  }
+
+  /* ---------- 3. Enthüllen (auch für „Noch einmal ansehen“) ---------- */
+  async function reveal(card, gift) {
+    setPhase("reveal");
+    card.classList.remove("open");
+    card.classList.add("chosen");
+    await settled(card);
+    showFront(card, gift);
+    if (!calm) await card.animate({ rotate: ["0deg", "-3deg", "3deg", "-4deg", "4deg", "-2deg", "0deg"] }, 650).finished;
+    card.classList.add("open");
+    await settled(card);
+    showResult(card, gift);
+    $("title").focus({ preventScroll: true });
+    if (!calm) throwConfetti();
+  }
+
+  /* ---------- 4. Abschluss ---------- */
+  function showResult(card, gift) {
+    $("title").textContent = `„${gift.name}“`;
+    $("amount").textContent = `Geschenkwert: ${euro.format(gift.value)}`;
+    $("replay").onclick = () => reveal(card, gift);
+    setPhase("done");
+  }
+
+  function throwConfetti() {
+    const layer = document.createElement("div");
+    layer.className = "confetti";
+    layer.setAttribute("aria-hidden", "true");
+    const colors = ["#f0bd55", "#ff8fab", "#fff4ea", "#d42a51", "#4fb8bd"];
+    const flights = Array.from({ length: 90 }, (_, i) => {
+      const piece = document.createElement("i");
+      piece.style.background = colors[i % colors.length];
+      layer.append(piece);
+      const x = (Math.random() - .5) * Math.min(innerWidth, 900);
+      const up = -(.15 + Math.random() * .35) * innerHeight;
+      const spin = (Math.random() - .5) * 1400;
+      return [piece, [
+        { transform: "translate(0, 0) scale(.3)", easing: "cubic-bezier(.1, .7, .4, 1)" },
+        { transform: `translate(${x * .8}px, ${up}px) rotate(${spin / 2}deg)`, offset: .3, easing: "cubic-bezier(.5, 0, .8, .6)" },
+        { transform: `translate(${x}px, ${innerHeight * .65}px) rotate(${spin}deg)` },
+      ], 2200 + Math.random() * 1400];
+    });
+    document.body.append(layer);
+    Promise.all(flights.map(([piece, path, duration]) => piece.animate(path, { duration, fill: "forwards" }).finished))
+      .then(() => layer.remove());
+  }
+
+  /* ---------- Bedienung ---------- */
+  $("mix").onclick = mix;
+  $("restart").onclick = () => setPhase("confirm");
+  $("restart-no").onclick = () => setPhase("done");
+  $("restart-yes").onclick = () => { clearResult(); start(); $("title").focus(); };
+
+  const saved = loadResult();
+  if (saved) {
+    saved.card.classList.add("chosen", "open");
+    showFront(saved.card, saved.gift);
+    showResult(saved.card, saved.gift);
+  } else {
+    start();
+  }
+  document.body.hidden = false;
+}
+</script>
+</body>
+</html>
