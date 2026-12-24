@@ -24,7 +24,7 @@
     --gap: 12px;
     --vh: 1vh;
     /* Kartenbreite: zwei nebeneinander, begrenzt durch Fensterbreite und -höhe */
-    --w: max(130px, min(50vw - 16px, 380px, (100 * var(--vh) - 300px) * .75));
+    --w: max(130px, min(50vw - 16px, 380px, (100 * var(--vh) - 260px) * .75));
     /* Breite der gewählten Karte nach der Enthüllung */
     --w-big: max(150px, min(72vw, 350px, (100 * var(--vh) - 370px) * .75));
   }
@@ -42,12 +42,14 @@
     justify-items: center;
     gap: 22px;
     overflow-x: clip;
+    -webkit-user-select: none; /* Doppeltippen soll keinen Text markieren */
+    user-select: none;
     text-align: center;
     color: var(--cream);
     font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
 
-  h1, .amount, .tag b { font-family: Gloock, Georgia, serif; font-weight: 400; }
+  h1, .amount, .tag b, .teaser b, .teaser strong { font-family: Gloock, Georgia, serif; font-weight: 400; }
   h1 { font-size: clamp(26px, 8vw, 52px); line-height: 1.08; word-spacing: .08em; text-wrap: balance; outline: none; }
   header { position: relative; z-index: 3; min-height: 66px; display: grid; align-content: end; gap: 6px; transition: opacity .3s; }
   [data-phase=reveal] header { opacity: 0; }
@@ -94,6 +96,24 @@
   }
   .front { background: var(--wine-dark); }
   .front img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* Startbild: nur Wert und Fragezeichen, das Geschenk selbst bleibt geheim */
+  .teaser {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    border-radius: inherit;
+    background: #c4183f;
+    color: var(--cream);
+    outline: 2px solid;
+    outline-offset: -9px;
+    font-size: clamp(14px, calc(var(--w) * .095), 22px);
+  }
+  .teaser b { color: var(--gold); font-size: calc(var(--w) * .62); line-height: 1; }
+  .teaser strong { font-size: calc(var(--w) * .29); line-height: 1.1; }
+  .card:nth-child(2) .teaser { background: var(--gold); color: var(--wine); }
+  .card:nth-child(2) .teaser b { color: #c4183f; }
   .back { background: var(--paper); transform: rotateY(180deg); }
   .back svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 
@@ -125,9 +145,7 @@
   .chosen { z-index: 1; transform: none; }
 
   /* ---------- Bereich unter den Karten ---------- */
-  footer { min-height: 150px; display: grid; align-content: start; justify-items: center; gap: 18px; }
-  .captions { display: grid; grid-template-columns: repeat(2, var(--w)); gap: var(--gap); }
-  .captions .amount { display: block; font-size: clamp(34px, 5vw, 46px); line-height: 1.1; }
+  footer { min-height: 110px; display: grid; align-content: start; justify-items: center; gap: 18px; }
   .hint { font-size: 19px; max-width: 26em; text-wrap: balance; }
 
   .button {
@@ -161,7 +179,6 @@
     header { grid-column: 2; align-self: end; }
     .stage { grid-column: 1; grid-row: 1 / 3; align-self: center; }
     footer { grid-column: 2; min-height: 0; gap: 14px; }
-    .captions { grid-template-columns: 1fr 1fr; }
     h1 { font-size: 26px; }
     .hint { font-size: 17px; }
     .button { padding-inline: 18px; }
@@ -199,7 +216,6 @@
   </main>
 
   <footer>
-    <div class="captions" id="captions" data-in="start"></div>
     <button class="button" id="mix" type="button" data-in="start">🎲 Geschenke mischen</button>
     <p class="hint" id="status" role="status" data-in="mixing choose reveal done confirm"></p>
     <div class="row" data-in="done">
@@ -237,7 +253,8 @@
   /* ==========================================================
      GESCHENKE – hier Namen, Werte (in Euro) und Bilder ändern.
      Bilder im Hochformat 3:4 in den Ordner "bilder" legen.
-     Das erste Geschenk steht am Anfang links, das zweite rechts.
+     Am Anfang ist nur der Wert zu sehen (erstes Geschenk links, zweites
+     rechts), Name und Bild erscheinen erst beim Enthüllen.
      ========================================================== */
   const GIFTS = [
     { id: "reise",    name: "Reisegutschein",     value: 500, image: "bilder/reisegutschein.jpg" },
@@ -264,7 +281,7 @@
 
   // Bilder einmal laden und wiederverwenden: Beim Enthüllen gibt es keine Ladezeit.
   for (const gift of GIFTS) gift.picture = Object.assign(new Image(), { src: gift.image, alt: gift.name });
-  const showFront = (card, gift) => card.querySelector(".front").replaceChildren(gift.picture);
+  const showFront = (card, ...content) => card.querySelector(".front").replaceChildren(...content);
 
   // Einzige Stelle, an der die Spielphase wechselt: start → mixing → choose → reveal → done (→ confirm)
   function setPhase(phase) {
@@ -291,21 +308,21 @@
     try { localStorage.removeItem(STORAGE_KEY); } catch {}
   }
 
-  /* ---------- 1. Beide Geschenke zeigen ---------- */
+  /* ---------- 1. Beide Werte zeigen, die Geschenke bleiben geheim ---------- */
+  function teaser(gift) {
+    const el = document.createElement("span");
+    el.className = "teaser";
+    el.innerHTML = '<b aria-hidden="true">?</b>Geschenkwert<strong></strong>';
+    el.querySelector("strong").textContent = euro.format(gift.value);
+    return el;
+  }
+
   function start() {
     $("title").textContent = "Welches Geschenk darf es sein?";
-    $("captions").replaceChildren(...GIFTS.map((gift) => {
-      const caption = document.createElement("p");
-      const amount = document.createElement("strong");
-      amount.className = "amount";
-      amount.textContent = euro.format(gift.value);
-      caption.append("Geschenkwert ", amount);
-      return caption;
-    }));
     cards.forEach((card, i) => {
       card.classList.remove("chosen");
       card.classList.add("open");
-      showFront(card, GIFTS[i]);
+      showFront(card, teaser(GIFTS[i]));
     });
     setPhase("start");
   }
@@ -345,10 +362,9 @@
 
   async function mix() {
     setPhase("mixing");
-    $("captions").replaceChildren();
     for (const card of cards) card.classList.remove("open");
     await Promise.all(cards.map(settled));
-    for (const card of cards) card.querySelector(".front").replaceChildren();
+    for (const card of cards) showFront(card);
     await Promise.all([shuffle(cards[0], -1), shuffle(cards[1], 1)]);
 
     // Die Auslosung ist unabhängig von der gezeigten Bewegung und steht vor der Wahl fest.
@@ -369,7 +385,7 @@
     card.classList.remove("open");
     card.classList.add("chosen");
     await settled(card);
-    showFront(card, gift);
+    showFront(card, gift.picture);
     if (!calm) await card.animate({ rotate: ["0deg", "-3deg", "3deg", "-4deg", "4deg", "-2deg", "0deg"] }, 650).finished;
     card.classList.add("open");
     await settled(card);
@@ -418,7 +434,7 @@
   const saved = loadResult();
   if (saved) {
     saved.card.classList.add("chosen", "open");
-    showFront(saved.card, saved.gift);
+    showFront(saved.card, saved.gift.picture);
     showResult(saved.card, saved.gift);
   } else {
     start();
