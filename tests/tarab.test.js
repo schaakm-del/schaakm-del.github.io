@@ -239,6 +239,18 @@ test('Studio: Wiedergabe beachtet Stummschalten, Lautstärke und Löschen', (t) 
   assert.equal(studio.tracks.length, 0);
 });
 
+test('Studio: open ersetzt den ganzen Song und speichert ihn als normale Spuren', (t) => {
+  recordNotes(t);
+  const [hit, note] = [{ t: 0, type: 'hit', id: 'dum', vel: 0.9 }, { t: 1, type: 'note', inst: 'oud', midi: 50, dur: 1, vel: 0.8, glides: [] }];
+  studio.open([{ name: 'Beat', events: [hit], grid: { start: 0, bpm: 118 } }, { name: 'Oud', events: [note, hit, note], volume: 0.6, muted: true }]);
+  assert.deepEqual(studio.tracks.map((x) => [x.id, x.inst, x.volume, x.muted]), [[1, 'beat', 1, false], [2, 'oud', 0.6, true]]);
+  assert.equal(studio.length, 2);
+  setup(localStorage.getItem('tarab.song.v1'));
+  assert.equal(studio.tracks.length, 2);
+  studio.clear();
+  assert.deepEqual(studio.tracks, []);
+});
+
 test('Studio: speichert, lädt wieder und übersteht kaputte oder gesperrte Speicher', (t) => {
   recordNotes(t);
   const stored = localStorage.getItem('tarab.song.v1');
@@ -294,7 +306,20 @@ test('Klänge: Trommeln und erstes Instrument zuerst, nach einem Fehler kein For
     const [first] = Object.values(INSTRUMENTS);
     assert.ok(first.zones.every((z) => sounds.has(z.file)));
     await sounds.complete;
+    await sounds.need(['gibt-es-nicht.mp3']); // endet, auch wenn der Klang nie kommt
     assert.ok(Object.values(CLIPS).every((c) => sounds.has(c.file)));
+
+    // Klänge, die jetzt gebraucht werden, kommen vor allen anderen
+    const order = [];
+    globalThis.fetch = async (url) => { order.push(String(url).split('/').at(-1)); await settle(); return { ok: true, arrayBuffer: async () => new ArrayBuffer(1) }; };
+    const slow = await loadSounds(ctx);
+    const begun = order.length;
+    const last = Object.values(CLIPS).at(-1).file;
+    await slow.need([last]);
+    assert.ok(slow.has(last));
+    assert.ok(order.indexOf(last) <= begun + 6);
+    assert.ok(!Object.values(CLIPS).every((c) => slow.has(c.file))); // der Rest lädt noch
+    await slow.complete;
 
     const waiting = [];
     globalThis.fetch = (url) => (String(url).includes('dum-1') ? Promise.reject(new TypeError('Netz weg')) : new Promise((resolve) => waiting.push(resolve)));

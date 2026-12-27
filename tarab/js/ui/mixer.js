@@ -1,8 +1,9 @@
-// Studio: Spuren mischen, Song anhören und als Audiodatei teilen.
+// Studio: Spuren mischen, Song anhören, als Audiodatei teilen oder mit einer Vorlage beginnen.
+import { TEMPLATES, buildTemplate } from '../templates.js';
 import { $ } from './dom.js';
 
 export function initMixer(app) {
-  const { studio, clock } = app;
+  const { studio, engine, beat, clock, toast } = app;
   const list = $('song-tracks');
   let removedAt = 0;
   let file = null;
@@ -51,7 +52,7 @@ export function initMixer(app) {
     }
     const empty = !studio.tracks.length;
     $('song-empty').hidden = !empty;
-    $('song-clear').hidden = empty;
+    $('song-clear').hidden = $('song-link').hidden = empty;
     $('song-play').disabled = $('song-export').disabled = empty;
     $('song-play').parentElement.classList.toggle('playing', studio.playing);
     $('song-play').setAttribute('aria-label', studio.playing ? 'Anhalten' : 'Song abspielen');
@@ -64,8 +65,30 @@ export function initMixer(app) {
     $('song-pos').style.transform = `scaleX(${total ? Math.min(1, seconds / total) : 0})`;
   }
 
+  /** Öffnet eine Vorlage oder einen geschickten Song, stellt Tonleiter und Beat darauf ein und spielt ihn an. */
+  function open({ tracks, maqam = app.maqam, rhythm }) {
+    studio.open(tracks);
+    app.maqam = maqam;
+    if (rhythm) beat.setRhythm(rhythm.id);
+    const grid = tracks.find((t) => t.grid)?.grid;
+    if (grid) beat.setBpm(grid.bpm);
+    if (!studio.saved) toast('Der Speicher ist voll oder gesperrt. Der Song bleibt nur bis zum Schließen.');
+    playWhenLoaded(studio);
+  }
+
+  /** Spielt ab, sobald alle Klänge dafür da sind. player = Studio, dessen Song inzwischen nicht gewechselt hat. */
+  async function playWhenLoaded(player, say = toast) {
+    const { tracks } = player;
+    const loading = engine.prefer(tracks.flatMap((track) => track.events));
+    if (loading) {
+      say('Ein paar Klänge laden noch, gleich geht’s los.');
+      await loading.catch(() => { /* gemeldet beim Laden; was da ist, erklingt */ });
+    }
+    if (player.tracks === tracks && !player.playing && !player.recording) player.play();
+  }
+
   async function exportSong() {
-    if (studio.tracks.every((track) => track.muted)) { app.toast('Alle Spuren sind aus. Schalte mindestens eine an.'); return; }
+    if (studio.tracks.every((track) => track.muted)) { toast('Alle Spuren sind aus. Schalte mindestens eine an.'); return; }
     studio.stop(); // Mischen braucht die ganze Rechenleistung, laufende Wiedergabe würde stottern
     const busy = $('busy');
     for (const id of ['busy-share', 'busy-save', 'busy-close']) $(id).hidden = true;
@@ -96,12 +119,17 @@ export function initMixer(app) {
     if (act === 'remove' && e.timeStamp - removedAt > 500) { removedAt = e.timeStamp; studio.remove(id); }
   });
   list.addEventListener('input', (e) => studio.setVolume(+e.target.closest('li').dataset.id, +e.target.value));
+  $('song-templates').innerHTML = TEMPLATES.map(({ id, name, ar }) => `<button class="pad" data-id="${id}"><span lang="ar">${ar}</span>${name}</button>`).join('');
+  $('song-templates').addEventListener('click', (e) => {
+    const { id } = e.target.closest('button')?.dataset ?? {};
+    if (id) open(buildTemplate(TEMPLATES.find((t) => t.id === id)));
+  });
   $('song-play').addEventListener('click', () => (studio.playing ? studio.stop() : studio.play()));
   $('song-clear').addEventListener('click', () => { if (confirm('Alle Spuren löschen und neu anfangen?')) studio.clear(); });
   $('song-export').addEventListener('click', exportSong);
   $('busy-share').addEventListener('click', () => {
     navigator.share({ files: [file], title: 'Mein Tarab-Song' }).catch((error) => {
-      if (error.name !== 'AbortError') app.toast('Teilen ging nicht. Speichere den Song und verschicke ihn von dort.');
+      if (error.name !== 'AbortError') toast('Teilen ging nicht. Speichere den Song und verschicke ihn von dort.');
     });
   });
   $('busy-close').addEventListener('click', () => $('busy').close());
@@ -109,5 +137,5 @@ export function initMixer(app) {
   studio.addEventListener('change', () => { if (!$('mixer').hidden) render(); });
 
   progress(0);
-  return { show() { studio.measure(); render(); }, progress };
+  return { show() { studio.measure(); render(); }, progress, open, playWhenLoaded };
 }

@@ -17,6 +17,8 @@ const disc = (r, x = C, y = C) => `M${x - r} ${y} a${r} ${r} 0 1 0 ${2 * r} 0 a$
 const inlay = Array.from({ length: 36 }, (_, i) => `<path d="M${at(172, i * 10)} L${at(194, i * 10 + 5)} L${at(172, i * 10 + 10)} Z" fill="${i % 2 ? '#fdf1dc' : '#eda43a'}"/>`).join('');
 // Schellenpaare der Riq
 const jingles = Array.from({ length: 5 }, (_, i) => `<g transform="rotate(${i * 72} 200 200)"><rect x="172" y="4" width="56" height="26" rx="4" fill="#2c130f"/><ellipse cx="200" cy="13" rx="23" ry="6" fill="#f6c063"/><ellipse cx="200" cy="22" rx="23" ry="6" fill="#d58a2c"/></g>`).join('');
+// Ziernägel, mit denen das Fell am Rahmen der Daf sitzt
+const studs = Array.from({ length: 28 }, (_, i) => `<circle cx="200" cy="12" r="4.5" fill="#f6c063" transform="rotate(${i * 360 / 28} 200 200)"/>`).join('');
 
 const DRUMS = {
   darbuka: {
@@ -46,6 +48,11 @@ const DRUMS = {
     name: 'Tabl', ar: 'طبل',
     back: '<circle cx="200" cy="200" r="199" fill="#2c130f"/>',
     zones: [['tablTek', ring(112, 192, 0, 359.9), '#eda43a', 200, 52], ['tabl', disc(108), '#fff6e2', 200, 200]],
+  },
+  daf: {
+    name: 'Daf', ar: 'دف',
+    back: `<circle cx="200" cy="200" r="199" fill="#7a3f1a"/>${studs}`,
+    zones: [['dafTek', ring(100, 180, 180, 539.9), '#ead4ac', 200, 56], ['dafDum', disc(96), '#fff6e2', 200, 200]],
   },
   kit: {
     name: 'Schlagzeug', ar: 'درامز',

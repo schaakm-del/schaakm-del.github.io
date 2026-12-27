@@ -9,6 +9,7 @@ import { Studio } from '../tarab/js/studio.js';
 import { Beat } from '../tarab/js/beat.js';
 import { Engine } from '../tarab/js/engine.js';
 import { OwnBoards } from '../tarab/js/own-boards.js';
+import { unpackSong } from '../tarab/js/share.js';
 import { VoiceLibrary } from '../tarab/js/voice-store.js';
 import { initTake } from '../tarab/js/ui/sound-input.js';
 import { openMic } from '../tarab/js/recorder.js';
@@ -118,10 +119,10 @@ class QuietEngine extends Engine {
         return { duration: length / rate, getChannelData: () => new Float32Array(length), copyToChannel() {} };
       },
       ...Object.fromEntries(['Analyser', 'WaveShaper', 'Gain', 'DynamicsCompressor', 'BiquadFilter', 'Convolver'].map((type) => [`create${type}`, audioNode])),
-    }, new Map([['dum-1.mp3', DRUM], ['zaghrouta.mp3', { buffer: { duration: 2.5 }, onset: 0.1 }]]));
+    }, Object.assign(new Map([['dum-1.mp3', DRUM], ['zaghrouta.mp3', { buffer: { duration: 2.5 }, onset: 0.1 }]]), { need: async () => {} }));
   }
   play(event) {
-    this.ready(event);
+    this.prefer([event]);
     for (const value of Object.values(event)) if (typeof value === 'number') assert.ok(value >= 0 && value <= 300, JSON.stringify(event));
     return { stop() {} };
   }
@@ -149,6 +150,36 @@ test('Speicher: ein beliebig beschädigter Song lädt, spielt und lässt sich ü
   assert.ok(kept > 6000, `${kept} Spuren behalten`); // die unbeschädigten Spuren bleiben
   store({ 'tarab.song.v1': JSON.stringify(SONG) });
   assert.deepEqual(new Studio(engine, new Beat(engine)).tracks, SONG);
+});
+
+test('Link: ein beliebig beschädigter Song von anderen spielt oder ergibt eine Meldung', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  seed = 5;
+  store({});
+  const song = ['bayati', ['noud', 'hdum', 'czaghrouta'], [
+    ['Oud', 80, 0, [0, 100], [0, 0, 1, 0, 0], [0, 20, 20, 20, 20], [14, 14, 18, 14, 14], [50, 52, 53.5, 55], [18, 18, 18, 18], [[[2, 51]], 0, 0, [[1, 54, 12]]]],
+    ['Mix', 100, 1, 0, [1, 2], [0, 40], [18], [], [null], []],
+  ]];
+  const engine = new QuietEngine();
+  const guest = new Studio(engine, new Beat(engine));
+  let playable = 0;
+  for (let i = 0; i < 4000; i++) {
+    const text = JSON.stringify(i ? corrupt(song) : song);
+    let found;
+    try {
+      found = await unpackSong(`#song=1j${Buffer.from(text).toString('base64url')}`);
+    } catch (error) {
+      assert.match(error.message, /beschädigt/, text);
+      continue;
+    }
+    playable += 1;
+    guest.tracks = found.tracks;
+    assert.ok(guest.length >= 0 && guest.length < 300, text);
+    for (const piece of found.tracks.map(pieceFromTrack).filter(Boolean)) fit(piece.parts[0].notes, 10);
+    guest.play();
+    guest.stop();
+  }
+  assert.ok(playable > 1000, `${playable} spielbar`);
 });
 
 test('Speicher: von beschädigten Liedern bleiben nur spielbare', () => {
