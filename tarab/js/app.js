@@ -129,6 +129,7 @@ async function wipeTo(id) {
   wipe.classList.toggle('full', !puppet);
   figure.children[0].src = puppet?.src ?? STREET;
   figure.children[1].textContent = $(id === 'lesson' ? 'learn' : id).querySelector('h2 span').textContent; // die Übung gehört zu Lernen
+  wipe.inert = false;
   wipe.hidden = false;
 
   const ease = 'cubic-bezier(.6, 0, .2, 1)';
@@ -142,6 +143,7 @@ async function wipeTo(id) {
   await pop.finished;
   figure.animate({ opacity: [1, 0], transform: [front, `${front} translateZ(300px)`] }, { duration: 180, delay: 130, fill: 'both' });
   await new Promise((done) => setTimeout(done, 150));
+  wipe.inert = true; // sobald die Seite zu sehen ist, kommen Tipps schon bei ihr an
   swing(left, 0, 90, 260);
   await swing(right, 0, -90, 260).finished;
   for (const el of [left, figure, right]) el.getAnimations().forEach((a) => a.cancel());
