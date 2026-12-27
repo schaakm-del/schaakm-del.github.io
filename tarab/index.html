@@ -41,6 +41,7 @@
 <link rel="modulepreload" href="js/ui/cutter.js">
 <link rel="modulepreload" href="js/ui/dom.js">
 <link rel="modulepreload" href="js/ui/drums.js">
+<link rel="modulepreload" href="js/ui/instruments.js">
 <link rel="modulepreload" href="js/ui/keyboard.js">
 <link rel="modulepreload" href="js/ui/keys.js">
 <link rel="modulepreload" href="js/ui/learn.js">
@@ -96,7 +97,7 @@
 
   <!-- Keyboard -->
   <section id="keyboard" class="screen play" hidden>
-    <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Keyboard <span lang="ar">مفاتيح</span></h2></header>
+    <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Keyboard <span lang="ar">مفاتيح</span></h2><button id="inst-all" class="link">Alle Instrumente</button></header>
     <div class="chips" id="inst-chips" role="radiogroup" aria-label="Instrument"></div>
     <div class="chips" id="maqam-chips" role="radiogroup" aria-label="Tonleiter (Maqam)"></div>
     <div class="stage"><img class="puppet" src="bilder/lachend.webp" alt=""><p id="maqam-mood"></p></div>
@@ -112,13 +113,12 @@
   <section id="learn" class="screen play" hidden>
     <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Lernen <span lang="ar">تعلّم</span></h2></header>
     <div class="songs">
+      <h3>Dein Lieblingssong</h3>
+      <p>Öffne einen Song (MP3, M4A, WAV, MIDI) oder spiel ihn auf einem anderen Gerät ab. Die App sucht die Melodie und macht fallende Noten daraus. Alles bleibt auf deinem Handy.</p>
+      <div class="song-ways"><label class="big file">Song öffnen<input id="song-file" type="file" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.ogg,.mid,.midi,.kar"></label><button id="song-hear" class="big quiet" aria-pressed="false"></button></div>
+      <ul id="import-list"></ul>
       <h3>Volkslieder</h3>
       <ul id="song-list"></ul>
-      <h3>Dein Lieblingssong</h3>
-      <p>Öffne einen Song als MP3, M4A oder WAV, oder spiel ihn auf einem anderen Gerät ab und lass die App zuhören. Sie sucht die Melodie und macht fallende Noten daraus. Am besten klappt es, wo ein Instrument oder eine Stimme klar vorn liegt. Alles bleibt auf deinem Handy.</p>
-      <ul id="import-list"></ul>
-      <label class="big file">Song öffnen<input id="song-file" type="file" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.ogg,.mid,.midi,.kar"></label>
-      <button id="song-hear" class="big quiet" aria-pressed="false"></button>
       <h3>Deine Aufnahmen</h3>
       <p id="own-hint">Nimm auf dem Keyboard eine Melodie auf, dann kannst du sie hier üben.</p>
       <ul id="own-list"></ul>
@@ -221,6 +221,8 @@
   <dialog id="busy"><div class="photo" data-film="bett"><img src="bilder/bett.webp" alt="" loading="lazy"></div><p id="busy-text">Dein Song wird gemischt …</p><progress id="busy-bar" max="1" value="0"></progress><div class="busy-actions"><button id="busy-share" class="big" hidden>Jetzt teilen</button><a id="busy-save" class="big" hidden>Auf dem Handy speichern</a><button id="busy-close" class="link" hidden>Schließen</button></div></dialog>
 
   <dialog id="share"><h2 id="share-title"></h2><p id="share-text"></p><div class="busy-actions"><button id="share-main" class="big"></button><button id="share-second" class="big quiet"></button><button id="share-close" class="link"></button></div></dialog>
+
+  <dialog id="instruments"><h2>Instrumente</h2><p>Tippe eins an und hör rein.</p><div id="inst-families"></div><button id="inst-done" class="big">Damit spielen</button></dialog>
 
   <dialog id="cut">
     <h2>Ausschnitt</h2>

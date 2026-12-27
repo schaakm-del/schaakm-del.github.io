@@ -4,10 +4,12 @@ import { MAQAMAT, scaleNote, pianoNote, nextTone } from '../theory.js';
 import { HeldNotes } from '../held.js';
 import { loadJson, saveJson } from '../storage.js';
 import { $, chips } from './dom.js';
+import { initInstruments } from './instruments.js';
 import { keyHtml, octaveShift, pianoRow, touchKeys } from './keys.js';
 
 const TAP = 220; // Millisekunden: kürzer gedrückt rastet der Triller ein
 const HINT_KEY = 'tarab.beugen.v1';
+const SAMPLE = [[7, 0, .3], [8, .3, .15], [9, .45, .15], [8, .6, .15], [7, .75, .8]]; // Kostprobe: Stufe, Beginn und Dauer in Sekunden
 
 export function initKeyboard(app) {
   const root = $('keys');
@@ -86,12 +88,12 @@ export function initKeyboard(app) {
   });
 
   /* Auswahl */
-  chips($('inst-chips'), Object.entries(INSTRUMENTS).map(([id, i]) => ({ id, name: i.name, ar: i.ar })), inst, (id) => {
+  initInstruments(app, inst, (id) => {
     inst = id;
     octave = 0;
     render();
     app.engine.prefer([{ type: 'note', inst }])?.catch(() => { /* gemeldet beim Laden */ });
-  });
+  }, () => SAMPLE.map(([step, t, dur]) => ({ type: 'note', inst, midi: scaleNote(app.maqam, step) + shift(), t, dur, vel: .8 })));
   const selectMaqam = chips($('maqam-chips'), MAQAMAT, app.maqam.id, (id) => { app.maqam = MAQAMAT.find((m) => m.id === id); render(); });
   $('mode-easy').addEventListener('click', () => { mode = 'easy'; render(); });
   $('mode-piano').addEventListener('click', () => { mode = 'piano'; render(); });
