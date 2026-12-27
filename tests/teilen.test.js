@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateSync } from 'node:zlib';
-import { packSong, unpackSong } from '../tarab/js/share.js';
+import { findSongLink, packSong, unpackSong } from '../tarab/js/share.js';
 import { TEMPLATES, buildTemplate } from '../tarab/js/templates.js';
 import { INSTRUMENTS } from '../tarab/js/samples.js';
 import { MAQAMAT } from '../tarab/js/theory.js';
@@ -173,4 +173,11 @@ test('Vorlagen: volle Takte, gemeinsamer Schluss, 16 bis 30 Sekunden, gültige S
     const { fragment, missing } = await packSong(tracks.map((t) => ({ muted: false, volume: 1, ...t })), maqam);
     assert.ok(fragment.length < 1500 && !missing.length, `${template.id}: ${fragment.length} Zeichen`); // nur Klänge, die jede App kennt
   }
+});
+
+test('findet den Song-Link in einer kopierten Nachricht', async () => {
+  const { fragment } = await packSong([track([note(0, 62)])], bayati);
+  assert.equal(findSongLink(`Hör mal: https://schaakm-del.github.io/tarab/${fragment} Yalla!`), fragment);
+  assert.equal(findSongLink('nur Text'), undefined);
+  assert.equal(findSongLink(''), undefined);
 });

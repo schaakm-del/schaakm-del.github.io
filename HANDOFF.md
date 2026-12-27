@@ -1,56 +1,35 @@
 # Handoff
 
-**Ziel:** Kleine Web-Apps ohne Backend auf GitHub Pages: `geschenk/` (Geschenkspiel) und `tarab/` (arabische Musik auf dem Handy machen, ein Link, keine Anmeldung).
+**Ziel:** Kleine Web-Apps ohne Backend auf GitHub Pages: `geschenk/` (Geschenkspiel, fertig) und `tarab/` (arabische Musik auf dem Handy machen, ein Link, keine Anmeldung).
 
-**Stand**
-- `geschenk/`: fertig und live
-- `tarab/`: live; der Nutzer testet am iPhone und will jeden neuen Stand gleich online sehen
-- Offen: Test auf echtem iPhone und Android-Gerät
+**Stand:** Beide live. Der Nutzer testet Tarab am iPhone und will jeden neuen Stand gleich online sehen. Offen: Test auf echtem iPhone und Android-Gerät.
 
 **Entscheidungen Tarab**
-- Statische Seite, ES-Module, kein Build, keine Abhängigkeiten
-- Klänge sind echte Aufnahmen (CC0 und CC BY, Nachweis in `samples.js` und in der App); Party-Keyboard, Bass und Kick sind eigene Synthese, ebenso „Keyboard Mijwiz/Zamr/Streicher/Synth“ (freesound.org hat davon nichts unter CC0 oder CC BY)
-- Rababa stammt aus einer Ribab-Aufnahme (Marokko), Buzuq aus Bouzouki-Tönen; für Mijwiz, Arghul und Shabbaba fand sich nichts frei Lizenziertes
-- Keine Melodien, Texte oder Ausschnitte der Vorbild-Songs: geschützt. Lernen geht mit gemeinfreien Liedern, eigenen Aufnahmen und Songs, die der Nutzer selbst öffnet (MP3, M4A, WAV, MIDI) oder der App vorspielt; alles bleibt auf dem Gerät
-- Stimme und eigene Soundboard-Klänge bleiben auf dem Gerät: Töne in IndexedDB `tarab` (`stimmen`, `klaenge`), Namen in `localStorage`; Aufnahme per AudioWorklet, damit sie im Takt liegt
-- Laden: Trommeln, Bass und Party-Keyboard zuerst, der Rest im Hintergrund (`sounds.complete`)
-- GitHub Pages lässt Dateien 10 Minuten zwischenspeichern: `notfall.js` holt bei Startfehlern einmal alles aus der `modulepreload`-Liste frisch, deshalb gehört jedes neue Modul dort hinein (Test prüft das)
-- Melodieerkennung (`melody.js`): Obertonsumme je 15 ms, wahrscheinlichster Verlauf über Vierteltöne; auf eigenen Testmischungen im Schnitt 89 (allein) und 73 (volle Begleitung) von 100 Punkten
-- iPhone: `--safe-*` hält Dynamic Island und Home-Balken auf allen Seiten frei; kein `black-translucent`, das lässt in iOS 26/27 unten einen Streifen; `only dark`, damit Safari nicht umfärbt
-- `sw.js` (Service Worker): Startseite, Skripte und Stile liegen als ein „Stand“ in einem einzigen Speichereintrag, jeder Tab bleibt bei seinem Stand; so mischt sich nie etwas. Jedes Öffnen fragt den Server, wartet aber höchstens 4 Sekunden. Klänge und Bilder kommen aus dem Speicher; ändert sich `samples.js`, werden sie zuerst frisch geholt. Filme laufen am Worker vorbei
-- Der Worker findet die Dateien selbst über Startseite und Importe. Er wird erst angemeldet, wenn alle Klänge da sind (`offline.js`). Startet die App nicht, meldet `notfall.js` ihn ab
-- `sw.js` nie löschen, sonst behalten Handys den alten: zum Abschalten den Inhalt wie oben in der Datei beschrieben ersetzen und den Aufruf in `app.js` entfernen
-- CSP in `index.html`: nur eigene Skripte, keine fremden Adressen
-- Gespeichertes wird beim Laden streng geprüft (`storage.js`, `isTrack`, `isPiece`, `isVoiceEvent`): Beschädigtes fällt einzeln weg, der Rest bleibt; neue Felder dort mit aufnehmen
-- Mikrofon nur, solange die App zu sehen ist; nach jedem Fehler beim Öffnen geht es wieder zu
-- Zwei Fenster: Hat das andere gespeichert, lädt dieses neu, sobald es den Fokus bekommt
-- Bass (`Beat.event`) und Begleitung (`Beat.backing`) folgen der Tonleiter, nicht der gespielten Taste
-- Tasten: seitlich wischen gleitet, hoch oder runter ziehen beugt bis zu einem Ganzton. Triller sind `glides` mit Übergangszeit als drittem Wert
-- Tonhöhe je Aufnahme gemessen, Vierteltöne über die Abspielgeschwindigkeit exakt gestimmt
-- Aufnahme speichert Ereignisse statt Audio (`localStorage`), Export rechnet mit derselben Engine eine WAV
-- Song als Link: gepackt im Fragment (`#song=1z…`, höchstens 8.000 Zeichen), nichts wird hochgeladen. Beim Lesen fremde Eingabe: begrenzt, geprüft (`isTrack`), ausgedünnt. Neues Format heißt neue `VERSION` in `share.js`. Den eigenen Song ersetzt er nur nach Rückfrage
+- Statische Seite, ES-Module, kein Build, keine Abhängigkeiten. CSP in `index.html`: nur eigene Skripte, keine fremden Adressen
+- Klänge sind echte Aufnahmen (CC0, CC BY, Nachweis in `samples.js`); Bühnen-Keyboards, Bass und Kick eigene Synthese. Für Mijwiz, Arghul und Shabbaba fand sich nichts frei Lizenziertes, Rababa stammt aus einer Ribab-, Buzuq aus Bouzouki-Aufnahmen
+- Keine Melodien, Texte oder Ausschnitte der Vorbild-Songs: geschützt. Lernen geht mit gemeinfreien Liedern (Quelle in `songs.js`) und Songs, die der Nutzer selbst öffnet oder vorspielt
+- Stimme und eigene Klänge bleiben auf dem Gerät: IndexedDB `tarab`, Namen in `localStorage`
+- Gespeichertes und Links gelten als fremde Eingabe: streng geprüft (`storage.js`, `isTrack`, `isPiece`, `isVoiceEvent`), Beschädigtes fällt einzeln weg; neue Felder dort aufnehmen. Neues Link-Format heißt neue `VERSION` in `share.js`
+- Aufnahme speichert Ereignisse statt Audio, der Export rechnet mit derselben Engine eine WAV
+- Laden: Trommeln, Bass und Party-Keyboard zuerst, der Rest im Hintergrund, Gebrauchtes vorgezogen (`engine.prefer`)
+- Jedes neue Modul gehört in die `modulepreload`-Liste (Test prüft das): `notfall.js` und `sw.js` arbeiten damit
+- `sw.js`: Seite, Skripte und Stile liegen als ein „Stand“ in einem Eintrag, damit sich nie etwas mischt. Jedes Öffnen fragt den Server, höchstens 4 Sekunden. **Nie löschen**, sonst behalten Handys den alten; Abschalten wie oben in der Datei beschrieben
+- iPhone: `--safe-*` hält Dynamic Island und Home-Balken frei; kein `black-translucent` (Streifen unten), `only dark` gegen Umfärben. Safari löscht Gespeichertes nach 7 Tagen ohne Besuch, vom Home-Bildschirm aus nicht: `ui/install.js` erklärt das. Die App dort beginnt leer, Songs kommen über „Song-Link einfügen“ hinein
+- 3D und Tanz (`ui/motion.js`): nur `transform` und `opacity`, bei „Bewegung reduzieren“ still. Trefferflächen von Tasten und Trommeln kippen nicht mit
+- Mikrofon nur, solange die App zu sehen ist
 - Fotos ohne EXIF/GPS; Abgebildete haben laut Nutzer zugestimmt
 
-**Entscheidungen Geschenkspiel**
-- Auslosung per `crypto.getRandomValues`; Geschenk steht vor dem Klick nirgends im Seiteninhalt
-- Ergebnis bleibt pro Gerät in `localStorage`; Neustart nur mit Rückfrage
+**Geschenkspiel:** Auslosung per `crypto.getRandomValues`, Geschenk steht vor dem Klick nirgends im Seiteninhalt, Ergebnis je Gerät in `localStorage`
 
-**Dateien**
-- `tarab/js/theory.js` Tonleitern, Rhythmen, Läufe; `engine.js` Klang; `beat.js` Beat; `held.js` Triller und Beugen; `studio.js` Aufnahme und Export
-- `tarab/js/app.js` Laden, Seitenwechsel, Leiste; `tarab/js/ui/` die Seiten
-- `tarab/js/lesson.js` Lernlogik, `midi.js` MIDI lesen, `melody.js` Noten aus Ton, `songs.js` Lieder mit Quelle
-- `tarab/js/share.js` Song-Links (Format), `ui/share.js` das Fenster dazu, `templates.js` Vorlagen; `tests/teilen.test.js`
-- `tarab/js/recorder.js` Mikrofon, `voice.js` Stimmeffekte, `voice-store.js` Ablage, `own-boards.js` eigene Boards; `tests/stimme.test.js`, `tests/eigene.test.js`, `tests/melodie.test.js`; `tests/sicherheit.test.js` beschädigte Daten und Mikrofon
-- `tarab/js/samples.js` + `tarab/klang/` Klänge; `tarab/bilder/` Fotos, Freisteller, Filme; `tarab/schrift/` Schriften (OFL)
-- `tarab/sw.js` und `tarab/js/offline.js` Start ohne Netz; `tests/offline.test.js`
-- `tests/tarab.test.js` Logiktests, `tests/spielhilfen.test.js` Triller, Beugen, Begleitung; `geschenk/index.html` komplettes Geschenkspiel
+**Dateien** (`tarab/js/`)
+- `app.js` Laden, Seitenwechsel, Leiste; `ui/` die Seiten, `ui/busy.js` Wartefenster, `ui/instruments.js` Instrumentenauswahl
+- `engine.js` Klang, `samples.js` Aufnahmen, `beat.js` Beat, `theory.js` Tonleitern und Rhythmen, `held.js` Triller und Beugen, `studio.js` Spuren und Export
+- `lesson.js` Lernlogik, `melody.js` Noten aus Ton, `midi.js`, `songs.js`, `templates.js`, `share.js`
+- `recorder.js` Mikrofon, `voice.js` Effekte, `voice-store.js` Ablage, `own-boards.js`, `offline.js`
+- `tests/`: ein Test je Bereich
 
-**Risiken**
-- Lautstärken und Klang sind gemessen, nicht mit dem Ohr beurteilt
-- iPhone: ältere iOS-Versionen bleiben bei stummgeschaltetem Klingelschalter still
-- Geprüft in Chromium und WebKitGTK (Safaris Unterbau), nicht auf einem echten iPhone
-- Rhythmus „Khaliji“ und die Tonleitern sind nicht durch eine Fachquelle gegengeprüft
+**Risiken:** Klang ist gemessen, nicht mit dem Ohr beurteilt. Geprüft in Chromium und WebKitGTK, nicht auf echten Geräten. Rhythmus „Khaliji“ und Tonleitern nicht durch eine Fachquelle gegengeprüft
 
 **Starten und testen:** `python3 -m http.server`, dann `http://localhost:8000/tarab/`; Tests mit `node --test`
 
-**Nächster Schritt:** `https://schaakm-del.github.io/tarab/` am Handy durchspielen, vor allem Mikrofon, eigene Boards und Zoom auf dem iPhone
+**Nächster Schritt:** `https://schaakm-del.github.io/tarab/` am Handy durchspielen, vor allem Mikrofon, eigener Song und Home-Bildschirm

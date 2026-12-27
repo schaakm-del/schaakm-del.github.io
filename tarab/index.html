@@ -42,11 +42,13 @@
 <link rel="modulepreload" href="js/ui/cutter.js">
 <link rel="modulepreload" href="js/ui/dom.js">
 <link rel="modulepreload" href="js/ui/drums.js">
+<link rel="modulepreload" href="js/ui/install.js">
 <link rel="modulepreload" href="js/ui/instruments.js">
 <link rel="modulepreload" href="js/ui/keyboard.js">
 <link rel="modulepreload" href="js/ui/keys.js">
 <link rel="modulepreload" href="js/ui/learn.js">
 <link rel="modulepreload" href="js/ui/mixer.js">
+<link rel="modulepreload" href="js/ui/motion.js">
 <link rel="modulepreload" href="js/ui/practice.js">
 <link rel="modulepreload" href="js/ui/rug.js">
 <link rel="modulepreload" href="js/ui/share.js">
@@ -90,9 +92,10 @@
       <a class="tile drums" href="#drums"><img src="bilder/ernst.webp" alt=""><b>Trommeln</b><span lang="ar">إيقاع</span><small>Darbuka, Tabl, Schlagzeug</small></a>
       <a class="tile rug" href="#rug"><i class="weave" aria-hidden="true"></i><b>Beat-Teppich</b><span lang="ar">سجادة</span><small>Dabke, Chobi, Maqsum</small></a>
       <a class="tile board" href="#board"><img src="bilder/muetze.webp" alt=""><b>Soundboard</b><span lang="ar">أصوات</span><small>Rufe, eigene Klänge</small></a>
-      <a class="tile sing" href="#sing"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="16" y="4" width="16" height="25" rx="8" fill="currentColor"/><path d="M9 21v2a15 15 0 0 0 30 0v-2M24 38v7M15 45h18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><b>Singen</b><span lang="ar">غناء</span><small>Stimme mit Echo</small></a>
+      <a class="tile sing" href="#sing"><i class="figure" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="16" y="4" width="16" height="25" rx="8" fill="currentColor"/><path d="M9 21v2a15 15 0 0 0 30 0v-2M24 38v7M15 45h18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></i><b>Singen</b><span lang="ar">غناء</span><small>Stimme mit Echo</small></a>
       <a class="tile mixer" href="#mixer"><img src="bilder/trio.webp" alt=""><b>Studio</b><span lang="ar">استوديو</span><small>Vorlagen, Song teilen</small></a>
     </nav>
+    <button id="keep-app" class="link" hidden>Auf den Home-Bildschirm</button>
     <button id="show-credits" class="link">Klänge und Lizenzen</button>
   </section>
 
@@ -202,7 +205,9 @@
     <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Studio <span lang="ar">استوديو</span></h2><button id="song-clear" class="link">Neu</button></header>
     <div class="stage"><img class="puppet" src="bilder/trio.webp" alt=""></div>
     <div class="deck"><button id="song-play" class="round" aria-label="Song abspielen"></button><div class="time"><b id="song-time">0:00</b><div class="track-line"><i id="song-pos"></i></div></div><button id="song-export" class="big">Song teilen</button><button id="song-link" class="link">Link teilen zum Weiterbauen</button></div>
+    <button id="keep-song" hidden><b>Safari löscht Songs</b>, wenn du Tarab sieben Tage nicht öffnest. <u>So bleiben sie da</u></button>
     <ul id="song-tracks"></ul>
+    <button id="song-paste" class="link">Song-Link einfügen</button>
     <div id="song-empty"><p><b>Noch nichts aufgenommen.</b> Tippe unten auf Aufnahme, wechsle zu einem Instrument und spiel los. Jede Aufnahme wird eine eigene Spur.</p><p><b>Oder fang mit einer Vorlage an:</b></p><div id="song-templates"></div><div class="photo" data-film="bett"><img src="bilder/bett.webp" alt="Ein Freund ist mit dem Handy in der Hand eingeschlafen" loading="lazy"></div></div>
   </section>
 
@@ -222,6 +227,11 @@
   <dialog id="busy"><div class="photo" data-film="bett"><img src="bilder/bett.webp" alt="" loading="lazy"></div><p id="busy-text">Dein Song wird gemischt …</p><progress id="busy-bar" max="1"></progress><div class="busy-actions"><button id="busy-share" class="big" hidden>Jetzt teilen</button><a id="busy-save" class="big" hidden>Auf dem Handy speichern</a><button id="busy-close" class="link">Schließen</button></div></dialog>
 
   <dialog id="share"><h2 id="share-title"></h2><p id="share-text"></p><div class="busy-actions"><button id="share-main" class="big"></button><button id="share-second" class="big quiet"></button><button id="share-close" class="link"></button></div></dialog>
+
+  <dialog id="keep"><h2>Auf den Home-Bildschirm</h2><p>Dann startet Tarab wie eine App, im ganzen Bildschirm, und deine Songs bleiben dauerhaft da.</p>
+    <ol><li>Tippe in Safari auf <b>•••</b> und dann auf <b>Teilen</b>. Siehst du das Teilen-Zeichen schon, tippe gleich darauf.</li><li>Scrolle nach unten zu <b>Zu Home-Bildschirm hinzufügen</b>.</li><li>Schalte <b>Als Web-App öffnen</b> ein und tippe auf <b>Hinzufügen</b>.</li></ol>
+    <p>Die App dort beginnt leer. Deinen Song nimmst du so mit: hier im Studio „Link teilen“ und kopieren, dort „Song-Link einfügen“. Stimme und eigene Klänge passen nicht in den Link, teile solche Songs vorher als Tondatei.</p>
+    <button id="keep-close" class="big">Alles klar</button></dialog>
 
   <dialog id="instruments"><h2>Instrumente</h2><p>Tippe eins an und hör rein.</p><div id="inst-families"></div><button id="inst-done" class="big">Damit spielen</button></dialog>
 
