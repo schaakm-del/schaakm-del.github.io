@@ -16,6 +16,9 @@
 - GitHub Pages lässt Dateien 10 Minuten zwischenspeichern: `notfall.js` holt bei Startfehlern einmal alles aus der `modulepreload`-Liste frisch, deshalb gehört jedes neue Modul dort hinein (Test prüft das)
 - Melodieerkennung (`melody.js`): Obertonsumme je 15 ms, wahrscheinlichster Verlauf über Vierteltöne, Anschläge nur, wenn sie das übliche Vibrato klar übertreffen; auf eigenen Testmischungen im Schnitt 89 (allein) und 73 (volle Begleitung) von 100 Punkten
 - CSP in `index.html`: nur eigene Skripte, keine fremden Adressen
+- Gespeichertes wird beim Laden streng geprüft (`storage.js`, `isTrack`, `isPiece`, `isVoiceEvent`): Beschädigtes fällt einzeln weg, der Rest bleibt; neue Felder dort mit aufnehmen
+- Mikrofon nur, solange die App zu sehen ist; nach jedem Fehler beim Öffnen geht es wieder zu
+- Zwei Fenster: Hat das andere gespeichert, lädt dieses neu, sobald es den Fokus bekommt
 - Der Bass im Beat spielt die gewählte Tonleiter mit (`Beat.event`)
 - Tonhöhe je Aufnahme gemessen, Vierteltöne über die Abspielgeschwindigkeit exakt gestimmt
 - Aufnahme speichert Ereignisse statt Audio: klein, liegt in `localStorage`, Export rechnet mit derselben Engine eine WAV
@@ -29,7 +32,7 @@
 - `tarab/js/theory.js` Tonleitern, Rhythmen, Läufe; `engine.js` Klang; `beat.js` Beat; `studio.js` Aufnahme und Export
 - `tarab/js/app.js` Laden, Seitenwechsel, Leiste; `tarab/js/ui/` die Seiten
 - `tarab/js/lesson.js` Lernlogik, `midi.js` MIDI lesen, `melody.js` Noten aus Ton, `songs.js` Lieder mit Quelle
-- `tarab/js/recorder.js` Mikrofon, `voice.js` Stimmeffekte, `voice-store.js` Ablage, `own-boards.js` eigene Boards; `tests/stimme.test.js`, `tests/eigene.test.js`, `tests/melodie.test.js`
+- `tarab/js/recorder.js` Mikrofon, `voice.js` Stimmeffekte, `voice-store.js` Ablage, `own-boards.js` eigene Boards; `tests/stimme.test.js`, `tests/eigene.test.js`, `tests/melodie.test.js`; `tests/sicherheit.test.js` beschädigte Daten und Mikrofon
 - `tarab/js/samples.js` + `tarab/klang/` Klänge; `tarab/bilder/` Fotos, Freisteller, Filme; `tarab/schrift/` Schriften (OFL)
 - `tests/tarab.test.js` Logiktests; `geschenk/index.html` komplettes Geschenkspiel
 
