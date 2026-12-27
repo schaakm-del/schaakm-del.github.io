@@ -3,14 +3,17 @@ import { cutClip } from '../own-boards.js';
 import { voiceShape } from '../voice.js';
 import { $ } from './dom.js';
 
-const LONGEST = 10; // Sekunden je Klang
 const SHORTEST = 0.2;
 const BARS = 120;
 
 const seconds = (n) => `${n.toFixed(1).replace('.', ',')} s`;
 
-/** onSave(name, samples, rate) bekommt den fertigen Ausschnitt. */
-export function initCutter(app, onSave) {
+/**
+ * Ergebnis: Funktion zum Öffnen des Fensters. longest = größte Länge in Sekunden, action = Beschriftung des Knopfs,
+ * onSave(name, samples, rate) bekommt den fertigen Ausschnitt.
+ */
+export function initCutter(app) {
+  let onSave;
   let samples;
   let rate;
   let total;
@@ -74,13 +77,15 @@ export function initCutter(app, onSave) {
     $('cut').close();
   });
 
-  return function open(name, newSamples, newRate) {
+  return function open(name, newSamples, newRate, { longest, action = 'Speichern', onSave: save }) {
+    onSave = save;
+    $('cut-save').textContent = action;
     samples = newSamples;
     rate = newRate;
     total = samples.length / rate;
     from.max = Math.max(0, total - SHORTEST);
     from.value = 0;
-    length.max = Math.min(LONGEST, total);
+    length.max = Math.min(longest, total);
     length.value = length.max;
     $('cut-name').value = name;
     $('cut-wave').innerHTML = [...voiceShape(samples, BARS)].map((v) => `<i style="--v:${v}"></i>`).join('');

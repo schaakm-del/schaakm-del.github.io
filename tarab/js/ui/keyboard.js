@@ -1,8 +1,13 @@
 // Keyboard: „Leicht“ zeigt nur die Töne der Tonleiter, „Klavier“ alle Tasten mit umgestimmten Vierteltönen.
 import { INSTRUMENTS } from '../samples.js';
-import { MAQAMAT, scaleNote, pianoNote } from '../theory.js';
+import { MAQAMAT, scaleNote, pianoNote, nextTone } from '../theory.js';
+import { HeldNotes } from '../held.js';
+import { loadJson, saveJson } from '../storage.js';
 import { $, chips } from './dom.js';
 import { keyHtml, octaveShift, pianoRow, touchKeys } from './keys.js';
+
+const TAP = 220; // Millisekunden: kürzer gedrückt rastet der Triller ein
+const HINT_KEY = 'tarab.beugen.v1';
 
 export function initKeyboard(app) {
   const root = $('keys');
@@ -37,8 +42,9 @@ export function initKeyboard(app) {
     $('mode-piano').setAttribute('aria-checked', mode === 'piano');
   }
 
-  /* Spielen: Wischen gleitet von Ton zu Ton, gezupfte Saiten werden neu angeschlagen */
-  const press = (key, vel) => app.studio.capture.noteOn(inst, +key.dataset.midi, vel);
+  /* Spielen: Wischen gleitet von Ton zu Ton, gezupfte Saiten werden neu angeschlagen; hoch und runter ziehen beugt */
+  const held = new HeldNotes(app.ctx, app.studio, (midi) => nextTone(app.maqam, midi));
+  const press = (key, vel) => held.press(inst, +key.dataset.midi, vel);
   const fingers = touchKeys(root, {
     press,
     slide(voice, key, vel) {
@@ -46,16 +52,64 @@ export function initKeyboard(app) {
       voice.stop();
       return press(key, vel * .85);
     },
+    bend: (voice, semitones) => voice.bend(semitones),
+  });
+  app.engine.addEventListener('silence', () => fingers.releaseAll()); // sonst trillerte ein angehaltener Ton weiter
+
+  /* Triller: gilt, solange der Knopf gehalten wird; kurz angetippt rastet er ein */
+  const trill = $('trill');
+  let latched = false;
+  let since = 0;
+  function setTrill(on) {
+    held.trill = on;
+    trill.setAttribute('aria-pressed', on);
+  }
+  trill.addEventListener('pointerdown', (e) => {
+    trill.setPointerCapture(e.pointerId);
+    since = e.timeStamp;
+    setTrill(true);
+  });
+  for (const type of ['pointerup', 'pointercancel']) {
+    trill.addEventListener(type, (e) => {
+      latched = !latched && type === 'pointerup' && e.timeStamp - since < TAP;
+      setTrill(latched);
+    });
+  }
+  trill.addEventListener('click', (e) => { // detail 0: per Tastatur oder Vorlesehilfe ausgelöst
+    if (e.detail === 0) setTrill(latched = !latched);
+  });
+
+  $('backing').addEventListener('click', () => {
+    app.beat.backing = !app.beat.backing;
+    $('backing').setAttribute('aria-pressed', app.beat.backing);
+    if (app.beat.backing && !app.beat.playing) app.toast('Die Streicher setzen mit dem Beat ein.');
   });
 
   /* Auswahl */
-  chips($('inst-chips'), Object.entries(INSTRUMENTS).map(([id, i]) => ({ id, name: i.name, ar: i.ar })), inst, (id) => { inst = id; octave = 0; render(); });
-  chips($('maqam-chips'), MAQAMAT, app.maqam.id, (id) => { app.maqam = MAQAMAT.find((m) => m.id === id); render(); });
+  chips($('inst-chips'), Object.entries(INSTRUMENTS).map(([id, i]) => ({ id, name: i.name, ar: i.ar })), inst, (id) => {
+    inst = id;
+    octave = 0;
+    render();
+    app.engine.prefer([{ type: 'note', inst }])?.catch(() => { /* gemeldet beim Laden */ });
+  });
+  const selectMaqam = chips($('maqam-chips'), MAQAMAT, app.maqam.id, (id) => { app.maqam = MAQAMAT.find((m) => m.id === id); render(); });
   $('mode-easy').addEventListener('click', () => { mode = 'easy'; render(); });
   $('mode-piano').addEventListener('click', () => { mode = 'piano'; render(); });
   $('oct-up').addEventListener('click', () => { octave = Math.min(2, octave + 1); render(); });
   $('oct-down').addEventListener('click', () => { octave = Math.max(-2, octave - 1); render(); });
 
   render();
-  return {};
+  return {
+    show() {
+      selectMaqam(app.maqam.id); // eine Vorlage kann die Tonleiter gewechselt haben
+      render();
+      if (loadJson(HINT_KEY, false, Boolean)) return;
+      saveJson(HINT_KEY, true);
+      app.toast('Zieh eine gedrückte Taste hoch oder runter, dann beugt sich der Ton.');
+    },
+    hide() {
+      fingers.releaseAll();
+      setTrill(latched);
+    },
+  };
 }

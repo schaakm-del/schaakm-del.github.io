@@ -1,5 +1,6 @@
 // Studio: nimmt gespielte Ereignisse (kein Audio) spurweise auf, spielt sie ab, speichert sie und rechnet daraus eine WAV-Datei.
 
+import { keepData } from './storage.js';
 import { isVoiceEvent } from './voice.js';
 
 const STORAGE_KEY = 'tarab.song.v1';
@@ -63,9 +64,14 @@ export class Studio extends EventTarget {
       const event = { t: this.#playedAt(), type: 'note', inst, midi: round(midi), dur: null, vel: round(vel), glides: [] };
       take.events.push(event);
       return {
-        glide: (target) => {
-          note.glide(target);
-          if (event.dur === null) event.glides.push([round(this.#playedAt() - event.t), round(target)]);
+        /** at = vorausgeplante Audio-Zeit, ease = Übergang, siehe Engine */
+        glide: (target, at, ease) => {
+          note.glide(target, at, ease);
+          if (event.dur !== null) return;
+          const time = at === undefined ? this.#playedAt() : at - this.#origin;
+          // nie vor dem letzten Wechsel, sonst behielte beim Abspielen der falsche das letzte Wort
+          const dt = Math.max(event.glides.at(-1)?.[0] ?? 0, round(time - event.t));
+          event.glides.push(ease ? [dt, round(target), ease] : [dt, round(target)]);
         },
         stop: () => {
           note.stop();
@@ -90,7 +96,7 @@ export class Studio extends EventTarget {
     },
     /** Läufe setzen auf dem nächsten Schlag ein, wenn ein Beat läuft. */
     phrase: (id, maqam) => {
-      const { when, bpm } = this.#grid();
+      const { when, bpm } = this.grid();
       const phrase = this.#engine.phrase(id, maqam, when, bpm);
       const take = this.#take;
       const events = take ? phrase.events.map((e) => ({ ...e, t: when - this.#origin + e.t })) : [];
@@ -199,18 +205,23 @@ export class Studio extends EventTarget {
     this.#changed();
   }
 
-  clear() {
+  /** Ersetzt den ganzen Song, etwa durch eine Vorlage. list: Spuren mit { name, events } und wahlweise grid, muted, volume. */
+  open(list) {
     this.stop();
-    this.tracks = [];
+    this.tracks = list.map((track, i) => ({ muted: false, volume: 1, ...track, id: i + 1, inst: track.grid ? 'beat' : mainSound(track.events) }));
     this.#save();
     this.#changed();
+  }
+
+  clear() {
+    this.open([]);
   }
 
   /** Rechnet den Song mit derselben Klang-Engine in eine WAV-Datei (44,1 kHz, Stereo, 16 Bit). */
   async exportWav(onProgress = () => {}) {
     const entries = this.#entries().filter(({ track }) => !track.muted);
     if (!entries.length) throw new Error('Es gibt noch nichts zum Speichern. Nimm zuerst etwas auf.');
-    if (!entries.every(({ event }) => this.#engine.ready(event))) await this.#engine.sounds.complete; // auf langsamem Netz fehlen kurz nach dem Start noch Klänge
+    await this.#engine.prefer(entries.map(({ event }) => event)); // auf langsamem Netz fehlen kurz nach dem Start noch Klänge
     const seconds = this.#endOf(entries.map(({ event }) => event)) + TAIL;
     const lead = Math.round(LEAD_IN * EXPORT_RATE); // Vorlauf: Kompressoren schwingen erst ein, sonst wäre der erste Schlag zu leise
     const ctx = new OfflineAudioContext(2, Math.ceil(lead + seconds * EXPORT_RATE), EXPORT_RATE);
@@ -275,7 +286,8 @@ export class Studio extends EventTarget {
     return this.tracks.flatMap((track) => track.events.map((event) => ({ track, event }))).sort(byTime);
   }
 
-  #grid() {
+  /** Nächster Schlag des hörbaren Beats, live oder als Spur; ohne Beat: sofort. */
+  grid() {
     if (this.#beat.playing) return { when: this.#beat.nextGrid(), bpm: this.#beat.bpm };
     const grid = (this.playing || this.recording) && this.tracks.find((t) => t.grid)?.grid;
     if (!grid) return { when: this.#now, bpm: this.#beat.bpm };
@@ -322,7 +334,7 @@ export class Studio extends EventTarget {
     this.#beat.stop();
     if (played.length) {
       const silence = this.tracks.length || withVoice ? 0 : played[0].t; // allein gespielt: die Pause vor dem ersten Ton entfällt
-      const main = mostCommon(played.map((e) => e.inst ?? e.type));
+      const main = mainSound(played);
       const { name } = this.#engine.describe(played.find((e) => (e.inst ?? e.type) === main));
       this.#addTrack(name ?? 'Spur', main, played.map((e) => ({ ...e, t: round(e.t - silence) })));
     }
@@ -341,6 +353,7 @@ export class Studio extends EventTarget {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.tracks));
       this.saved = true;
+      if (this.tracks.length) keepData();
     } catch {
       this.saved = false; // Speicher voll oder privater Modus: Die Oberfläche weist darauf hin
     }
@@ -363,7 +376,7 @@ export class Studio extends EventTarget {
 /* Gespeichertes prüfen: Andere Seiten derselben Adresse können den Speicher auch beschreiben */
 const isNumber = Number.isFinite;
 const within = (n, min, max) => isNumber(n) && n >= min && n <= max;
-const isGlide = (g) => Array.isArray(g) && isNumber(g[0]) && within(g[1], 0, 127);
+const isGlide = (g) => Array.isArray(g) && within(g[0], -1, MAX_TIME) && within(g[1], 0, 127) && (g[2] === undefined || within(g[2], 0, 1));
 const MAX_TIME = MAX_SECONDS + 60; // etwas Luft über der Aufnahmegrenze, falls das Handy beim Stoppen hängt
 
 function isEvent(e) {
@@ -374,15 +387,16 @@ function isEvent(e) {
   return e.type === 'clip' && typeof e.id === 'string' && (e.dur == null || within(e.dur, 0, MAX_TIME));
 }
 
-function isTrack(t) {
+export function isTrack(t) {
   return Boolean(t) && isNumber(t.id) && typeof t.name === 'string' && typeof t.muted === 'boolean' && within(t.volume, 0, 1.5)
-    && (t.grid === undefined || (isNumber(t.grid?.start) && within(t.grid.bpm, 20, 400)))
+    && (t.grid === undefined || (within(t.grid?.start, -1, MAX_TIME) && within(t.grid.bpm, 20, 400)))
     && Array.isArray(t.events) && t.events.length > 0 && t.events.every(isEvent);
 }
 
-function mostCommon(values) {
+/** Instrument oder Art, die in einer Spur am häufigsten vorkommt. */
+function mainSound(events) {
   const counts = new Map();
-  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  for (const { inst, type } of events) counts.set(inst ?? type, (counts.get(inst ?? type) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1])[0][0];
 }
 

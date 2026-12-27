@@ -15,19 +15,25 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="bilder/icon-192.png">
 <link rel="apple-touch-icon" href="bilder/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Tarab">
 <link rel="preload" as="image" href="bilder/tee.webp">
 <link rel="stylesheet" href="stil.css">
 <link rel="modulepreload" href="js/app.js">
 <link rel="modulepreload" href="js/beat.js">
 <link rel="modulepreload" href="js/engine.js">
+<link rel="modulepreload" href="js/held.js">
 <link rel="modulepreload" href="js/lesson.js">
+<link rel="modulepreload" href="js/melody.js">
 <link rel="modulepreload" href="js/midi.js">
+<link rel="modulepreload" href="js/offline.js">
 <link rel="modulepreload" href="js/own-boards.js">
 <link rel="modulepreload" href="js/recorder.js">
 <link rel="modulepreload" href="js/samples.js">
+<link rel="modulepreload" href="js/share.js">
 <link rel="modulepreload" href="js/songs.js">
 <link rel="modulepreload" href="js/storage.js">
 <link rel="modulepreload" href="js/studio.js">
+<link rel="modulepreload" href="js/templates.js">
 <link rel="modulepreload" href="js/theory.js">
 <link rel="modulepreload" href="js/voice-store.js">
 <link rel="modulepreload" href="js/voice.js">
@@ -42,7 +48,9 @@
 <link rel="modulepreload" href="js/ui/motion.js">
 <link rel="modulepreload" href="js/ui/practice.js">
 <link rel="modulepreload" href="js/ui/rug.js">
+<link rel="modulepreload" href="js/ui/share.js">
 <link rel="modulepreload" href="js/ui/sing.js">
+<link rel="modulepreload" href="js/ui/sound-input.js">
 </head>
 <body>
 <div id="app" data-screen="start">
@@ -82,7 +90,7 @@
       <a class="tile rug" href="#rug"><i class="weave" aria-hidden="true"></i><b>Beat-Teppich</b><span lang="ar">سجادة</span><small>Dabke, Chobi, Maqsum</small></a>
       <a class="tile board" href="#board"><img src="bilder/muetze.webp" alt=""><b>Soundboard</b><span lang="ar">أصوات</span><small>Rufe, eigene Klänge</small></a>
       <a class="tile sing" href="#sing"><i class="figure" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="16" y="4" width="16" height="25" rx="8" fill="currentColor"/><path d="M9 21v2a15 15 0 0 0 30 0v-2M24 38v7M15 45h18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></i><b>Singen</b><span lang="ar">غناء</span><small>Stimme mit Echo</small></a>
-      <a class="tile mixer" href="#mixer"><img src="bilder/trio.webp" alt=""><b>Studio</b><span lang="ar">استوديو</span><small>Song teilen</small></a>
+      <a class="tile mixer" href="#mixer"><img src="bilder/trio.webp" alt=""><b>Studio</b><span lang="ar">استوديو</span><small>Vorlagen, Song teilen</small></a>
     </nav>
     <button id="show-credits" class="link">Klänge und Lizenzen</button>
   </section>
@@ -95,6 +103,7 @@
     <div class="stage"><img class="puppet" src="bilder/lachend.webp" alt=""><p id="maqam-mood"></p></div>
     <div class="tools">
       <div class="switch" role="radiogroup" aria-label="Tastenart"><button id="mode-easy" role="radio">Leicht</button><button id="mode-piano" role="radio">Klavier</button></div>
+      <div class="options"><button id="trill" class="touch" aria-pressed="false">Triller</button><button id="backing" aria-pressed="false">Begleitung</button></div>
       <div class="stepper"><button id="oct-down" aria-label="Oktave tiefer">−</button><output id="oct">Oktave 0</output><button id="oct-up" aria-label="Oktave höher">+</button></div>
     </div>
     <div id="keys" class="touch"></div>
@@ -107,9 +116,10 @@
       <h3>Volkslieder</h3>
       <ul id="song-list"></ul>
       <h3>Dein Lieblingssong</h3>
-      <p>Such im Internet nach dem Songnamen und „MIDI“, lade die Datei und öffne sie hier. Sie bleibt auf deinem Handy.</p>
+      <p>Öffne einen Song als MP3, M4A oder WAV, oder spiel ihn auf einem anderen Gerät ab und lass die App zuhören. Sie sucht die Melodie und macht fallende Noten daraus. Am besten klappt es, wo ein Instrument oder eine Stimme klar vorn liegt. Alles bleibt auf deinem Handy.</p>
       <ul id="import-list"></ul>
-      <label class="big">MIDI-Datei öffnen<input id="midi-file" type="file" accept=".mid,.midi,.kar,audio/midi,audio/x-midi"></label>
+      <label class="big file">Song öffnen<input id="song-file" type="file" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.ogg,.mid,.midi,.kar"></label>
+      <button id="song-hear" class="big quiet" aria-pressed="false"></button>
       <h3>Deine Aufnahmen</h3>
       <p id="own-hint">Nimm auf dem Keyboard eine Melodie auf, dann kannst du sie hier üben.</p>
       <ul id="own-list"></ul>
@@ -191,9 +201,9 @@
   <section id="mixer" class="screen play" hidden>
     <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Studio <span lang="ar">استوديو</span></h2><button id="song-clear" class="link">Neu</button></header>
     <div class="stage"><img class="puppet" src="bilder/trio.webp" alt=""></div>
-    <div class="deck"><button id="song-play" class="round" aria-label="Song abspielen"></button><div class="time"><b id="song-time">0:00</b><div class="track-line"><i id="song-pos"></i></div></div><button id="song-export" class="big">Song teilen</button></div>
+    <div class="deck"><button id="song-play" class="round" aria-label="Song abspielen"></button><div class="time"><b id="song-time">0:00</b><div class="track-line"><i id="song-pos"></i></div></div><button id="song-export" class="big">Song teilen</button><button id="song-link" class="link">Link teilen zum Weiterbauen</button></div>
     <ul id="song-tracks"></ul>
-    <div id="song-empty"><p><b>Noch nichts aufgenommen.</b> Tippe unten auf Aufnahme, wechsle zu einem Instrument und spiel los. Jede Aufnahme wird eine eigene Spur.</p><div class="photo" data-film="bett"><img src="bilder/bett.webp" alt="Ein Freund ist mit dem Handy in der Hand eingeschlafen" loading="lazy"></div></div>
+    <div id="song-empty"><p><b>Noch nichts aufgenommen.</b> Tippe unten auf Aufnahme, wechsle zu einem Instrument und spiel los. Jede Aufnahme wird eine eigene Spur.</p><p><b>Oder fang mit einer Vorlage an:</b></p><div id="song-templates"></div><div class="photo" data-film="bett"><img src="bilder/bett.webp" alt="Ein Freund ist mit dem Handy in der Hand eingeschlafen" loading="lazy"></div></div>
   </section>
 
   <!-- Immer sichtbar: Beat und Aufnahme -->
@@ -211,16 +221,18 @@
 
   <dialog id="busy"><div class="photo" data-film="bett"><img src="bilder/bett.webp" alt="" loading="lazy"></div><p id="busy-text">Dein Song wird gemischt …</p><progress id="busy-bar" max="1" value="0"></progress><div class="busy-actions"><button id="busy-share" class="big" hidden>Jetzt teilen</button><a id="busy-save" class="big" hidden>Auf dem Handy speichern</a><button id="busy-close" class="link" hidden>Schließen</button></div></dialog>
 
+  <dialog id="share"><h2 id="share-title"></h2><p id="share-text"></p><div class="busy-actions"><button id="share-main" class="big"></button><button id="share-second" class="big quiet"></button><button id="share-close" class="link"></button></div></dialog>
+
   <dialog id="cut">
     <h2>Ausschnitt</h2>
     <div id="cut-wave" aria-hidden="true"></div>
     <label class="tempo"><span>Anfang</span><input id="cut-from" type="range" min="0" step="0.05"><output id="cut-from-out"></output></label>
     <div class="nudge"><button type="button" data-step="-1">− 1 s</button><button type="button" data-step="-0.1">− 0,1 s</button><button type="button" data-step="0.1">+ 0,1 s</button><button type="button" data-step="1">+ 1 s</button></div>
     <label class="tempo"><span>Länge</span><input id="cut-length" type="range" min="0.2" step="0.05"><output id="cut-length-out"></output></label>
-    <form id="cut-form"><label for="cut-name">Name</label><input id="cut-name" maxlength="28" autocomplete="off" enterkeyhint="done"><div class="cut-actions"><button type="button" id="cut-play" class="big quiet">Anhören</button><button class="big">Speichern</button></div></form>
+    <form id="cut-form"><label for="cut-name">Name</label><input id="cut-name" maxlength="28" autocomplete="off" enterkeyhint="done"><div class="cut-actions"><button type="button" id="cut-play" class="big quiet">Anhören</button><button id="cut-save" class="big"></button></div></form>
     <button id="cut-cancel" class="link">Abbrechen</button>
   </dialog>
-  <dialog id="credits"><h2>Klänge und Lizenzen</h2><p>Fast alle Klänge beruhen auf echten Aufnahmen; Party-Keyboard, Bass und Kick sind eigene elektronische Klänge. Für die App sind sie zugeschnitten, gestimmt und bearbeitet. Danke an:</p><ul id="credit-list"></ul><p>Schriften: Lalezar und Readex Pro, SIL Open Font License 1.1.</p><form method="dialog"><button class="big">Schließen</button></form></dialog>
+  <dialog id="credits"><h2>Klänge und Lizenzen</h2><p>Fast alle Klänge beruhen auf echten Aufnahmen; die Bühnen-Keyboards, Bass und Kick sind eigene elektronische Klänge. Für die App sind sie zugeschnitten, gestimmt und bearbeitet. Danke an:</p><ul id="credit-list"></ul><p>Schriften: Lalezar und Readex Pro, SIL Open Font License 1.1.</p><form method="dialog"><button class="big">Schließen</button></form></dialog>
 
   <p id="toast" role="status" hidden></p>
 </div>

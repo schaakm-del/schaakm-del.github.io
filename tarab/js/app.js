@@ -4,15 +4,19 @@ import { Beat } from './beat.js';
 import { Studio } from './studio.js';
 import { RHYTHMS } from './theory.js';
 import { CREDITS } from './samples.js';
+import { keepOffline } from './offline.js';
 import { $ } from './ui/dom.js';
 import { calm, danceSteps, pose, tilt } from './ui/motion.js';
 import { initKeyboard } from './ui/keyboard.js';
 import { initDrums } from './ui/drums.js';
 import { initRug } from './ui/rug.js';
 import { initBoard } from './ui/board.js';
+import { initCutter } from './ui/cutter.js';
 import { initMixer } from './ui/mixer.js';
 import { initLearn } from './ui/learn.js';
 import { initSing } from './ui/sing.js';
+import { initShare } from './ui/share.js';
+import { isSongLink } from './share.js';
 
 const SCREENS = ['menu', 'keyboard', 'learn', 'lesson', 'drums', 'rug', 'board', 'sing', 'mixer'];
 const STREET = 'bilder/strasse.webp'; // Zwischenbild für Seiten ohne eigene Figur
@@ -143,6 +147,11 @@ function markEntry(from) {
 
 function route() {
   if (!started) return;
+  const { hash } = location;
+  if (isSongLink(hash)) {
+    history.replaceState(history.state, '', '#mixer'); // Neuladen soll den Song nicht nochmal öffnen
+    app.share.receive(hash);
+  }
   const id = location.hash.slice(1);
   show(SCREENS.includes(id) ? id : 'menu');
 }
@@ -297,10 +306,12 @@ async function boot() {
     get maqam() { return beat.maqam; },
     set maqam(maqam) { beat.maqam = maqam; },
   };
+  app.cut = initCutter(app);
   app.pages = {
     keyboard: initKeyboard(app), drums: initDrums(app), rug: initRug(app), board: initBoard(app), mixer: initMixer(app),
     ...initLearn(app), sing: initSing(app),
   };
+  app.share = initShare(app);
   initTransport();
 
   $('credit-list').innerHTML = CREDITS.map((c) => `<li><a href="${c.url}" target="_blank" rel="noopener">${c.title}</a> von ${c.author}, <a href="${LICENSE_URL[c.license]}" target="_blank" rel="noopener">${c.license}</a></li>`).join('');
@@ -351,12 +362,15 @@ async function boot() {
   document.addEventListener('contextmenu', (e) => { if (!e.target.closest('a')) e.preventDefault(); });
 
   // Filme erst danach, damit sie den Klängen beim Laden nicht die Leitung nehmen
-  sounds.complete.then(watchFilms, (error) => {
+  sounds.complete.then(() => {
+    watchFilms();
+    keepOffline([STREET, ...SLEEPERS.map(([name]) => `bilder/${name}.webp`)]);
+  }, (error) => {
     console.error('Einige Klänge fehlen:', error);
     toast('Einige Klänge sind nicht angekommen. Lade die Seite nochmal.');
   });
   showProgress(1);
-  $('load-text').textContent = 'Mach laut!';
+  $('load-text').textContent = isSongLink(location.hash) ? 'Da wartet ein Song auf dich. Mach laut!' : 'Mach laut!';
   $('start').classList.add('ready');
   $('go').disabled = false;
   $('go').addEventListener('click', start, { once: true });
