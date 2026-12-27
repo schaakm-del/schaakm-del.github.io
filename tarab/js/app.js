@@ -15,6 +15,7 @@ import { initMixer } from './ui/mixer.js';
 import { initLearn } from './ui/learn.js';
 import { initSing } from './ui/sing.js';
 import { initShare } from './ui/share.js';
+import { apple, initInstall } from './ui/install.js';
 import { isSongLink } from './share.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -255,7 +256,6 @@ function start() {
   stayAwake();
   animateStage(0);
   new Image().src = STREET; // vorladen
-  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent);
   if (apple && !navigator.audioSession) toast('Kein Ton? Schau nach dem Stummschalter am iPhone.');
 }
 
@@ -292,6 +292,7 @@ async function boot() {
     ...initLearn(app), sing: initSing(app),
   };
   app.share = initShare(app);
+  initInstall(app);
   initTransport();
 
   $('credit-list').innerHTML = CREDITS.map((c) => `<li><a href="${c.url}" target="_blank" rel="noopener">${c.title}</a> von ${c.author}, <a href="${LICENSE_URL[c.license]}" target="_blank" rel="noopener">${c.license}</a></li>`).join('');

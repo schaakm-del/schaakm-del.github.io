@@ -269,6 +269,8 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 #song-tracks [data-act=mute][aria-pressed=true] { background: #0004; color: inherit; }
 #song-tracks canvas { width: 100%; height: 22px; grid-column: 1 / -1; }
 #song-tracks input { grid-column: 1 / -1; height: 32px; }
+#keep-song { margin: 0 14px; padding: 12px 14px; text-align: left; font-size: 14px; line-height: 1.45; background: #0003; border-radius: 6px; }
+#song-paste { align-self: center; }
 #song-empty { padding: 0 14px 16px; display: grid; gap: 10px; }
 #song-templates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #song-templates .pad:nth-child(odd) { --yarn: var(--madder); }
@@ -393,7 +395,8 @@ dialog h2 { font-size: 30px; margin-bottom: 10px; }
 #inst-done { position: sticky; bottom: 0; width: 100%; margin-top: 18px; }
 dialog .photo { height: min(52dvh, 440px); aspect-ratio: 3 / 4; max-width: 100%; margin: 0 auto 14px; }
 dialog p { margin-bottom: 10px; }
-dialog ul { padding-left: 18px; font-size: 14px; margin-bottom: 12px; }
+dialog :is(ul, ol) { padding-left: 18px; margin-bottom: 12px; }
+dialog ul { font-size: 14px; }
 dialog li { margin-bottom: 6px; overflow-wrap: anywhere; }
 dialog li a { text-decoration: underline; }
 progress { width: 100%; height: 14px; accent-color: var(--saffron); }

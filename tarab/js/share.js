@@ -36,6 +36,9 @@ const tickOf = (grid) => (grid ? 60 / grid.bpm / TICKS_PER_BEAT : TICK);
 /** Das Fragment einer Adresse, falls ein Song darin steckt. */
 export const isSongLink = (hash) => hash.startsWith(PREFIX);
 
+/** Dasselbe aus einem kopierten Text, etwa einer ganzen Nachricht; sonst undefined. */
+export const findSongLink = (text) => text.match(new RegExp(`${PREFIX}[\\w-]+`))?.[0];
+
 /**
  * Packt den Song: { fragment, missing }. missing = Namen der Spuren, von denen etwas fehlt, weil Stimme und eigene Klänge
  * nur auf diesem Gerät liegen. Fehler tragen hier wie beim Lesen eine Meldung für die Oberfläche.

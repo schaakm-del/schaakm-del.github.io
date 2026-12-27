@@ -1,5 +1,5 @@
 // Link teilen: verschickt den Song als Adresse und nimmt Songs an, die jemand geschickt hat.
-import { packSong, unpackSong } from '../share.js';
+import { findSongLink, packSong, unpackSong } from '../share.js';
 import { Studio } from '../studio.js';
 import { $ } from './dom.js';
 
@@ -81,6 +81,19 @@ export function initShare(app) {
       closing(['Meinen ersetzen', () => { dismiss(); app.pages.mixer.open(song); }]),
       'Meinen behalten');
   }
+  /** Holt einen kopierten Link. Angetippte Links öffnen sich auf dem iPhone in Safari, nie in der App vom Home-Bildschirm. */
+  async function paste() {
+    let text;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      text = prompt('Füge hier den Song-Link ein:'); // Zwischenablage gesperrt oder abgelehnt
+    }
+    if (text === null) return;
+    const fragment = findSongLink(text);
+    if (fragment) receive(fragment);
+    else toast('Hier ist kein Song-Link. Kopiere ihn zuerst und tippe dann nochmal.');
+  }
   function dismiss() {
     guest.stop();
     guest.tracks = []; // ein noch wartendes Anhören startet dann nicht mehr
@@ -90,6 +103,7 @@ export function initShare(app) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) guest.stop(); });
 
   $('song-link').addEventListener('click', send);
+  $('song-paste').addEventListener('click', paste);
   $('share-close').addEventListener('click', () => dialog.close());
   return { receive };
 }
