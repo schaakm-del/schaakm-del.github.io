@@ -10,7 +10,7 @@ const OWN_LEVEL = 1;
 const NOTE_LEVEL = 1.6; // Melodie trägt über den Trommeln
 const PAN = { riqJingle: 0.28, riqTek: 0.22, riqDum: 0.15, sagatOpen: -0.32, sagatClosed: -0.3, clap: 0.18, ka: -0.08, tek: 0.06 };
 const CHOKES = { sagatClosed: 'sagatOpen' }; // geschlossene Zimbel dämpft die offene
-const VIBRATO = { ney: { cents: 7, hz: 5.1 } }; // die Ney-Aufnahmen sind gerade geblasen
+const VIBRATO = { ney: { cents: 7, hz: 5.1 }, cello: { cents: 8, hz: 5.3 }, clarinet: { cents: 4, hz: 4.9 } }; // diese Aufnahmen sind gerade gespielt
 const SILENT_NOTE = { glide() {}, stop() {}, cut() {} };
 
 const jitter = (range) => (Math.random() * 2 - 1) * range;
