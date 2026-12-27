@@ -111,9 +111,12 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 .learn, #learn, #lesson { --ground: var(--plum); }
 .board, #board { --ground: var(--saffron); --on: var(--ink); }
 .mixer, #mixer { --ground: var(--teal); }
-.tile.keyboard { grid-column: 1 / -1; overflow: visible; clip-path: inset(-18px 0 0 round 6px); } /* oben offen: die große Figur ragt heraus */
+.tile.keyboard { grid-column: 1 / -1; overflow: visible; }
+.tile.keyboard::after { border-radius: 0 0 6px 6px; }
+/* Der Rahmen ist oben höher als die Kachel, dort ragt die große Figur heraus. Kein clip-path: Safari schneidet damit an der Kachel ab, sobald sich die Figur bewegt. */
+.tile.keyboard .frame { position: absolute; z-index: -1; inset: -18px 0 0; overflow: hidden; border-radius: 0 0 6px 6px; pointer-events: none; }
 .tile.mixer img { width: 100%; right: 0; }
-.tile.keyboard img { width: 58%; height: 104%; right: 0; }
+.tile.keyboard img { width: 58%; height: 93%; right: 0; }
 .weave { position: absolute; z-index: -1; inset: 46% 0 16px; overflow: hidden; }
 .weave::before { content: ""; position: absolute; inset: -24px 0 0; background: var(--kilim) 0 0 / 48px 24px; opacity: .9; animation: weave 3.5s linear infinite; }
 @keyframes weave { from { transform: perspective(200px) rotateX(48deg); } to { transform: perspective(200px) rotateX(48deg) translateY(24px); } }
