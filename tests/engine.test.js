@@ -83,7 +83,8 @@ class FakeOffline extends FakeContext {
     return new Promise((resolve) => this.#stops.push([at, resolve]));
   }
   async startRendering() {
-    for (const [at, reached] of this.#stops) {
+    while (this.#stops.length) {
+      const [at, reached] = this.#stops.shift();
       this.currentTime = at;
       await new Promise((resume) => { this.resume = resume; reached(); });
     }
@@ -92,27 +93,35 @@ class FakeOffline extends FakeContext {
   }
 }
 
-test('Export: plant kurz voraus, meldet den Fortschritt und lässt sich abbrechen', async () => {
+const songOf = (seconds, perSecond) => {
   globalThis.OfflineAudioContext = FakeOffline;
   globalThis.localStorage = { getItem: () => null, setItem() {} };
   const { engine } = setup();
   const studio = new Studio(engine, new Beat(engine));
-  studio.tracks = [{ id: 1, name: 'Trommeln', inst: 'hit', muted: false, volume: 1, events: Array.from({ length: 100 }, (_, i) => ({ t: i / 10, type: 'hit', id: 'dum', vel: 0.9 })) }];
+  const events = Array.from({ length: seconds * perSecond }, (_, i) => ({ t: i / perSecond, type: 'hit', id: 'dum', vel: 0.9 }));
+  studio.tracks = [{ id: 1, name: 'Trommeln', inst: 'hit', muted: false, volume: 1, events }];
+  return studio;
+};
 
-  let most = 0;
-  const shares = [];
-  const blob = await studio.exportWav((share) => {
-    shares.push(share);
-    const { sources, currentTime } = FakeOffline.last;
-    most = Math.max(most, sources.filter((s) => s.from > currentTime).length);
-  });
-  assert.equal(FakeOffline.last.sources.length, 100);
-  assert.ok(most <= 5, `${most} wartende Stimmen`);
-  assert.ok(shares.every((share, i) => i === 0 || share > shares[i - 1]) && shares.at(-1) === 1);
-  assert.equal(blob.type, 'audio/wav');
+test('Export: plant auch dichte Songs nur kurz voraus und meldet den Fortschritt', async () => {
+  for (const [perSecond, limit] of [[4, 6], [250, 80]]) {
+    let most = 0;
+    const shares = [];
+    const blob = await songOf(10, perSecond).exportWav((share) => {
+      shares.push(share);
+      const { sources, currentTime } = FakeOffline.last;
+      most = Math.max(most, sources.filter((s) => s.from > currentTime).length);
+    });
+    assert.equal(FakeOffline.last.sources.length, 10 * perSecond);
+    assert.ok(most <= limit, `${most} wartende Stimmen`);
+    assert.ok(shares.every((share, i) => i === 0 || share > shares[i - 1]) && shares.at(-1) === 1);
+    assert.equal(blob.type, 'audio/wav');
+  }
+});
 
+test('Export: lässt sich abbrechen und rechnet dann keine Töne mehr', async () => {
   const abort = new AbortController();
-  await assert.rejects(studio.exportWav((share) => { if (share > 0.3) abort.abort(); }, abort.signal), { name: 'AbortError' });
+  await assert.rejects(songOf(10, 10).exportWav((share) => { if (share > 0.3) abort.abort(); }, abort.signal), { name: 'AbortError' });
   assert.ok(FakeOffline.last.sources.length < 60);
   assert.ok(FakeOffline.last.finished); // sonst bliebe der Speicher belegt
 });
