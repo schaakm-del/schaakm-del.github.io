@@ -1,5 +1,6 @@
 // Studio: nimmt gespielte Ereignisse (kein Audio) spurweise auf, spielt sie ab, speichert sie und rechnet daraus eine WAV-Datei.
 
+import { keepData } from './storage.js';
 import { isVoiceEvent } from './voice.js';
 
 const STORAGE_KEY = 'tarab.song.v1';
@@ -352,6 +353,7 @@ export class Studio extends EventTarget {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.tracks));
       this.saved = true;
+      if (this.tracks.length) keepData();
     } catch {
       this.saved = false; // Speicher voll oder privater Modus: Die Oberfläche weist darauf hin
     }

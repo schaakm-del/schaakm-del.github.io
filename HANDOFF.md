@@ -17,6 +17,9 @@
 - GitHub Pages lässt Dateien 10 Minuten zwischenspeichern: `notfall.js` holt bei Startfehlern einmal alles aus der `modulepreload`-Liste frisch, deshalb gehört jedes neue Modul dort hinein (Test prüft das)
 - Melodieerkennung (`melody.js`): Obertonsumme je 15 ms, wahrscheinlichster Verlauf über Vierteltöne; auf eigenen Testmischungen im Schnitt 89 (allein) und 73 (volle Begleitung) von 100 Punkten
 - iPhone: `--safe-*` hält Dynamic Island und Home-Balken auf allen Seiten frei; kein `black-translucent`, das lässt in iOS 26/27 unten einen Streifen; `only dark`, damit Safari nicht umfärbt
+- `sw.js` (Service Worker): Startseite, Skripte und Stile liegen als ein „Stand“ in einem einzigen Speichereintrag, jeder Tab bleibt bei seinem Stand; so mischt sich nie etwas. Jedes Öffnen fragt den Server, wartet aber höchstens 4 Sekunden. Klänge und Bilder kommen aus dem Speicher; ändert sich `samples.js`, werden sie zuerst frisch geholt. Filme laufen am Worker vorbei
+- Der Worker findet die Dateien selbst über Startseite und Importe. Er wird erst angemeldet, wenn alle Klänge da sind (`offline.js`). Startet die App nicht, meldet `notfall.js` ihn ab
+- `sw.js` nie löschen, sonst behalten Handys den alten: zum Abschalten den Inhalt wie oben in der Datei beschrieben ersetzen und den Aufruf in `app.js` entfernen
 - CSP in `index.html`: nur eigene Skripte, keine fremden Adressen
 - Bass (`Beat.event`) und Begleitung (`Beat.backing`) folgen der Tonleiter, nicht der gespielten Taste
 - Tasten: seitlich wischen gleitet, hoch oder runter ziehen beugt bis zu einem Ganzton. Triller sind `glides` mit Übergangszeit als drittem Wert
@@ -36,6 +39,7 @@
 - `tarab/js/share.js` Song-Links (Format), `ui/share.js` das Fenster dazu, `templates.js` Vorlagen; `tests/teilen.test.js`
 - `tarab/js/recorder.js` Mikrofon, `voice.js` Stimmeffekte, `voice-store.js` Ablage, `own-boards.js` eigene Boards; `tests/stimme.test.js`, `tests/eigene.test.js`, `tests/melodie.test.js`
 - `tarab/js/samples.js` + `tarab/klang/` Klänge; `tarab/bilder/` Fotos, Freisteller, Filme; `tarab/schrift/` Schriften (OFL)
+- `tarab/sw.js` und `tarab/js/offline.js` Start ohne Netz; `tests/offline.test.js`
 - `tests/tarab.test.js` Logiktests, `tests/spielhilfen.test.js` Triller, Beugen, Begleitung; `geschenk/index.html` komplettes Geschenkspiel
 
 **Risiken**

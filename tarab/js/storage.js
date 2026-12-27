@@ -19,3 +19,12 @@ export function saveJson(key, data) {
     return false;
   }
 }
+
+let asked = false;
+
+/** Bittet den Browser einmal, Aufnahmen und eigene Klänge auch bei knappem Speicher zu behalten. Ein Nein ändert nichts. */
+export function keepData() {
+  if (asked) return;
+  asked = true;
+  navigator.storage?.persist?.().catch((error) => console.warn('Speicher nicht dauerhaft:', error));
+}
