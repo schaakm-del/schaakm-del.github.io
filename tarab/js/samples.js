@@ -1,9 +1,12 @@
 // Klangverzeichnis: Einzeltöne, Schläge und Aufnahmen samt Quellen. Dateien liegen in ../klang/.
 // midi = gemessene Tonhöhe der Aufnahme, loop = nahtlose Schleife in Sekunden ab Einsatz.
 
+/** Familien, nach denen die Auswahl sortiert ist */
+export const FAMILIES = { keys: 'Tasten und Bass', wind: 'Bläser', pluck: 'Gezupft und geschlagen', bow: 'Gestrichen' };
+
 export const INSTRUMENTS = {
   // gerechnet: Rohrblatt-Lead vom Bühnen-Keyboard, auch im Original elektronisch
-  org: { name: "Party-Keyboard", ar: "أورغ", kind: 'sustain', gain: 1.25, reverb: 0.2, release: 0.09, zones: [
+  org: { name: "Party-Keyboard", ar: "أورغ", family: 'keys', kind: 'sustain', gain: 1.25, reverb: 0.2, release: 0.09, zones: [
     { file: 'orgel-g3.mp3', midi: 55.00, loop: [0.21913832, 1.21913832] },
     { file: 'orgel-b3.mp3', midi: 59.00, loop: [0.21931973, 1.21931973] },
     { file: 'orgel-ds4.mp3', midi: 62.99, loop: [0.21945578, 1.21945578] },
@@ -15,7 +18,7 @@ export const INSTRUMENTS = {
   ] },
   // gerechnet: vier Bühnen-Keyboards zur Auswahl; alle Bewegung (Schwebung, Zittern, Rauschen) wiederholt sich genau mit der Schleife
   // zwei verstimmte Rohre mit schlagendem Blatt, rau und schwebend
-  orgMijwiz: { name: "Keyboard Mijwiz", ar: "أورغ مجوز", kind: 'sustain', gain: 1.18, reverb: 0.24, release: 0.09, zones: [
+  orgMijwiz: { name: "Keyboard Mijwiz", ar: "أورغ مجوز", family: 'keys', kind: 'sustain', gain: 1.18, reverb: 0.24, release: 0.09, zones: [
     { file: 'keyboard-mijwiz-g3.mp3', midi: 54.97, loop: [0.27, 1.47] },
     { file: 'keyboard-mijwiz-b3.mp3', midi: 58.97, loop: [0.27, 1.47] },
     { file: 'keyboard-mijwiz-ds4.mp3', midi: 63.00, loop: [0.27, 1.47] },
@@ -26,7 +29,7 @@ export const INSTRUMENTS = {
     { file: 'keyboard-mijwiz-b5.mp3', midi: 82.98, loop: [0.27, 1.47] },
   ] },
   // ein scharfes Doppelrohrblatt, Obertöne blühen auf wie bei einer Trompete
-  orgZamr: { name: "Keyboard Zamr", ar: "أورغ زمر", kind: 'sustain', gain: 1.26, reverb: 0.26, release: 0.09, zones: [
+  orgZamr: { name: "Keyboard Zamr", ar: "أورغ زمر", family: 'keys', kind: 'sustain', gain: 1.26, reverb: 0.26, release: 0.09, zones: [
     { file: 'keyboard-zamr-g3.mp3', midi: 54.99, loop: [0.27, 1.47] },
     { file: 'keyboard-zamr-b3.mp3', midi: 58.98, loop: [0.27, 1.47] },
     { file: 'keyboard-zamr-ds4.mp3', midi: 62.99, loop: [0.27, 1.47] },
@@ -37,7 +40,7 @@ export const INSTRUMENTS = {
     { file: 'keyboard-zamr-b5.mp3', midi: 82.99, loop: [0.27, 1.47] },
   ] },
   // Rohrblatt vorn, dahinter Synthie-Streicher und Orgel
-  orgStreicher: { name: "Keyboard Streicher", ar: "أورغ كمنجات", kind: 'sustain', gain: 1.43, reverb: 0.3, release: 0.16, zones: [
+  orgStreicher: { name: "Keyboard Streicher", ar: "أورغ كمنجات", family: 'keys', kind: 'sustain', gain: 1.43, reverb: 0.3, release: 0.16, zones: [
     { file: 'keyboard-streicher-g3.mp3', midi: 54.99, loop: [0.34, 1.74] },
     { file: 'keyboard-streicher-b3.mp3', midi: 58.99, loop: [0.34, 1.74] },
     { file: 'keyboard-streicher-ds4.mp3', midi: 63.00, loop: [0.34, 1.74] },
@@ -48,7 +51,7 @@ export const INSTRUMENTS = {
     { file: 'keyboard-streicher-b5.mp3', midi: 82.98, loop: [0.34, 1.74] },
   ] },
   // drei verstimmte Säge- und Pulsstimmen, Tiefpass schnappt beim Anschlag zu
-  orgSynth: { name: "Keyboard Synth", ar: "أورغ سينث", kind: 'sustain', gain: 1.28, reverb: 0.24, release: 0.08, zones: [
+  orgSynth: { name: "Keyboard Synth", ar: "أورغ سينث", family: 'keys', kind: 'sustain', gain: 1.28, reverb: 0.24, release: 0.08, zones: [
     { file: 'keyboard-synth-g3.mp3', midi: 54.99, loop: [0.27, 1.47] },
     { file: 'keyboard-synth-b3.mp3', midi: 58.99, loop: [0.27, 1.47] },
     { file: 'keyboard-synth-ds4.mp3', midi: 62.99, loop: [0.27, 1.47] },
@@ -59,7 +62,7 @@ export const INSTRUMENTS = {
     { file: 'keyboard-synth-b5.mp3', midi: 82.99, loop: [0.27, 1.47] },
   ] },
   // aus einer Zurna-Aufnahme in Teiltöne zerlegt und neu gestimmt, zwei Takes leicht verstimmt wie im Rohrpaar
-  mijwiz: { name: "Zurna", ar: "زرنا", kind: 'sustain', gain: 1.25, reverb: 0.24, release: 0.09, zones: [
+  mijwiz: { name: "Zurna", ar: "زرنا", family: 'wind', kind: 'sustain', gain: 1.25, reverb: 0.24, release: 0.09, zones: [
     { file: 'zurna-gs3.mp3', midi: 56.06, loop: [0.26780045, 1.38780045] },
     { file: 'zurna-b3.mp3', midi: 59.05, loop: [0.26804989, 1.38804989] },
     { file: 'zurna-ds4.mp3', midi: 62.99, loop: [0.26705215, 1.38705215] },
@@ -69,14 +72,14 @@ export const INSTRUMENTS = {
     { file: 'zurna-g5.mp3', midi: 79.02, loop: [0.30000000, 1.42000000] },
   ] },
   // aus einer Akkordeon-Aufnahme in Teiltöne zerlegt und neu gestimmt, zwei Zungen leicht verstimmt (Musette)
-  akkordeon: { name: "Akkordeon", ar: "أكورديون", kind: 'sustain', gain: 1.1, reverb: 0.24, release: 0.12, zones: [
+  akkordeon: { name: "Akkordeon", ar: "أكورديون", family: 'keys', kind: 'sustain', gain: 1.1, reverb: 0.24, release: 0.12, zones: [
     { file: 'akkordeon-gs3.mp3', midi: 56.02, loop: [0.19777778, 1.39777778] },
     { file: 'akkordeon-d4.mp3', midi: 62.01, loop: [0.19780045, 1.39780045] },
     { file: 'akkordeon-gs4.mp3', midi: 68.01, loop: [0.20147392, 1.40147392] },
     { file: 'akkordeon-d5.mp3', midi: 74.02, loop: [0.20020408, 1.40020408] },
     { file: 'akkordeon-gs5.mp3', midi: 80.03, loop: [0.20287982, 1.40287982] },
   ] },
-  oud: { name: "Oud", ar: "عود", kind: 'pluck', gain: 0.903, reverb: 0.24, release: 0.5, zones: [
+  oud: { name: "Oud", ar: "عود", family: 'pluck', kind: 'pluck', gain: 0.903, reverb: 0.24, release: 0.5, zones: [
     { file: 'oud-d1.mp3', midi: 38.01 },
     { file: 'oud-fs1.mp3', midi: 41.92 },
     { file: 'oud-a1.mp3', midi: 45.21 },
@@ -88,7 +91,7 @@ export const INSTRUMENTS = {
     { file: 'oud-a3.mp3', midi: 69.59 },
     { file: 'oud-cs4.mp3', midi: 73.65 },
   ] },
-  saz: { name: "Saz", ar: "ساز", kind: 'pluck', gain: 0.555, reverb: 0.22, release: 0.5, zones: [
+  saz: { name: "Saz", ar: "ساز", family: 'pluck', kind: 'pluck', gain: 0.555, reverb: 0.22, release: 0.5, zones: [
     { file: 'saz-g2.mp3', midi: 43.03 },
     { file: 'saz-b2.mp3', midi: 46.66 },
     { file: 'saz-d3.mp3', midi: 50.04 },
@@ -97,21 +100,21 @@ export const INSTRUMENTS = {
     { file: 'saz-c4.mp3', midi: 60.09 },
     { file: 'saz-e4.mp3', midi: 64.26 },
   ] },
-  kanun: { name: "Kanun", ar: "قانون", kind: 'pluck', gain: 0.612, reverb: 0.28, release: 1.1, zones: [
+  kanun: { name: "Kanun", ar: "قانون", family: 'pluck', kind: 'pluck', gain: 0.612, reverb: 0.28, release: 1.1, zones: [
     { file: 'kanun-e3.mp3', midi: 51.97 },
     { file: 'kanun-b3.mp3', midi: 59.11 },
     { file: 'kanun-e4.mp3', midi: 64.02 },
     { file: 'kanun-a4.mp3', midi: 68.95 },
     { file: 'kanun-d5.mp3', midi: 73.98 },
   ] },
-  ney: { name: "Ney", ar: "ناي", kind: 'sustain', gain: 0.355, reverb: 0.4, release: 0.14, zones: [
+  ney: { name: "Ney", ar: "ناي", family: 'wind', kind: 'sustain', gain: 0.355, reverb: 0.4, release: 0.14, zones: [
     { file: 'ney-d4.mp3', midi: 61.99, loop: [0.50219955, 0.89403628] },
     { file: 'ney-c5.mp3', midi: 72.29, loop: [0.67285714, 1.66551020] },
     { file: 'ney-ds5.mp3', midi: 74.74, loop: [0.69961451, 2.08410431] },
     { file: 'ney-as5.mp3', midi: 82.07, loop: [1.16306122, 2.07734694] },
     { file: 'ney-ds6.mp3', midi: 87.21, loop: [0.77623583, 1.27256236] },
   ] },
-  violin: { name: "Geige", ar: "كمان", kind: 'sustain', gain: 0.387, reverb: 0.34, release: 0.18, zones: [
+  violin: { name: "Geige", ar: "كمان", family: 'bow', kind: 'sustain', gain: 0.387, reverb: 0.34, release: 0.18, zones: [
     { file: 'violin-g3.mp3', midi: 54.99, loop: [1.20086168, 2.97718821] },
     { file: 'violin-a3.mp3', midi: 56.89, loop: [1.47396825, 3.19804989] },
     { file: 'violin-e4.mp3', midi: 63.91, loop: [0.91848073, 2.61643991] },
@@ -120,7 +123,7 @@ export const INSTRUMENTS = {
     { file: 'violin-a5.mp3', midi: 81.09, loop: [1.02972789, 3.06727891] },
     { file: 'violin-c6.mp3', midi: 83.84, loop: [1.03839002, 2.76247166] },
   ] },
-  strings: { name: "Streicher", ar: "كمنجات", kind: 'sustain', gain: 0.346, reverb: 0.34, release: 0.4, zones: [
+  strings: { name: "Streicher", ar: "كمنجات", family: 'bow', kind: 'sustain', gain: 0.346, reverb: 0.34, release: 0.4, zones: [
     { file: 'strings-g3.mp3', midi: 54.91, loop: [2.26068027, 4.48108844] },
     { file: 'strings-d4.mp3', midi: 62.08, loop: [2.26396825, 3.85743764] },
     { file: 'strings-a4.mp3', midi: 69.11, loop: [2.09192744, 3.94662132] },
@@ -129,7 +132,7 @@ export const INSTRUMENTS = {
   ] },
   // aus Bogenstrichen einer einsaitigen Rosshaar-Geige (Ribab) in Teiltöne und Bogenrauschen zerlegt, neu gestimmt und verlängert;
   // Korpusklang und Zittern bleiben die der Aufnahme
-  rababa: { name: "Rababa", ar: "ربابة", kind: 'sustain', gain: 1.29, reverb: 0.22, release: 0.12, zones: [
+  rababa: { name: "Rababa", ar: "ربابة", family: 'bow', kind: 'sustain', gain: 1.29, reverb: 0.22, release: 0.12, zones: [
     { file: 'rababa-f3.mp3', midi: 53.00, loop: [0.41904762, 1.69614512] },
     { file: 'rababa-as3.mp3', midi: 58.00, loop: [0.41904762, 1.62031746] },
     { file: 'rababa-d4.mp3', midi: 62.00, loop: [0.41904762, 1.67219955] },
@@ -139,7 +142,7 @@ export const INSTRUMENTS = {
     { file: 'rababa-g5.mp3', midi: 79.00, loop: [0.41904762, 1.64226757] },
   ] },
   // eng verwandte Langhalslaute: Bouzouki mit Plektrum, Chöre doppelt besaitet
-  buzuq: { name: "Buzuq", ar: "بزق", kind: 'pluck', gain: 0.79, reverb: 0.2, release: 0.5, zones: [
+  buzuq: { name: "Buzuq", ar: "بزق", family: 'pluck', kind: 'pluck', gain: 0.79, reverb: 0.2, release: 0.5, zones: [
     { file: 'buzuq-g2.mp3', midi: 43.02 },
     { file: 'buzuq-d3.mp3', midi: 49.97 },
     { file: 'buzuq-g3.mp3', midi: 55.01 },
@@ -148,7 +151,7 @@ export const INSTRUMENTS = {
     { file: 'buzuq-e5.mp3', midi: 76.01 },
   ] },
   // Hammerschläge je Saite gefiltert (Nachbarsaiten klingen in der Aufnahme mit)
-  santur: { name: "Santur", ar: "سنطور", kind: 'pluck', gain: 0.75, reverb: 0.26, release: 0.9, zones: [
+  santur: { name: "Santur", ar: "سنطور", family: 'pluck', kind: 'pluck', gain: 0.75, reverb: 0.26, release: 0.9, zones: [
     { file: 'santur-f3.mp3', midi: 52.99 },
     { file: 'santur-as3.mp3', midi: 58.00 },
     { file: 'santur-d4.mp3', midi: 62.00 },
@@ -157,7 +160,7 @@ export const INSTRUMENTS = {
     { file: 'santur-g5.mp3', midi: 79.00 },
     { file: 'santur-c6.mp3', midi: 84.00 },
   ] },
-  clarinet: { name: "Klarinette", ar: "كلارينيت", kind: 'sustain', gain: 1.08, reverb: 0.3, release: 0.1, zones: [
+  clarinet: { name: "Klarinette", ar: "كلارينيت", family: 'wind', kind: 'sustain', gain: 1.08, reverb: 0.3, release: 0.1, zones: [
     { file: 'clarinet-f3.mp3', midi: 53.00, loop: [0.65000000, 1.65793651] },
     { file: 'clarinet-as3.mp3', midi: 58.00, loop: [0.56000000, 1.56394558] },
     { file: 'clarinet-d4.mp3', midi: 62.00, loop: [0.45000000, 1.45111111] },
@@ -166,7 +169,7 @@ export const INSTRUMENTS = {
     { file: 'clarinet-d5.mp3', midi: 74.00, loop: [0.49000000, 1.49122449] },
     { file: 'clarinet-as5.mp3', midi: 82.00, loop: [0.66000000, 1.66310658] },
   ] },
-  cello: { name: "Cello", ar: "تشيلو", kind: 'sustain', gain: 1.03, reverb: 0.3, release: 0.2, zones: [
+  cello: { name: "Cello", ar: "تشيلو", family: 'bow', kind: 'sustain', gain: 1.03, reverb: 0.3, release: 0.2, zones: [
     { file: 'cello-fs2.mp3', midi: 42.00, loop: [0.68000000, 1.90163265] },
     { file: 'cello-c3.mp3', midi: 48.00, loop: [0.78000000, 1.94197279] },
     { file: 'cello-fs3.mp3', midi: 54.00, loop: [0.67000000, 1.83759637] },
@@ -175,7 +178,7 @@ export const INSTRUMENTS = {
     { file: 'cello-c5.mp3', midi: 72.00, loop: [0.60000000, 1.86716553] },
   ] },
   // gerechnet: elektronischer Bass
-  bass: { name: "Bass", ar: "باص", kind: 'sustain', gain: 1.0, reverb: 0.04, release: 0.1, zones: [
+  bass: { name: "Bass", ar: "باص", family: 'keys', kind: 'sustain', gain: 1.0, reverb: 0.04, release: 0.1, zones: [
     { file: 'synthbass-e1.mp3', midi: 28.02, loop: [0.44965986, 1.24965986] },
     { file: 'synthbass-a1.mp3', midi: 33.00, loop: [0.44965986, 1.24965986] },
     { file: 'synthbass-d2.mp3', midi: 38.08, loop: [0.44965986, 1.24965986] },

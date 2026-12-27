@@ -1,6 +1,7 @@
 // Studio: nimmt gespielte Ereignisse (kein Audio) spurweise auf, spielt sie ab, speichert sie und rechnet daraus eine WAV-Datei.
 
-import { keepData } from './storage.js';
+import { peakOf } from './engine.js';
+import { isName, keepData, within } from './storage.js';
 import { isVoiceEvent } from './voice.js';
 
 const STORAGE_KEY = 'tarab.song.v1';
@@ -10,7 +11,7 @@ const TICK = 80; // Millisekunden
 const LEAD_IN = 0.12; // Sekunden Vorlauf vor dem ersten Ton
 const TAIL = 2; // Nachhall am Ende der Datei
 const EXPORT_RATE = 44100;
-const EXPORT_CHUNK = 1; // Sekunden
+const EXPORT_CHUNK = 0.25; // Sekunden; auch wartende Stimmen kosten Rechenzeit, deshalb kurz
 
 const round = (n) => Math.round(n * 1e4) / 1e4;
 const byTime = (a, b) => a.event.t - b.event.t;
@@ -47,7 +48,12 @@ export class Studio extends EventTarget {
   // Jede Änderung an den Spuren ersetzt die Liste, deshalb wird die Songlänge nur hier berechnet
   set tracks(list) {
     this.#tracks = list;
-    this.length = this.#endOf(list.flatMap((track) => track.events));
+    this.measure();
+  }
+
+  /** Songlänge neu bestimmen: Wie lange ein Klang dauert, steht erst fest, wenn er geladen ist. */
+  measure() {
+    this.length = this.#endOf(this.#tracks.flatMap((track) => track.events));
   }
 
   position() {
@@ -140,6 +146,7 @@ export class Studio extends EventTarget {
   play() {
     this.stop();
     if (!this.tracks.length) return;
+    this.measure();
     this.#beat.stop();
     this.playing = true;
     this.#run();
@@ -217,8 +224,11 @@ export class Studio extends EventTarget {
     this.open([]);
   }
 
-  /** Rechnet den Song mit derselben Klang-Engine in eine WAV-Datei (44,1 kHz, Stereo, 16 Bit). */
-  async exportWav(onProgress = () => {}) {
+  /**
+   * Rechnet den Song mit derselben Klang-Engine in eine WAV-Datei (44,1 kHz, Stereo, 16 Bit).
+   * onProgress meldet den gerechneten Anteil (0..1), signal bricht ab.
+   */
+  async exportWav(onProgress = () => {}, signal) {
     const entries = this.#entries().filter(({ track }) => !track.muted);
     if (!entries.length) throw new Error('Es gibt noch nichts zum Speichern. Nimm zuerst etwas auf.');
     await this.#engine.prefer(entries.map(({ event }) => event)); // auf langsamem Netz fehlen kurz nach dem Start noch Klänge
@@ -238,8 +248,12 @@ export class Studio extends EventTarget {
       scheduleUntil(EXPORT_CHUNK + 0.05);
       for (let t = EXPORT_CHUNK; t < seconds; t += EXPORT_CHUNK) {
         ctx.suspend(t).then(() => {
-          scheduleUntil(t + EXPORT_CHUNK + 0.05);
-          onProgress((t / seconds) * 0.95);
+          // Ein Browser kann das Rechnen nicht abbrechen; ohne Töne ist der Rest aber schnell durch und der Speicher wieder frei
+          if (signal?.aborted) engine.stopAll();
+          else {
+            scheduleUntil(t + EXPORT_CHUNK + 0.05);
+            onProgress((t / seconds) * 0.95);
+          }
           ctx.resume();
         });
       }
@@ -247,9 +261,9 @@ export class Studio extends EventTarget {
       scheduleUntil(Infinity); // Firefox kann das Rechnen nicht anhalten
     }
     const buffer = await ctx.startRendering();
+    signal?.throwIfAborted();
     const channels = [0, 1].map((c) => buffer.getChannelData(c).subarray(lead));
-    let peak = 0;
-    for (const data of channels) for (const v of data) peak = Math.max(peak, Math.abs(v));
+    const peak = peakOf(channels);
     const gain = peak ? Math.min(2, 0.92 / peak) : 1; // auf gut hörbare Lautstärke bringen
     const wav = encodeWav(channels, EXPORT_RATE, gain);
     onProgress(1);
@@ -375,16 +389,15 @@ export class Studio extends EventTarget {
 
 /* Gespeichertes prüfen: Andere Seiten derselben Adresse können den Speicher auch beschreiben */
 const isNumber = Number.isFinite;
-const within = (n, min, max) => isNumber(n) && n >= min && n <= max;
-const isGlide = (g) => Array.isArray(g) && within(g[0], -1, MAX_TIME) && within(g[1], 0, 127) && (g[2] === undefined || within(g[2], 0, 1));
 const MAX_TIME = MAX_SECONDS + 60; // etwas Luft über der Aufnahmegrenze, falls das Handy beim Stoppen hängt
+const isGlide = (g) => Array.isArray(g) && within(g[0], -1, MAX_TIME) && within(g[1], 0, 127) && (g[2] === undefined || within(g[2], 0, 1));
 
 function isEvent(e) {
   if (!e || !within(e.t, 0, MAX_TIME)) return false;
-  if (e.type === 'note') return typeof e.inst === 'string' && within(e.midi, 0, 127) && within(e.dur, 0, MAX_TIME) && within(e.vel, 0, 2) && Array.isArray(e.glides) && e.glides.every(isGlide);
-  if (e.type === 'hit') return typeof e.id === 'string' && within(e.vel, 0, 2);
-  if (e.type === 'voice') return isVoiceEvent(e);
-  return e.type === 'clip' && typeof e.id === 'string' && (e.dur == null || within(e.dur, 0, MAX_TIME));
+  if (e.type === 'note') return isName(e.inst) && within(e.midi, 0, 127) && within(e.dur, 0, MAX_TIME) && within(e.vel, 0, 2) && Array.isArray(e.glides) && e.glides.every(isGlide);
+  if (e.type === 'hit') return isName(e.id) && within(e.vel, 0, 2);
+  if (e.type === 'voice') return isVoiceEvent(e, MAX_TIME);
+  return e.type === 'clip' && isName(e.id) && (e.dur == null || within(e.dur, 0, MAX_TIME));
 }
 
 export function isTrack(t) {

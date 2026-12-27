@@ -1,5 +1,6 @@
 // Studio: Spuren mischen, Song anhören, als Audiodatei teilen oder mit einer Vorlage beginnen.
 import { TEMPLATES, buildTemplate } from '../templates.js';
+import { openBusy } from './busy.js';
 import { $ } from './dom.js';
 
 export function initMixer(app) {
@@ -90,13 +91,9 @@ export function initMixer(app) {
   async function exportSong() {
     if (studio.tracks.every((track) => track.muted)) { toast('Alle Spuren sind aus. Schalte mindestens eine an.'); return; }
     studio.stop(); // Mischen braucht die ganze Rechenleistung, laufende Wiedergabe würde stottern
-    const busy = $('busy');
-    for (const id of ['busy-share', 'busy-save', 'busy-close']) $(id).hidden = true;
-    $('busy-text').textContent = 'Dein Song wird gemischt …';
-    $('busy-bar').value = 0;
-    busy.showModal();
+    const { signal, progress: onProgress } = openBusy('Dein Song wird gemischt …');
     try {
-      const blob = await studio.exportWav((share) => { $('busy-bar').value = share; });
+      const blob = await studio.exportWav(onProgress, signal);
       file = new File([blob], 'mein-tarab-song.wav', { type: 'audio/wav' });
       if (link) URL.revokeObjectURL(link);
       link = URL.createObjectURL(file);
@@ -105,10 +102,11 @@ export function initMixer(app) {
       $('busy-text').textContent = 'Fertig! Dein Song ist gemischt.';
       $('busy-bar').value = 1;
     } catch (error) {
+      if (signal.aborted) return;
       console.error('Export fehlgeschlagen:', error);
       $('busy-text').textContent = 'Das Mischen hat nicht geklappt. Schließ andere Apps und versuch es nochmal.';
     }
-    $('busy-close').hidden = false;
+    $('busy-close').textContent = 'Schließen';
   }
 
   list.addEventListener('click', (e) => {
@@ -132,10 +130,8 @@ export function initMixer(app) {
       if (error.name !== 'AbortError') toast('Teilen ging nicht. Speichere den Song und verschicke ihn von dort.');
     });
   });
-  $('busy-close').addEventListener('click', () => $('busy').close());
-  $('busy').addEventListener('cancel', (e) => { if ($('busy-close').hidden) e.preventDefault(); }); // Zurück-Taste schließt erst, wenn der Song fertig ist
   studio.addEventListener('change', () => { if (!$('mixer').hidden) render(); });
 
   progress(0);
-  return { show: render, progress, open, playWhenLoaded };
+  return { show() { studio.measure(); render(); }, progress, open, playWhenLoaded };
 }

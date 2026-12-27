@@ -1,9 +1,10 @@
 // Lernen: Songs auswählen, eigene aus Tondatei, Mikrofon oder MIDI dazuholen, beste Ergebnisse merken.
 import { SONGS } from '../songs.js';
-import { fromSequence, pieceFromMidi, pieceFromTrack } from '../lesson.js';
+import { fromSequence, isPiece, isResult, pieceFromMidi, pieceFromTrack } from '../lesson.js';
 import { findMelody } from '../melody.js';
 import { parseMidi } from '../midi.js';
 import { loadJson, saveJson } from '../storage.js';
+import { openBusy } from './busy.js';
 import { $, escape } from './dom.js';
 import { initPractice } from './practice.js';
 import { initTake, readSound, titleOf } from './sound-input.js';
@@ -17,13 +18,8 @@ const LEVELS = ['', 'leicht', 'mittel', 'schwer'];
 
 const BUILT_IN = SONGS.map((song) => ({ ...song, parts: [{ name: song.name, notes: fromSequence(song.notes, song.upbeat) }], part: 0 }));
 
-const isNote = (n) => n && [n.beat, n.midi, n.beats].every(Number.isFinite) && n.beats > 0;
-const isPiece = (p) => p && typeof p.id === 'string' && typeof p.name === 'string' && p.bpm > 0
-  && Array.isArray(p.parts) && p.parts.every((part) => typeof part?.name === 'string' && part.notes?.length && part.notes.every(isNote))
-  && Boolean(p.parts[p.part]);
-
 export function initLearn(app) {
-  const results = loadJson(RESULTS_KEY, {}, (data) => data && typeof data === 'object');
+  const results = Object.fromEntries(Object.entries(loadJson(RESULTS_KEY, {}, Boolean)).filter(([, result]) => isResult(result)));
   let imports = loadJson(IMPORTS_KEY, [], Array.isArray).filter(isPiece);
   let recordings = [];
 
@@ -71,15 +67,14 @@ export function initLearn(app) {
 
   /** Melodie aus einem Ausschnitt suchen und als Übung öffnen. */
   async function learnSound(name, samples, rate) {
-    for (const id of ['busy-share', 'busy-save', 'busy-close']) $(id).hidden = true;
-    $('busy-text').textContent = 'Die Melodie wird gesucht …';
-    $('busy-bar').value = 0;
-    $('busy').showModal();
+    const { signal, progress } = openBusy('Die Melodie wird gesucht …');
     try {
-      const notes = await findMelody(samples, rate, (share) => { $('busy-bar').value = share; });
+      const notes = await findMelody(samples, rate, (share) => { signal.throwIfAborted(); progress(share); });
       const piece = pieceFromTrack({ name, inst: 'org', events: notes.map((note) => ({ type: 'note', ...note })) });
       if (piece) add(piece);
       else app.toast('Hier war keine klare Melodie zu hören. Nimm eine Stelle, an der ein Instrument oder eine Stimme vorn liegt.');
+    } catch (error) {
+      if (!signal.aborted) throw error;
     } finally {
       $('busy').close();
     }

@@ -1,5 +1,6 @@
 // Stimme: Bühnenklang (Echo, Hall) für die Engine und die Rechnungen rund um eine Aufnahme.
 // Gespeichert wird immer die trockene Stimme; Effekte entstehen erst beim Abspielen und bleiben deshalb änderbar.
+import { isName, isOwnId, within } from './storage.js';
 
 // echo = Vorgabe des Reglers (0..1), beats = Echopause in Schlägen, feedback = Rückkopplung bei der Vorgabe 0,5, hall = Anteil des Halls
 export const VOICE_FX = {
@@ -20,6 +21,7 @@ const VOICE_LEVEL = 0.19; // mittlere Lautstärke, auf die jede Aufnahme vor dem
 const MIX = 0.72; // Stimme steht damit gut hörbar vor Beat und Instrumenten, ohne sie zu erdrücken
 const COMPRESSOR_DELAY = 0.006; // so weit schaut der Kompressor voraus
 const SILENT = 0.004; // leiser als das: das Mikrofon hat nichts gehört
+const MAX_GAIN = 24; // höchste Verstärkung einer leisen Aufnahme
 
 const fxOf = (settings) => VOICE_FX[settings.fx] ?? VOICE_FX.dry;
 
@@ -63,7 +65,7 @@ export function measureTake(samples, rate, from = 0) {
   // Lautstärke nur aus den gesungenen Stellen, Pausen zählen nicht mit
   const sung = levels.filter((v) => v > loudest * 0.15);
   const level = Math.sqrt(sung.reduce((sum, v) => sum + v * v, 0) / sung.length);
-  return { start, end, gain: round(Math.min(24, Math.max(0.3, VOICE_LEVEL / level))) };
+  return { start, end, gain: round(Math.min(MAX_GAIN, Math.max(0.3, VOICE_LEVEL / level))) };
 }
 
 /** Hüllkurve für die Übersicht im Studio: eine Ziffer (0..9) je Abschnitt. */
@@ -78,8 +80,10 @@ export function voiceShape(samples, parts = 120) {
   return peaks.map((v) => Math.round((v / top) * 9)).join('');
 }
 
-export function isVoiceEvent(e) {
-  return typeof e.id === 'string' && [e.dur, e.skip, e.at, e.length, e.gain, e.echo].every(Number.isFinite) && typeof e.fx === 'string';
+/** Prüft ein gespeichertes Gesangsereignis; longest = größte Zeitangabe in Sekunden. */
+export function isVoiceEvent(e, longest) {
+  return isOwnId(e.id) && isName(e.fx) && [e.dur, e.skip, e.at, e.length].every((n) => within(n, 0, longest))
+    && within(e.gain, 0, MAX_GAIN) && within(e.echo, 0, 1) && within(e.beat, 0, 3) && /^\d{0,999}$/.test(e.shape);
 }
 
 /** Dichter Nachhall mit weichem Beginn; fester Zufall, damit Export und App denselben Raum haben. */

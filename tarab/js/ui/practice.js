@@ -9,6 +9,7 @@ const SPEEDS = [1, .75, .5];
 const RUN_UP = 2; // Schläge Anlauf vor dem ersten Ton
 const LOOKAHEAD = .25; // Sekunden, die beim Vorspielen vorausgeplant wird
 const KEY_WIDTH = 36; // schmalste gut treffbare Taste in Pixeln
+const SHARPNESS = 2; // Bildpunkte je Pixel; die dreifache Auflösung mancher Handys kostet doppelt so viel und fällt nicht auf
 const HINTS = {
   listen: 'Hör dir den Song an und schau, welche Tasten leuchten.',
   wait: 'Die Noten warten auf dich. Drück die Taste, auf die sie fallen.',
@@ -31,6 +32,7 @@ export function initPractice(app, onResult) {
   let lesson = null; // laufende Übung
   let frame = 0;
   let sparks = [];
+  let drawn = NaN; // Songposition des gezeichneten Bildes
 
   /* Uhr: was gerade zu hören ist. Zwischen den groben Sprüngen der Audio-Uhr (Android) läuft die Bilduhr weiter. */
   const heard = { time: 0, at: 0 };
@@ -48,7 +50,7 @@ export function initPractice(app, onResult) {
     fingers.releaseAll();
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    const scale = devicePixelRatio || 1;
+    const scale = Math.min(SHARPNESS, devicePixelRatio || 1);
     canvas.width = width * scale;
     canvas.height = height * scale;
     paint.scale(scale, scale);
@@ -98,6 +100,7 @@ export function initPractice(app, onResult) {
 
   function draw(position, notes) {
     const { width, height, perBeat, columns, cycle } = board;
+    drawn = position;
     paint.clearRect(0, 0, width, height);
     paint.fillStyle = '#0000002e';
     for (const [key, { x, w }] of columns) if (isBlack(key)) paint.fillRect(x, 0, w, height);
@@ -163,7 +166,7 @@ export function initPractice(app, onResult) {
     } else {
       light('next', lesson.next ? [lesson.next.key] : []);
     }
-    draw(position, notes);
+    if (position !== drawn || sparks.length) draw(position, notes); // wartet die Übung auf eine Taste, steht das Bild
     if (lesson.done) finish();
   }
 
