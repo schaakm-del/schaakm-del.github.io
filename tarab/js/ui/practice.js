@@ -1,0 +1,295 @@
+// Übung: Noten fallen von oben auf die Tasten. Vorspielen, Üben (die Noten warten) oder im Takt spielen.
+import { Beat } from '../beat.js';
+import { Lesson, fit } from '../lesson.js';
+import { MAQAMAT, RHYTHMS, isBlack, noteName, pianoNote } from '../theory.js';
+import { $, chips } from './dom.js';
+import { octaveShift, pianoRow, touchKeys } from './keys.js';
+
+const SPEEDS = [1, .75, .5];
+const RUN_UP = 2; // Schläge Anlauf vor dem ersten Ton
+const LOOKAHEAD = .25; // Sekunden, die beim Vorspielen vorausgeplant wird
+const KEY_WIDTH = 36; // schmalste gut treffbare Taste in Pixeln
+const HINTS = {
+  listen: 'Hör dir den Song an und schau, welche Tasten leuchten.',
+  wait: 'Die Noten warten auf dich. Drück die Taste, auf die sie fallen.',
+  tempo: 'Drück die Taste, wenn die Note unten ankommt.',
+};
+const PRAISE = [
+  ['bilder/ernst.webp', 'Nochmal!'], ['bilder/muetze.webp', 'Wird schon!'], ['bilder/lachend.webp', 'Stark!'], ['bilder/trio.webp', 'Perfekt!'],
+];
+
+export function initPractice(app, onResult) {
+  const { ctx, engine } = app;
+  const beat = new Beat(engine); // eigener Beat, damit der gewebte im Teppich unverändert bleibt
+  const root = $('lesson-keys');
+  const canvas = $('lane');
+  const paint = canvas.getContext('2d');
+  let piece = null;
+  let mode = 'wait';
+  let speed = 1;
+  let board = null; // Noten und Tasten passend zur Bildschirmbreite
+  let lesson = null; // laufende Übung
+  let frame = 0;
+  let sparks = [];
+
+  /* Uhr: was gerade zu hören ist. Zwischen den groben Sprüngen der Audio-Uhr (Android) läuft die Bilduhr weiter. */
+  const heard = { time: 0, at: 0 };
+  function now() {
+    const at = performance.now() / 1000;
+    const audio = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
+    const guess = heard.time + at - heard.at;
+    heard.time = Math.abs(audio - guess) > .06 ? audio : guess + (audio - guess) * .08;
+    heard.at = at;
+    return heard.time;
+  }
+
+  /* ---------- Aufbau ---------- */
+  function layout() {
+    fingers.releaseAll();
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    const scale = devicePixelRatio || 1;
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    paint.scale(scale, scale);
+
+    const { notes, from, to } = fit(piece.parts[piece.part].notes, Math.min(22, Math.max(8, Math.floor(width / KEY_WIDTH))));
+    const maqam = MAQAMAT.find((m) => m.id === piece.maqam);
+    const tuning = new Map(notes.map((n) => [n.key, n.midi]).reverse()); // gestimmt wie beim ersten Vorkommen
+    root.innerHTML = pianoRow(from, to, (key) => {
+      const midi = tuning.get(key) ?? (maqam ? pianoNote(maqam, key).midi : key);
+      return { midi, inScale: tuning.has(key), tonic: Boolean(maqam) && Math.abs((midi - maqam.tonic) % 12) < .01 };
+    });
+
+    const columns = new Map();
+    let whites = 0;
+    for (let key = from; key <= to; key++) if (!isBlack(key)) whites++;
+    const w = width / whites;
+    let at = 0;
+    for (let key = from; key <= to; key++) {
+      columns.set(key, isBlack(key) ? { x: (at - .345) * w, w: .69 * w } : { x: at++ * w, w });
+    }
+    const middle = notes.reduce((sum, n) => sum + n.midi, 0) / notes.length;
+    const rhythm = RHYTHMS.find((r) => r.id === piece.rhythm);
+    const shortest = Math.min(...notes.map((n) => n.beats));
+    const cycle = rhythm ? rhythm.steps / rhythm.perBeat : 4;
+    board = {
+      notes, columns, width, height, rhythm, cycle,
+      octave: octaveShift(piece.inst, middle),
+      perBeat: height / Math.max(2, Math.min(4, height * shortest / 26)), // Pixel pro Schlag: auch kurze Noten bleiben lesbar
+      start: cycle * Math.floor((notes[0].beat - RUN_UP) / cycle),
+    };
+  }
+
+  /* ---------- Bild ---------- */
+  const INK = '#241009';
+  const wool = (note) => {
+    if (note.state === 'hit') return ['#49b3a6', INK];
+    if (noteName(note.midi).endsWith('↓')) return ['#f6c063', INK];
+    return isBlack(note.key) ? ['#b02a35', '#fdf1dc'] : ['#fdf1dc', INK];
+  };
+
+  // Teppichknoten mit gestuften Ecken
+  function knot(x, y, w, h) {
+    const s = Math.min(4, h / 3);
+    paint.fillRect(x + s, y, w - 2 * s, h);
+    paint.fillRect(x, y + s, w, h - 2 * s);
+  }
+
+  function draw(position, notes) {
+    const { width, height, perBeat, columns, cycle } = board;
+    paint.clearRect(0, 0, width, height);
+    paint.fillStyle = '#0000002e';
+    for (const [key, { x, w }] of columns) if (isBlack(key)) paint.fillRect(x, 0, w, height);
+    for (let b = Math.ceil(position); b < position + height / perBeat; b++) {
+      paint.fillStyle = b % cycle ? '#ffffff14' : '#ffffff40';
+      paint.fillRect(0, height - (b - position) * perBeat, width, b % cycle ? 1 : 2);
+    }
+    paint.textAlign = 'center';
+    for (const note of notes) {
+      const bottom = height - (note.beat - position) * perBeat;
+      if (bottom < 0) break;
+      const h = Math.max(20, note.beats * perBeat - 4);
+      if (bottom - h > height) continue;
+      const { x, w } = columns.get(note.key);
+      const [fill, ink] = wool(note);
+      paint.globalAlpha = note.state === 'missed' ? .3 : 1;
+      paint.fillStyle = fill;
+      knot(x + 2, bottom - h, w - 4, h);
+      paint.fillStyle = ink;
+      paint.font = `400 ${w < 30 ? 13 : 17}px Lalezar, sans-serif`;
+      paint.fillText(noteName(note.midi), x + w / 2, bottom - 5);
+    }
+    paint.globalAlpha = 1;
+    // Funken, wenn eine Note getroffen wurde
+    const time = performance.now();
+    sparks = sparks.filter((s) => time - s.at < 380);
+    paint.fillStyle = '#f6c063';
+    for (const { x, at } of sparks) {
+      const t = (time - at) / 380;
+      const size = 9 * (1 - t);
+      for (let i = 0; i < 7; i++) {
+        const angle = Math.PI * (1 + i / 6);
+        paint.save();
+        paint.translate(x + Math.cos(angle) * 60 * t, height - 6 + Math.sin(angle) * 70 * t);
+        paint.rotate(Math.PI / 4);
+        paint.fillRect(-size / 2, -size / 2, size, size);
+        paint.restore();
+      }
+    }
+  }
+
+  // Tasten hervorheben; das DOM wird nur bei Änderungen angefasst
+  const lit = { next: '', down: '' };
+  function light(kind, keys) {
+    const wanted = keys.join();
+    if (lit[kind] === wanted) return;
+    lit[kind] = wanted;
+    for (const el of root.querySelectorAll(`.${kind}`)) el.classList.remove(kind);
+    for (const key of keys) keyElement(key)?.classList.add(kind);
+  }
+  const keyElement = (key) => root.querySelector(`[data-key="${key}"]`);
+
+  /* ---------- Ablauf ---------- */
+  function loop() {
+    frame = requestAnimationFrame(loop);
+    lesson.advance(now());
+    const { position, notes } = lesson;
+    if (mode === 'listen') {
+      for (const { note, when } of lesson.upcoming(ctx.currentTime + LOOKAHEAD)) {
+        engine.play({ type: 'note', inst: piece.inst, midi: note.midi + board.octave, dur: note.beats / lesson.rate, vel: .8 }, when);
+      }
+      light('down', notes.filter((n) => n.beat <= position && position < n.beat + n.beats - .06).map((n) => n.key));
+    } else {
+      light('next', lesson.next ? [lesson.next.key] : []);
+    }
+    draw(position, notes);
+    if (lesson.done) finish();
+  }
+
+  function start() {
+    halt();
+    $('lesson-card').hidden = true;
+    if (board.rhythm) beat.setRhythm(board.rhythm.id);
+    beat.setBpm(piece.bpm * speed);
+    const when = ctx.currentTime + .15;
+    const waits = mode === 'wait';
+    lesson = new Lesson(board.notes, { mode, bpm: beat.bpm, start: waits ? board.notes[0].beat - RUN_UP : board.start });
+    lesson.begin(when);
+    if (board.rhythm && !waits) beat.start(when);
+    loop();
+  }
+
+  function halt() {
+    cancelAnimationFrame(frame);
+    beat.stop();
+    if (lesson && mode === 'listen') engine.stopAll();
+    light('next', []);
+    light('down', []);
+    lesson = null;
+  }
+
+  function card({ image, title, stars, text, button, done = false }) {
+    $('lesson-card').hidden = false;
+    $('lesson-image').hidden = !image;
+    if (image) $('lesson-image').src = image;
+    $('lesson-verdict').textContent = title;
+    $('lesson-stars').hidden = stars === undefined;
+    $('lesson-stars').setAttribute('aria-label', `${stars} von 3 Sternen`);
+    [...$('lesson-stars').children].forEach((star, i) => star.classList.toggle('on', i < stars));
+    $('lesson-hint').textContent = text;
+    $('lesson-start').textContent = button;
+    $('lesson-other').hidden = !done;
+  }
+
+  function ready(title = '') {
+    halt();
+    draw(board.start, board.notes);
+    card({ title, text: HINTS[mode], button: 'Start' });
+  }
+
+  function finish() {
+    const heardOnly = mode === 'listen';
+    const result = lesson.result();
+    halt();
+    if (heardOnly) { pick('wait'); ready('Jetzt du!'); return; }
+    const best = onResult(piece, result);
+    const [image, title] = PRAISE[result.stars];
+    const percent = Math.round(result.share * 100);
+    card({ image, title, stars: result.stars, text: `${percent} % getroffen${best ? ', dein bestes Ergebnis' : ''}.`, button: 'Nochmal', done: true });
+  }
+
+  /* ---------- Bedienung ---------- */
+  const fingers = touchKeys(root, {
+    press(el, vel) {
+      const key = +el.dataset.key;
+      let midi = +el.dataset.midi;
+      if (lesson) {
+        lesson.advance(now());
+        const note = lesson.press(key);
+        // Kommt eine Taste im Song in zwei Stimmungen vor (E und E↓), gilt die der nächsten Note
+        midi = (note ?? lesson.notes.find((n) => n.state === 'open' && n.key === key))?.midi ?? midi;
+        if (note) {
+          const { x, w } = board.columns.get(key);
+          sparks.push({ x: x + w / 2, at: performance.now() });
+        } else if (mode !== 'listen') {
+          el.classList.add('wrong');
+          setTimeout(() => el.classList.remove('wrong'), 260);
+        }
+      }
+      return engine.noteOn(piece.inst, midi + board.octave, undefined, vel);
+    },
+  });
+
+  function pick(id) {
+    mode = id;
+    for (const button of $('lesson-modes').children) button.setAttribute('aria-checked', button.dataset.mode === id);
+  }
+  $('lesson-modes').addEventListener('click', (e) => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    halt(); // vor dem Umschalten, damit ein Vorspiel verstummt
+    pick(button.dataset.mode);
+    ready();
+  });
+  $('lesson-speed').addEventListener('click', () => {
+    speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+    $('lesson-speed').textContent = `Tempo ${speed * 100} %`;
+    ready();
+  });
+  $('lesson-start').addEventListener('click', start);
+  $('lesson-restart').addEventListener('click', () => ready());
+  $('lesson-other').addEventListener('click', () => history.back());
+
+  const visible = () => piece && !$('lesson').hidden;
+  document.addEventListener('visibilitychange', () => { if (document.hidden && lesson) ready(); });
+  addEventListener('resize', () => {
+    if (!visible() || canvas.clientWidth === board.width) return;
+    halt();
+    layout();
+    ready();
+  });
+
+  return {
+    /** Stück auswählen; die Seite selbst öffnet sich über #lesson. */
+    open(next) { piece = next; },
+    show() {
+      if (!piece) { location.replace('#learn'); return; }
+      app.beat.stop();
+      app.studio.stop();
+      $('lesson-title').textContent = piece.name;
+      const parts = $('lesson-parts');
+      parts.hidden = piece.parts.length < 2;
+      chips(parts, piece.parts.map((part, i) => ({ id: String(i), name: part.name })), String(piece.part), (i) => {
+        halt();
+        piece.part = +i;
+        layout();
+        ready();
+      });
+      layout();
+      ready();
+    },
+    hide: () => { if (piece) { halt(); fingers.releaseAll(); } },
+    busy: () => Boolean(lesson),
+  };
+}

@@ -2,6 +2,35 @@
 // midi = gemessene Tonhöhe der Aufnahme, loop = nahtlose Schleife in Sekunden ab Einsatz.
 
 export const INSTRUMENTS = {
+  // gerechnet: Rohrblatt-Lead vom Bühnen-Keyboard, auch im Original elektronisch
+  org: { name: "Party-Keyboard", ar: "أورغ", kind: 'sustain', gain: 1.25, reverb: 0.2, release: 0.09, zones: [
+    { file: 'orgel-g3.mp3', midi: 55.00, loop: [0.21913832, 1.21913832] },
+    { file: 'orgel-b3.mp3', midi: 59.00, loop: [0.21931973, 1.21931973] },
+    { file: 'orgel-ds4.mp3', midi: 62.99, loop: [0.21945578, 1.21945578] },
+    { file: 'orgel-g4.mp3', midi: 67.00, loop: [0.21943311, 1.21943311] },
+    { file: 'orgel-b4.mp3', midi: 71.01, loop: [0.21911565, 1.21911565] },
+    { file: 'orgel-ds5.mp3', midi: 75.00, loop: [0.21893424, 1.21893424] },
+    { file: 'orgel-g5.mp3', midi: 79.01, loop: [0.21920635, 1.21920635] },
+    { file: 'orgel-b5.mp3', midi: 83.01, loop: [0.21934240, 1.21934240] },
+  ] },
+  // aus einer Zurna-Aufnahme in Teiltöne zerlegt und neu gestimmt, zwei Takes leicht verstimmt wie im Rohrpaar
+  mijwiz: { name: "Zurna", ar: "زرنا", kind: 'sustain', gain: 1.25, reverb: 0.24, release: 0.09, zones: [
+    { file: 'zurna-gs3.mp3', midi: 56.06, loop: [0.26780045, 1.38780045] },
+    { file: 'zurna-b3.mp3', midi: 59.05, loop: [0.26804989, 1.38804989] },
+    { file: 'zurna-ds4.mp3', midi: 62.99, loop: [0.26705215, 1.38705215] },
+    { file: 'zurna-g4.mp3', midi: 67.01, loop: [0.26698413, 1.38698413] },
+    { file: 'zurna-b4.mp3', midi: 71.01, loop: [0.26816327, 1.38816327] },
+    { file: 'zurna-ds5.mp3', midi: 75.51, loop: [0.30000000, 1.42000000] },
+    { file: 'zurna-g5.mp3', midi: 79.02, loop: [0.30000000, 1.42000000] },
+  ] },
+  // aus einer Akkordeon-Aufnahme in Teiltöne zerlegt und neu gestimmt, zwei Zungen leicht verstimmt (Musette)
+  akkordeon: { name: "Akkordeon", ar: "أكورديون", kind: 'sustain', gain: 1.1, reverb: 0.24, release: 0.12, zones: [
+    { file: 'akkordeon-gs3.mp3', midi: 56.02, loop: [0.19777778, 1.39777778] },
+    { file: 'akkordeon-d4.mp3', midi: 62.01, loop: [0.19780045, 1.39780045] },
+    { file: 'akkordeon-gs4.mp3', midi: 68.01, loop: [0.20147392, 1.40147392] },
+    { file: 'akkordeon-d5.mp3', midi: 74.02, loop: [0.20020408, 1.40020408] },
+    { file: 'akkordeon-gs5.mp3', midi: 80.03, loop: [0.20287982, 1.40287982] },
+  ] },
   oud: { name: "Oud", ar: "عود", kind: 'pluck', gain: 0.903, reverb: 0.24, release: 0.5, zones: [
     { file: 'oud-d1.mp3', midi: 38.01 },
     { file: 'oud-fs1.mp3', midi: 41.92 },
@@ -14,13 +43,6 @@ export const INSTRUMENTS = {
     { file: 'oud-a3.mp3', midi: 69.59 },
     { file: 'oud-cs4.mp3', midi: 73.65 },
   ] },
-  kanun: { name: "Kanun", ar: "قانون", kind: 'pluck', gain: 0.612, reverb: 0.28, release: 1.1, zones: [
-    { file: 'kanun-e3.mp3', midi: 51.97 },
-    { file: 'kanun-b3.mp3', midi: 59.11 },
-    { file: 'kanun-e4.mp3', midi: 64.02 },
-    { file: 'kanun-a4.mp3', midi: 68.95 },
-    { file: 'kanun-d5.mp3', midi: 73.98 },
-  ] },
   saz: { name: "Saz", ar: "ساز", kind: 'pluck', gain: 0.555, reverb: 0.22, release: 0.5, zones: [
     { file: 'saz-g2.mp3', midi: 43.03 },
     { file: 'saz-b2.mp3', midi: 46.66 },
@@ -29,6 +51,13 @@ export const INSTRUMENTS = {
     { file: 'saz-gs3.mp3', midi: 56.47 },
     { file: 'saz-c4.mp3', midi: 60.09 },
     { file: 'saz-e4.mp3', midi: 64.26 },
+  ] },
+  kanun: { name: "Kanun", ar: "قانون", kind: 'pluck', gain: 0.612, reverb: 0.28, release: 1.1, zones: [
+    { file: 'kanun-e3.mp3', midi: 51.97 },
+    { file: 'kanun-b3.mp3', midi: 59.11 },
+    { file: 'kanun-e4.mp3', midi: 64.02 },
+    { file: 'kanun-a4.mp3', midi: 68.95 },
+    { file: 'kanun-d5.mp3', midi: 73.98 },
   ] },
   ney: { name: "Ney", ar: "ناي", kind: 'sustain', gain: 0.355, reverb: 0.4, release: 0.14, zones: [
     { file: 'ney-d4.mp3', midi: 61.99, loop: [0.50219955, 0.89403628] },
@@ -53,6 +82,15 @@ export const INSTRUMENTS = {
     { file: 'strings-e5.mp3', midi: 75.94, loop: [2.78741497, 4.92945578] },
     { file: 'strings-b5.mp3', midi: 82.94, loop: [2.76251701, 4.51272109] },
   ] },
+  // gerechnet: elektronischer Bass
+  bass: { name: "Bass", ar: "باص", kind: 'sustain', gain: 1.0, reverb: 0.04, release: 0.1, zones: [
+    { file: 'synthbass-e1.mp3', midi: 28.02, loop: [0.44965986, 1.24965986] },
+    { file: 'synthbass-a1.mp3', midi: 33.00, loop: [0.44965986, 1.24965986] },
+    { file: 'synthbass-d2.mp3', midi: 38.08, loop: [0.44965986, 1.24965986] },
+    { file: 'synthbass-g2.mp3', midi: 42.91, loop: [0.44968254, 1.24968254] },
+    { file: 'synthbass-c3.mp3', midi: 48.06, loop: [0.44965986, 1.24965986] },
+    { file: 'synthbass-f3.mp3', midi: 53.04, loop: [0.44965986, 1.24965986] },
+  ] },
 };
 
 export const HITS = {
@@ -67,6 +105,10 @@ export const HITS = {
   sagatClosed: { name: "Sagat zu", ar: "صاجات مغلقة", gain: 0.426, reverb: 0.18, files: ['sagat-closed-1.mp3', 'sagat-closed-2.mp3', 'sagat-closed-3.mp3'] },
   tabl: { name: "Tabl", ar: "طبل", gain: 0.877, reverb: 0.14, files: ['tabl-1.mp3', 'tabl-2.mp3'] },
   clap: { name: "Klatschen", ar: "تصفيق", gain: 1.035, reverb: 0.22, files: ['clap-1.mp3', 'clap-2.mp3', 'clap-3.mp3', 'clap-4.mp3'] },
+  kick: { name: "Kick", ar: "كيك", gain: 0.6, reverb: 0.02, files: ['bass-1.mp3', 'bass-2.mp3'] },
+  snare: { name: "Snare", ar: "سنير", gain: 1.5, reverb: 0.12, files: ['snare-1.mp3', 'snare-2.mp3'] },
+  hihat: { name: "Hi-Hat", ar: "هاي هات", gain: 1, reverb: 0.06, files: ['hihat-1.mp3', 'hihat-2.mp3'] },
+  tablTek: { name: "Tabl Tek", ar: "طبل تَك", gain: 1.58, reverb: 0.14, files: ['tabl-tek-1.mp3', 'tabl-tek-2.mp3', 'tabl-tek-3.mp3'] },
 };
 
 export const CLIPS = {
@@ -76,6 +118,10 @@ export const CLIPS = {
   kanunTaksim: { name: "Kanun-Taksim", ar: "تقسيم قانون", kind: 'melody', file: 'kanun-taksim.mp3', gain: 0.792, reverb: 0.18 },
   neyTaksim: { name: "Ney-Taksim", ar: "تقسيم ناي", kind: 'melody', file: 'ney-taksim.mp3', gain: 0.398, reverb: 0.32 },
   neyRuf: { name: "Ney-Ruf", ar: "نداء الناي", kind: 'melody', file: 'ney-ruf.mp3', gain: 0.398, reverb: 0.32 },
+  ruf: { name: "Hey!", ar: "هيه", kind: 'voice', file: 'ruf-hey.mp3', gain: 1.36, reverb: 0.2 },
+  pfiff: { name: "Pfiff", ar: "صفير", kind: 'voice', file: 'pfiff.mp3', gain: 0.4, reverb: 0.24 },
+  jubel: { name: "Jubel", ar: "هتاف", kind: 'voice', file: 'jubel.mp3', gain: 0.67, reverb: 0.12 },
+  wirbel: { name: "Wirbel", ar: "رولة دربكة", kind: 'melody', file: 'wirbel.mp3', gain: 1.1, reverb: 0.14 },
 };
 
 export const CREDITS = [
@@ -91,4 +137,11 @@ export const CREDITS = [
   { title: "_Ululating.wav (Zaghrouta)", author: "Benboncan", url: "https://freesound.org/people/Benboncan/sounds/62876/", license: "CC BY 4.0" },
   { title: "Eastern Vocal Loop Wet (Gesang)", author: "nnaudio", url: "https://freesound.org/people/nnaudio/sounds/576072/", license: "CC BY 4.0" },
   { title: "Eastern Vocal Loop Wet (Rhythmischer Gesang)", author: "nnaudio", url: "https://freesound.org/people/nnaudio/sounds/576071/", license: "CC BY 4.0" },
+  { title: "zurna_0001_[turkish]_4_shots_mono.flac (Zurna)", author: "cdrk", url: "https://freesound.org/people/cdrk/sounds/18661/", license: "CC BY 4.0" },
+  { title: "ASMA DAVUL (Tabl Tek)", author: "hadescolossus", url: "https://freesound.org/people/hadescolossus/sounds/696749/", license: "CC0" },
+  { title: "Versilian Community Sample Library (Snare, Hi-Hat, Wirbel)", author: "Versilian Studios", url: "https://github.com/sgossner/VCSL", license: "CC0" },
+  { title: "Hey, Männergruppe auf einer Hochzeit (Hey!)", author: "khenshom", url: "https://freesound.org/people/khenshom/sounds/527740/", license: "CC0" },
+  { title: "whistle lips press loud calling (Pfiff)", author: "jerry.berumen", url: "https://freesound.org/people/jerry.berumen/sounds/769485/", license: "CC BY 4.0" },
+  { title: "crowd partying cheering applause all around.flac (Jubel)", author: "kyles", url: "https://freesound.org/people/kyles/sounds/637468/", license: "CC0" },
+  { title: "Accordion Notes.wav (Akkordeon)", author: "juskiddink", url: "https://freesound.org/people/juskiddink/sounds/120715/", license: "CC BY 4.0" },
 ];

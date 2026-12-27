@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Tarab – Arabische Musik selber machen</title>
 <meta name="description" content="Oud, Kanun, Darbuka und mehr direkt auf dem Handy spielen, eigene Beats weben und als Audiodatei teilen.">
 <meta name="robots" content="noindex">
@@ -48,9 +48,10 @@
       <p>Was spielst du heute?</p>
     </header>
     <nav class="tiles" aria-label="Bereiche">
-      <a class="tile keyboard" href="#keyboard"><img src="bilder/lachend.webp" alt=""><b>Keyboard</b><span lang="ar">مفاتيح</span><small>Oud, Kanun, Saz, Ney, Geige</small></a>
-      <a class="tile drums" href="#drums"><img src="bilder/ernst.webp" alt=""><b>Trommeln</b><span lang="ar">إيقاع</span><small>Darbuka, Riq, Sagat</small></a>
-      <a class="tile rug" href="#rug"><i class="weave" aria-hidden="true"></i><b>Beat-Teppich</b><span lang="ar">سجادة</span><small>Rhythmen weben</small></a>
+      <a class="tile keyboard" href="#keyboard"><img src="bilder/lachend.webp" alt=""><b>Keyboard</b><span lang="ar">مفاتيح</span><small>Party-Keyboard, Zurna, Oud, Saz …</small></a>
+      <a class="tile learn" href="#learn"><i class="fall" aria-hidden="true"></i><b>Lernen</b><span lang="ar">تعلّم</span><small>Songs spielen lernen</small></a>
+      <a class="tile drums" href="#drums"><img src="bilder/ernst.webp" alt=""><b>Trommeln</b><span lang="ar">إيقاع</span><small>Darbuka, Tabl, Schlagzeug</small></a>
+      <a class="tile rug" href="#rug"><i class="weave" aria-hidden="true"></i><b>Beat-Teppich</b><span lang="ar">سجادة</span><small>Dabke, Chobi, Maqsum …</small></a>
       <a class="tile board" href="#board"><img src="bilder/muetze.webp" alt=""><b>Soundboard</b><span lang="ar">أصوات</span><small>Rufe, Melodien</small></a>
       <a class="tile mixer" href="#mixer"><img src="bilder/trio.webp" alt=""><b>Studio</b><span lang="ar">استوديو</span><small>Song teilen</small></a>
     </nav>
@@ -68,6 +69,44 @@
       <div class="stepper"><button id="oct-down" aria-label="Oktave tiefer">−</button><output id="oct">Oktave 0</output><button id="oct-up" aria-label="Oktave höher">+</button></div>
     </div>
     <div id="keys" class="touch"></div>
+  </section>
+
+  <!-- Lernen: Songauswahl -->
+  <section id="learn" class="screen play" hidden>
+    <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Lernen <span lang="ar">تعلّم</span></h2></header>
+    <div class="songs">
+      <h3>Volkslieder</h3>
+      <ul id="song-list"></ul>
+      <h3>Dein Lieblingssong</h3>
+      <p>Such im Internet nach dem Songnamen und „MIDI“, lade die Datei und öffne sie hier. Sie bleibt auf deinem Handy.</p>
+      <ul id="import-list"></ul>
+      <label class="big">MIDI-Datei öffnen<input id="midi-file" type="file" accept=".mid,.midi,.kar,audio/midi,audio/x-midi"></label>
+      <h3>Deine Aufnahmen</h3>
+      <p id="own-hint">Nimm auf dem Keyboard eine Melodie auf, dann kannst du sie hier üben.</p>
+      <ul id="own-list"></ul>
+    </div>
+  </section>
+
+  <!-- Lernen: Noten fallen auf die Tasten -->
+  <section id="lesson" class="screen play" hidden>
+    <header class="bar"><a class="back" href="#learn" aria-label="Zurück zur Songauswahl"></a><h2 id="lesson-title"></h2><button id="lesson-restart" class="link">Von vorn</button></header>
+    <div class="tools">
+      <div class="switch" id="lesson-modes" role="radiogroup" aria-label="Übungsart"><button data-mode="listen" role="radio" aria-checked="false">Zuhören</button><button data-mode="wait" role="radio" aria-checked="true">Üben</button><button data-mode="tempo" role="radio" aria-checked="false">Im Takt</button></div>
+      <button id="lesson-speed" aria-label="Tempo umschalten">Tempo 100 %</button>
+    </div>
+    <div class="chips" id="lesson-parts" role="radiogroup" aria-label="Stimme" hidden></div>
+    <div class="lane-box">
+      <canvas id="lane" aria-hidden="true"></canvas>
+      <div id="lesson-card">
+        <img id="lesson-image" alt="" hidden>
+        <strong id="lesson-verdict" role="status"></strong>
+        <p id="lesson-stars" class="stars" role="img" hidden><i></i><i></i><i></i></p>
+        <p id="lesson-hint"></p>
+        <button id="lesson-start" class="big">Start</button>
+        <button id="lesson-other" class="link" hidden>Anderer Song</button>
+      </div>
+    </div>
+    <div id="lesson-keys" class="touch"></div>
   </section>
 
   <!-- Trommeln -->
@@ -119,7 +158,7 @@
 
   <dialog id="busy"><div class="photo" data-film="bett"><img src="bilder/bett.webp" alt="" loading="lazy"></div><p id="busy-text">Dein Song wird gemischt …</p><progress id="busy-bar" max="1" value="0"></progress><div class="busy-actions"><button id="busy-share" class="big" hidden>Jetzt teilen</button><a id="busy-save" class="big" hidden>Auf dem Handy speichern</a><button id="busy-close" class="link" hidden>Schließen</button></div></dialog>
 
-  <dialog id="credits"><h2>Klänge und Lizenzen</h2><p>Alle Klänge beruhen auf echten Aufnahmen. Für die App sind sie zugeschnitten, gestimmt und bearbeitet. Danke an:</p><ul id="credit-list"></ul><p>Schriften: Lalezar und Readex Pro, SIL Open Font License 1.1.</p><form method="dialog"><button class="big">Schließen</button></form></dialog>
+  <dialog id="credits"><h2>Klänge und Lizenzen</h2><p>Fast alle Klänge beruhen auf echten Aufnahmen; Party-Keyboard, Bass und Kick sind eigene elektronische Klänge. Für die App sind sie zugeschnitten, gestimmt und bearbeitet. Danke an:</p><ul id="credit-list"></ul><p>Schriften: Lalezar und Readex Pro, SIL Open Font License 1.1.</p><form method="dialog"><button class="big">Schließen</button></form></dialog>
 
   <p id="toast" role="status" hidden></p>
 </div>

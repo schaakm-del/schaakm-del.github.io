@@ -1,7 +1,11 @@
 // Start im Projektordner: node --test
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAQAMAT, PHRASES, RHYTHMS, TRACKS, parseTrack, pianoNote, scaleNote } from '../tarab/js/theory.js';
+import { MAQAMAT, PHRASES, RHYTHMS, TRACKS, keyOf, noteName, parseTrack, pianoNote, scaleNote } from '../tarab/js/theory.js';
+import { CLIPS, HITS, INSTRUMENTS } from '../tarab/js/samples.js';
+import { SONGS } from '../tarab/js/songs.js';
+import { Lesson, fit, fromSequence, melody, pieceFromMidi, pieceFromTrack } from '../tarab/js/lesson.js';
+import { parseMidi } from '../tarab/js/midi.js';
 import { Beat } from '../tarab/js/beat.js';
 import { Studio, encodeWav } from '../tarab/js/studio.js';
 
@@ -22,7 +26,10 @@ class FakeEngine {
     const events = [0, 0.5, 1].map((t) => ({ t, type: 'note', inst: 'oud', midi: 50, dur: 0.4, vel: 0.8, glides: [] }));
     return { events, duration: 1.4, stop() {} };
   }
-  play(event, when, level) { this.calls.push(['play', event, when, level]); }
+  play(event, when, level) {
+    if (event.type === 'hit' && level === undefined) this.hit(event.id, when, event.vel);
+    else this.calls.push(['play', event, when, level]);
+  }
   describe(e) { return { name: e.inst === 'oud' ? 'Oud' : 'Trommeln', seconds: e.dur ?? 0.4 }; }
   stopAll() { this.calls.push(['stopAll']); }
 }
@@ -71,7 +78,7 @@ test('pianoNote: Halbtief-Töne liegen auf E und H, jede Leiter belegt genau sie
 });
 
 test('Rhythmen: Länge passt, nur bekannte Spuren, Grundgerüst stimmt', () => {
-  assert.equal(RHYTHMS.length, 9);
+  assert.equal(new Set(RHYTHMS.map((r) => r.id)).size, RHYTHMS.length);
   for (const r of RHYTHMS) {
     for (const [track, pattern] of Object.entries(r.tracks)) {
       assert.ok(TRACKS.includes(track), `${r.id}: ${track}`);
@@ -82,6 +89,8 @@ test('Rhythmen: Länge passt, nur bekannte Spuren, Grundgerüst stimmt', () => {
     const { dum, tek } = rhythm(id).tracks;
     return Array.from(dum, (d, i) => (d === 'x' ? 'D' : tek[i] === 'x' ? 'T' : '-')).join('');
   };
+  assert.equal(skeleton('dabke'), 'T-D---T-D---T---');
+  assert.equal(skeleton('chobi'), 'D-D---D-T---T---');
   assert.equal(skeleton('maqsum'), 'D-T---T-D---T---');
   assert.equal(skeleton('baladi'), 'D-D---T-D---T---');
   assert.equal(skeleton('saidi'), 'D-T---D-D---T---');
@@ -95,8 +104,9 @@ test('Rhythmen: Länge passt, nur bekannte Spuren, Grundgerüst stimmt', () => {
 
 test('Läufe: gültige Werte, kein Ton vor dem Start', () => {
   for (const p of PHRASES) {
-    for (const [at, degree, length, vel] of p.notes) {
-      assert.ok(at >= 0 && length > 0 && vel > 0 && vel <= 1 && Number.isInteger(degree), p.id);
+    assert.ok(INSTRUMENTS[p.inst], p.id);
+    for (const [at, degree, length, vel, from = 0] of p.notes) {
+      assert.ok(at >= 0 && length > 0 && vel > 0 && vel <= 1 && Number.isInteger(degree) && Number.isInteger(from), p.id);
     }
   }
 });
@@ -120,8 +130,24 @@ test('Beat: Muster einer Sitzung verändert die Vorlage nicht', () => {
   assert.equal(beat.tracks.dum[0], 1);
 });
 
+test('Beat: der Bass folgt der Tonleiter und kommt mit in die Aufnahme', (t) => {
+  beat.maqam = maqam('rast');
+  assert.equal(beat.event('bass', 1, 0.9).midi, 36); // Grundton C
+  assert.equal(beat.event('bass', 0.5, 0.9).midi, 31); // Quinte darunter
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  beat.setRhythm('party');
+  beat.start();
+  studio.record();
+  engine.ctx.currentTime += 0.3;
+  studio.stop();
+  const [first] = studio.tracks[0].events.filter((e) => e.type === 'note');
+  assert.equal(first.inst, 'bass');
+  assert.equal(first.midi, 36);
+});
+
 test('Beat: plant voraus, bleibt im Takt und holt nach einer Pause nichts nach', (t) => {
   t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  beat.setRhythm('maqsum'); // Dum auf 1 und 3
   beat.setBpm(120); // Schritt = 0,125 s
   beat.start();
   const advance = (seconds) => {
@@ -243,4 +269,124 @@ test('encodeWav: gültiger Kopf und begrenzte Werte', () => {
   assert.equal(view.getUint32(24, true), 44100);
   assert.equal(view.getUint32(40, true), 8);
   assert.deepEqual([0, 1, 2, 3].map((i) => view.getInt16(44 + i * 2, true)), [0, -32767, 32767, 16384]);
+});
+
+test('Klänge: jede Spur, jeder Lauf und jede Quelle ist vorhanden', () => {
+  for (const track of TRACKS) assert.ok(track === 'bass' ? INSTRUMENTS.bass : HITS[track], track);
+  for (const [id, i] of Object.entries(INSTRUMENTS)) {
+    for (const zone of i.zones) assert.equal(Boolean(zone.loop), i.kind === 'sustain', `${id}: ${zone.file}`);
+  }
+  for (const c of Object.values(CLIPS)) assert.ok(c.gain > 0 && c.name && c.ar, c.file);
+});
+
+test('Lieder: gültige Töne, volle Takte und eine Quelle', () => {
+  for (const song of SONGS) {
+    const { steps, perBeat } = rhythm(song.rhythm);
+    const beats = song.notes.reduce((sum, [, length]) => sum + length, 0) - song.upbeat;
+    assert.ok(Math.abs((beats / (steps / perBeat)) % 1) < 1e-9, `${song.id}: ${beats} Schläge`);
+    assert.ok(song.notes.every(([midi, length]) => (midi === null || Number.isInteger(midi * 2)) && length > 0), song.id);
+    assert.ok(maqam(song.maqam) && INSTRUMENTS[song.inst] && song.source.url.startsWith('https://'), song.id);
+  }
+});
+
+test('Noten: Vierteltöne liegen auf der Taste darüber und heißen nach ihr', () => {
+  assert.equal(keyOf(63.5), 64);
+  assert.equal(keyOf(63.52), 64);
+  assert.equal(noteName(63.5), 'E↓');
+  assert.equal(noteName(70), 'B');
+});
+
+test('fromSequence und melody: Auftakt, Pausen, Oberstimme', () => {
+  assert.deepEqual(fromSequence([[62, 1], [null, 1], [64, 2]], 1), [{ beat: -1, midi: 62, beats: 1 }, { beat: 1, midi: 64, beats: 2 }]);
+  const line = melody([
+    { beat: 0, midi: 60, beats: 1 }, { beat: 0.02, midi: 72, beats: 2 }, // Akkord: der höchste Ton zählt
+    { beat: 0.5, midi: 55, beats: 0.5 }, // Begleitung unter dem liegenden Ton
+    { beat: 1.5, midi: 74, beats: 1 },
+  ]);
+  assert.deepEqual(line.map((n) => [n.midi, n.beats]), [[72, 1.48], [74, 1]]);
+});
+
+test('fit: alle Lieder passen auf ein schmales Handy, Ausreißer rücken um Oktaven herein', () => {
+  for (const song of SONGS) {
+    const { notes, from, to } = fit(fromSequence(song.notes, song.upbeat), 9);
+    assert.ok(notes.every((n) => n.key >= from && n.key <= to), song.id);
+    const whites = Array.from({ length: to - from + 1 }, (_, i) => noteName(from + i)).filter((n) => n.length === 1 && n !== 'B').length;
+    assert.ok(whites >= 8 && whites <= 9, `${song.id}: ${whites}`);
+  }
+  const { notes } = fit([{ beat: 0, midi: 60, beats: 1 }, { beat: 1, midi: 62, beats: 1 }, { beat: 2, midi: 98.5, beats: 1 }], 9);
+  assert.equal((98.5 - notes[2].midi) % 12, 0);
+});
+
+const NOTES = [{ beat: 0, midi: 62, beats: 1, key: 62 }, { beat: 1, midi: 63.5, beats: 1, key: 64 }];
+
+test('Lesson üben: wartet auf die richtige Taste und zählt Fehler', () => {
+  const lesson = new Lesson(NOTES, { mode: 'wait', bpm: 60, start: -2 });
+  lesson.begin(100);
+  lesson.advance(101);
+  assert.equal(lesson.position, -1);
+  lesson.advance(110);
+  assert.equal(lesson.position, 0);
+  assert.equal(lesson.press(64), undefined);
+  assert.equal(lesson.press(62).midi, 62);
+  lesson.press(64); // darf dem Fallen zuvorkommen
+  assert.equal(lesson.position, 1);
+  lesson.advance(112);
+  assert.ok(lesson.done);
+  assert.deepEqual(lesson.result(), { share: 2 / 3, stars: 1 });
+});
+
+test('Lesson im Takt: nur rechtzeitige Töne zählen', () => {
+  const lesson = new Lesson(NOTES, { mode: 'tempo', bpm: 120, start: -4 });
+  lesson.begin(10); // Note 1 bei 12 s, Note 2 bei 12,5 s
+  lesson.advance(11.9);
+  assert.ok(lesson.press(62));
+  lesson.advance(12.75);
+  assert.equal(lesson.notes[1].state, 'missed');
+  assert.equal(lesson.press(64), undefined);
+  assert.equal(lesson.result().share, 0.5);
+});
+
+test('Lesson vorspielen: jede Note genau einmal zur richtigen Zeit', () => {
+  const lesson = new Lesson(NOTES, { mode: 'listen', bpm: 60, start: -1 });
+  lesson.begin(5);
+  assert.deepEqual(lesson.upcoming(6.2).map((n) => n.when), [6]);
+  assert.deepEqual(lesson.upcoming(9).map((n) => n.when), [7]);
+  assert.equal(lesson.press(62), undefined);
+  assert.equal(lesson.wrong, 0);
+});
+
+function midiFile(...tracks) {
+  const chunk = (id, data) => [...Buffer.from(id), 0, 0, data.length >> 8, data.length & 255, ...data];
+  return Uint8Array.from([...chunk('MThd', [0, 1, 0, tracks.length, 0, 96]), ...tracks.flatMap((t) => chunk('MTrk', [...t, 0, 0xff, 0x2f, 0]))]).buffer;
+}
+
+test('MIDI: Tempo, laufender Status, Vierteltöne, Schlagzeug entfällt, Melodie wird erkannt', () => {
+  const lead = [
+    0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20, 0, 0xff, 0x58, 4, 4, 2, 24, 8, // 120 bpm, 4/4
+    ...[[62, 64], [64, 48], [65, 64], [67, 64]].flatMap(([key, bend], i) => [i ? 0 : 0x83, ...(i ? [] : [0]), 0xe0, 0, bend, 0, 0x90, key, 90, 96, key, 0]),
+  ];
+  const drums = Array.from({ length: 5 }, () => [0, 0x99, 36, 90, 96, 36, 0]).flat();
+  const bass = Array.from({ length: 5 }, () => [0, 0x91, 38, 90, 96, 38, 0]).flat();
+  const song = parseMidi(midiFile(bass, lead, drums));
+  assert.equal(song.bpm, 120);
+  assert.equal(song.quarters, 4);
+  assert.equal(song.tracks.length, 2);
+  const piece = pieceFromMidi(song, 'Test');
+  assert.equal(piece.part, 1);
+  assert.deepEqual(piece.parts[1].notes.map((n) => [n.beat, n.midi, n.beats]), [[0, 62, 1], [1, 63.5, 1], [2, 65, 1], [3, 67, 1]]); // Leertakt entfällt
+});
+
+test('MIDI: unbrauchbare Dateien geben einen verständlichen Fehler', () => {
+  assert.throws(() => parseMidi(new ArrayBuffer(3)), /keine MIDI-Datei/);
+  assert.throws(() => parseMidi(Uint8Array.from(Buffer.from('ID3xxxxxxxxxxxxxxxxx')).buffer), /keine MIDI-Datei/);
+  assert.throws(() => parseMidi(midiFile([])), /keine Noten/);
+  assert.throws(() => pieceFromMidi(parseMidi(midiFile([0, 0x90, 60, 90, 96, 60, 0])), 'x'), /keine Melodie/);
+  parseMidi(midiFile([0, 0x90, 60, 90, 96, 60, 0]).slice(0, 34)); // abgeschnitten: kein Absturz
+});
+
+test('Aufnahme als Übung: nur Spuren mit Melodie', () => {
+  const event = (t, midi) => ({ t, type: 'note', inst: 'oud', midi, dur: 0.4, vel: 0.8, glides: [] });
+  const track = { id: 3, name: 'Oud', inst: 'oud', events: [event(0.5, 50), event(1, 52), event(1.5, 53.5), event(2, 55)], grid: { start: 0.5, bpm: 120 } };
+  assert.deepEqual(pieceFromTrack(track).parts[0].notes.map((n) => n.beat), [0, 1, 2, 3]);
+  assert.equal(pieceFromTrack({ ...track, events: track.events.slice(0, 2) }), undefined);
 });

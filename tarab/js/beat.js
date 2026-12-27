@@ -1,6 +1,6 @@
 // Beat-Maschine: plant Schläge kurz im Voraus auf der Audio-Uhr, damit sie auch bei ruckelnder Oberfläche sitzen.
 
-import { RHYTHMS, TRACKS, parseTrack } from './theory.js';
+import { MAQAMAT, RHYTHMS, TRACKS, parseTrack, scaleNote } from './theory.js';
 
 const LOOKAHEAD = 0.14; // Sekunden
 const TICK = 25; // Millisekunden
@@ -20,6 +20,7 @@ export class Beat extends EventTarget {
     super();
     this.#engine = engine;
     this.playing = false;
+    this.maqam = MAQAMAT[0]; // Tonleiter, die der Bass mitspielt
     this.setRhythm(RHYTHMS[0].id);
   }
 
@@ -110,8 +111,9 @@ export class Beat extends EventTarget {
       const when = Math.max(this.#now, gridTime + swing + jitter(0.0025));
       const accent = step === 0 ? 0.06 : 0;
       const vel = Math.min(1, (level === 1 ? 0.88 : 0.5) + accent + jitter(0.05));
-      this.#engine.hit(id, when, vel);
-      this.dispatchEvent(new CustomEvent('hit', { detail: { id, when, vel } }));
+      const event = this.event(id, level, vel);
+      this.#engine.play(event, when);
+      this.dispatchEvent(new CustomEvent('hit', { detail: { event, when } }));
     }
     const { ctx } = this.#engine;
     const delay = gridTime + (ctx.outputLatency || ctx.baseLatency || 0) - this.#now;
@@ -120,6 +122,13 @@ export class Beat extends EventTarget {
       this.dispatchEvent(new CustomEvent('step', { detail: { step, when: gridTime } }));
     }, Math.max(0, delay * 1000));
     this.#pending.add(timer);
+  }
+
+  /** Was ein Schlag der Spur id spielt. Der Bass nimmt laut den Grundton, leise die Quinte darunter. */
+  event(id, level, vel) {
+    if (id !== 'bass') return { type: 'hit', id, vel };
+    const midi = scaleNote(this.maqam, level === 1 ? 0 : -3) - 24;
+    return { type: 'note', inst: 'bass', midi, dur: this.stepDuration * 1.7, vel: Math.max(0.75, vel), glides: [] };
   }
 
   #changed() {

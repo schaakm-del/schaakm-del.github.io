@@ -1,17 +1,19 @@
-// Soundboard: Rufe, Melodien und Einzelschläge auf Knopfdruck.
+// Soundboard: Rufe, Melodien und Einzelschläge auf Knopfdruck; das Tanzbare steht vorn.
 import { CLIPS } from '../samples.js';
 import { PHRASES } from '../theory.js';
 import { $ } from './dom.js';
 
 const WOOL = [['#8f1a26'], ['#22306b'], ['#0c5a5c'], ['#fdf1dc', '#241009'], ['#a8431c'], ['#5b2417']];
 const SINGLE_HITS = [['clap', 'Klatschen', 'تصفيق'], ['tabl', 'Tabl', 'طبل'], ['sagatOpen', 'Sagat', 'صاجات'], ['riqJingle', 'Riq', 'رق']];
+const FIRST = ['ruf', 'partyLauf', 'zaghrouta', 'wirbel', 'partyAntwort', 'pfiff', 'mijwizTanz', 'jubel', 'partyTriller'];
+const rank = ({ id }) => (FIRST.includes(id) ? FIRST.indexOf(id) : FIRST.length);
 
 export function initBoard(app) {
   const pads = [
     ...Object.entries(CLIPS).map(([id, c]) => ({ type: 'clip', id, name: c.name, ar: c.ar })),
     ...PHRASES.map((p) => ({ type: 'phrase', id: p.id, name: p.name, ar: p.ar })),
     ...SINGLE_HITS.map(([id, name, ar]) => ({ type: 'hit', id, name, ar })),
-  ];
+  ].sort((a, b) => rank(a) - rank(b));
   const playing = new Map(); // Pad -> { handle, timer }
 
   $('pads').innerHTML = pads.map((p, i) => {

@@ -2,7 +2,7 @@
 import { loadSounds, Engine } from './engine.js';
 import { Beat } from './beat.js';
 import { Studio } from './studio.js';
-import { MAQAMAT, RHYTHMS } from './theory.js';
+import { RHYTHMS } from './theory.js';
 import { CREDITS } from './samples.js';
 import { $ } from './ui/dom.js';
 import { initKeyboard } from './ui/keyboard.js';
@@ -10,9 +10,10 @@ import { initDrums } from './ui/drums.js';
 import { initRug } from './ui/rug.js';
 import { initBoard } from './ui/board.js';
 import { initMixer } from './ui/mixer.js';
+import { initLearn } from './ui/learn.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const SCREENS = ['menu', 'keyboard', 'drums', 'rug', 'board', 'mixer'];
+const SCREENS = ['menu', 'keyboard', 'learn', 'lesson', 'drums', 'rug', 'board', 'mixer'];
 const STREET = 'bilder/strasse.webp'; // Zwischenbild für Seiten ohne eigene Figur
 const SLEEPERS = [['sofa', 'Ein Freund schläft auf dem Sofa'], ['bett', 'Ein Freund ist mit dem Handy in der Hand eingeschlafen']];
 const SLEEP_AFTER = 45000;
@@ -74,11 +75,23 @@ function watchFilms() {
   document.querySelectorAll('[data-film]').forEach((photo) => films.observe(photo));
 }
 
+/* ---------- Kein Zoom beim Spielen ---------- */
+// Das iPhone zoomt beim schnellen Doppeltippen und mit zwei Fingern, auch wenn die Seite es per CSS und Viewport abstellt.
+function stopZoom() {
+  const still = { passive: false };
+  // Spielflächen reagieren auf pointerdown, dort darf der Browser gar nichts Eigenes mehr tun
+  for (const surface of document.querySelectorAll('.touch')) surface.addEventListener('touchstart', (e) => e.preventDefault(), still);
+  // Überall sonst bleibt das Antippen erhalten, nur die Zoom-Gesten entfallen
+  for (const type of ['dblclick', 'gesturestart']) document.addEventListener(type, (e) => e.preventDefault(), still);
+}
+
 /* ---------- Seitenwechsel ---------- */
 function swap(id) {
+  app.pages[screen]?.hide?.();
   $(screen).hidden = true;
   $(id).hidden = false;
   $('app').dataset.screen = id;
+  $('transport').hidden = id === 'lesson'; // die Übung hat ihren eigenen Beat
   previous = screen;
   screen = id;
   app.pages[id]?.show?.();
@@ -87,7 +100,8 @@ function swap(id) {
 let wiping = false;
 async function show(id) {
   if (id === screen || wiping) return;
-  if (calm || id === 'menu') { swap(id); return; }
+  const inside = [id, screen].every((s) => s === 'learn' || s === 'lesson');
+  if (calm || id === 'menu' || inside) { swap(id); return; }
 
   wiping = true;
   const wipe = $('wipe');
@@ -180,7 +194,7 @@ let sleeper = 0;
 function stayAwake() {
   clearTimeout(sleepTimer);
   sleepTimer = setTimeout(() => {
-    if (app.beat.playing || app.studio.playing || app.studio.recording || document.querySelector('dialog[open]')) { stayAwake(); return; }
+    if (app.beat.playing || app.studio.playing || app.studio.recording || app.pages[screen]?.busy?.() || document.querySelector('dialog[open]')) { stayAwake(); return; }
     const [name, alt] = SLEEPERS[sleeper++ % SLEEPERS.length];
     const photo = $('sleep').querySelector('.photo');
     photo.dataset.film = name;
@@ -193,7 +207,6 @@ function stayAwake() {
 function start() {
   started = true;
   ctx.resume();
-  $('transport').hidden = false;
   if (!location.hash) history.replaceState(null, '', '#menu');
   route();
   stayAwake();
@@ -223,9 +236,15 @@ async function boot() {
   }
   const engine = new Engine(ctx, sounds);
   const beat = new Beat(engine);
-  app = { ctx, engine, beat, studio: new Studio(engine, beat), maqam: MAQAMAT[0], pages: {}, toast, clock };
+  app = {
+    ctx, engine, beat, studio: new Studio(engine, beat), pages: {}, toast, clock,
+    // Eine Tonleiter für alles: Keyboard, Läufe und den Bass im Beat
+    get maqam() { return beat.maqam; },
+    set maqam(maqam) { beat.maqam = maqam; },
+  };
   app.pages = {
     keyboard: initKeyboard(app), drums: initDrums(app), rug: initRug(app), board: initBoard(app), mixer: initMixer(app),
+    ...initLearn(app),
   };
   initTransport();
 
@@ -233,12 +252,12 @@ async function boot() {
   $('show-credits').addEventListener('click', () => $('credits').showModal());
   $('sleep').addEventListener('click', () => { $('sleep').hidden = true; });
 
-  // Zurück-Pfeil und Zurück-Taste des Handys führen beide ins Menü
+  // Zurück-Pfeil und Zurück-Taste des Handys führen beide eine Ebene höher
   for (const back of document.querySelectorAll('.back')) {
     back.addEventListener('click', (e) => {
       e.preventDefault();
-      if (previous === 'menu') history.back();
-      else location.replace('#menu');
+      if (`#${previous}` === back.hash) history.back();
+      else location.replace(back.hash);
     });
   }
   addEventListener('hashchange', route);
@@ -252,6 +271,7 @@ async function boot() {
     app.studio.stop();
     engine.stopAll();
   });
+  stopZoom();
   document.addEventListener('contextmenu', (e) => { if (!e.target.closest('a')) e.preventDefault(); });
 
   watchFilms(); // erst jetzt, damit der Film den Klängen beim Laden nicht die Leitung nimmt

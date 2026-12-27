@@ -43,9 +43,17 @@ const DRUMS = {
     front: [100, 300].map((x) => `<circle cx="${x}" cy="200" r="82" fill="none" stroke="#a9641a" stroke-width="3" pointer-events="none"/><circle cx="${x}" cy="152" r="9" fill="#2c130f" pointer-events="none"/>`).join(''),
   },
   tabl: {
-    name: 'Tabl & Klatschen', ar: 'طبل',
+    name: 'Tabl', ar: 'طبل',
     back: '<circle cx="200" cy="200" r="199" fill="#2c130f"/>',
-    zones: [['clap', ring(112, 192, 0, 359.9), '#eda43a', 200, 52], ['tabl', disc(108), '#fff6e2', 200, 200]],
+    zones: [['tablTek', ring(112, 192, 0, 359.9), '#eda43a', 200, 52], ['tabl', disc(108), '#fff6e2', 200, 200]],
+  },
+  kit: {
+    name: 'Schlagzeug', ar: 'درامز',
+    back: '<circle cx="200" cy="200" r="199" fill="#12384a"/>',
+    zones: [
+      ['snare', ring(84, 194, -60, 60), '#f7d678', 200, 60], ['hihat', ring(84, 194, 60, 180), '#b9c8f2', 318, 268],
+      ['clap', ring(84, 194, 180, 300), '#f0a9c4', 82, 268], ['kick', disc(80), '#f09a92', 200, 200],
+    ],
   },
 };
 
@@ -82,7 +90,7 @@ export function initDrums(app) {
   });
   app.beat.addEventListener('step', ({ detail }) => {
     if ($('drums').hidden) return;
-    for (const id of TRACKS) if (app.beat.tracks[id][detail.step]) flash(id);
+    for (const id of TRACKS) if (app.beat.tracks[id][detail.step]) flash(id); // der Bass hat keine Zone
   });
 
   chips($('drum-chips'), Object.entries(DRUMS).map(([id, d]) => ({ id, name: d.name, ar: d.ar })), 'darbuka', render);
