@@ -199,11 +199,16 @@ export class Studio extends EventTarget {
     this.#changed();
   }
 
-  clear() {
+  /** Ersetzt den ganzen Song, etwa durch eine Vorlage. list: Spuren mit { name, events } und wahlweise grid, muted, volume. */
+  open(list) {
     this.stop();
-    this.tracks = [];
+    this.tracks = list.map((track, i) => ({ muted: false, volume: 1, ...track, id: i + 1, inst: track.grid ? 'beat' : mainSound(track.events) }));
     this.#save();
     this.#changed();
+  }
+
+  clear() {
+    this.open([]);
   }
 
   /** Rechnet den Song mit derselben Klang-Engine in eine WAV-Datei (44,1 kHz, Stereo, 16 Bit). */
@@ -322,7 +327,7 @@ export class Studio extends EventTarget {
     this.#beat.stop();
     if (played.length) {
       const silence = this.tracks.length || withVoice ? 0 : played[0].t; // allein gespielt: die Pause vor dem ersten Ton entfällt
-      const main = mostCommon(played.map((e) => e.inst ?? e.type));
+      const main = mainSound(played);
       const { name } = this.#engine.describe(played.find((e) => (e.inst ?? e.type) === main));
       this.#addTrack(name ?? 'Spur', main, played.map((e) => ({ ...e, t: round(e.t - silence) })));
     }
@@ -363,7 +368,7 @@ export class Studio extends EventTarget {
 /* Gespeichertes prüfen: Andere Seiten derselben Adresse können den Speicher auch beschreiben */
 const isNumber = Number.isFinite;
 const within = (n, min, max) => isNumber(n) && n >= min && n <= max;
-const isGlide = (g) => Array.isArray(g) && isNumber(g[0]) && within(g[1], 0, 127);
+const isGlide = (g) => Array.isArray(g) && within(g[0], -1, MAX_TIME) && within(g[1], 0, 127);
 const MAX_TIME = MAX_SECONDS + 60; // etwas Luft über der Aufnahmegrenze, falls das Handy beim Stoppen hängt
 
 function isEvent(e) {
@@ -374,15 +379,16 @@ function isEvent(e) {
   return e.type === 'clip' && typeof e.id === 'string' && (e.dur == null || within(e.dur, 0, MAX_TIME));
 }
 
-function isTrack(t) {
+export function isTrack(t) {
   return Boolean(t) && isNumber(t.id) && typeof t.name === 'string' && typeof t.muted === 'boolean' && within(t.volume, 0, 1.5)
-    && (t.grid === undefined || (isNumber(t.grid?.start) && within(t.grid.bpm, 20, 400)))
+    && (t.grid === undefined || (within(t.grid?.start, -1, MAX_TIME) && within(t.grid.bpm, 20, 400)))
     && Array.isArray(t.events) && t.events.length > 0 && t.events.every(isEvent);
 }
 
-function mostCommon(values) {
+/** Instrument oder Art, die in einer Spur am häufigsten vorkommt. */
+function mainSound(events) {
   const counts = new Map();
-  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  for (const { inst, type } of events) counts.set(inst ?? type, (counts.get(inst ?? type) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1])[0][0];
 }
 
