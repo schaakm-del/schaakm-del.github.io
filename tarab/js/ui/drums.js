@@ -1,7 +1,7 @@
 // Trommeln: Der Klang hängt davon ab, wo man das Fell trifft. Läuft der Beat, leuchten die Zonen mit.
 import { HITS } from '../samples.js';
 import { $, chips } from './dom.js';
-import { tilt } from './motion.js';
+import { still, tilt } from './motion.js';
 
 const C = 200;
 
@@ -106,10 +106,10 @@ export function initDrums(app) {
   }
 
   root.addEventListener('pointerdown', (e) => {
-    const { hit } = e.target.dataset;
+    still(drum); // schnelle Wirbel treffen die ruhende Trommel, nicht die noch gekippte
+    const { hit } = document.elementFromPoint(e.clientX, e.clientY).dataset;
     if (!hit) return;
     app.studio.capture.hit(hit, .95);
-    // Gemessen an der ruhenden Fläche, nicht an der gerade gekippten Trommel
     const box = root.getBoundingClientRect();
     const x = e.clientX - box.left - box.width / 2;
     const y = e.clientY - box.top - box.height / 2;

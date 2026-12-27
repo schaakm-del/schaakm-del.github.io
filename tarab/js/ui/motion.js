@@ -3,22 +3,24 @@
 /** Wer im Handy „Bewegung reduzieren“ eingestellt hat, bekommt alles still und flach. */
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const swings = new WeakMap(); // Element -> laufendes Federn
+/** Bricht jede Bewegung eines Elements ab, es steht sofort wieder in Ruhe. */
+export const still = (el) => el?.getAnimations().forEach((move) => move.cancel());
+
 /**
  * Drückt ein Element an der Stelle (x, y) nach hinten und lässt es zurückfedern.
  * x und y zählen von der Mitte (0) bis zum Rand (-1 und 1), deg ist die Neigung am Rand.
  */
 export function tilt(el, x, y, deg) {
   if (calm) return;
-  swings.get(el)?.cancel(); // zwei gleichzeitig liefen nicht mehr auf der Grafikkarte
+  still(el); // zwei Bewegungen gleichzeitig liefen nicht mehr auf der Grafikkarte
   const lean = (k) => `perspective(900px) translateZ(${-1.6 * deg * Math.max(0, k)}px) rotateX(${-y * deg * k}deg) rotateY(${x * deg * k}deg)`;
-  swings.set(el, el.animate({ transform: [1, -.4, .15, 0].map(lean) }, { duration: 420, easing: 'ease-out' }));
+  el.animate({ transform: [1, -.4, .15, 0].map(lean) }, { duration: 420, easing: 'ease-out' });
 }
 
 /**
- * Haltung einer Figur als transform. Sie bewegt sich nur als Ganzes: x und y in Pixeln (Prozente
- * liefen nicht auf der Grafikkarte); nod (verneigen), turn (drehen) und lean (wippen) in Grad. Vor perspective sieht man translateZ nicht: Es legt nur fest, dass Safari die gedrehte Figur ganz
- * hinter Schrift und Sprechblase zeichnet.
+ * Haltung einer Figur als transform. Sie bewegt sich nur als Ganzes: x und y in Pixeln (Prozente liefen nicht auf der
+ * Grafikkarte); nod (verneigen), turn (drehen) und lean (wippen) in Grad. translateZ vor perspective sieht man nicht:
+ * Es legt nur fest, dass Safari die gedrehte Figur ganz hinter Schrift und Sprechblase zeichnet.
  */
 export const pose = ({ x = 0, y = 0, nod = 0, turn = 0, lean = 0, grow = 0 }) => `translateZ(-300px) perspective(700px) translate(${x}px, ${y}px) rotateX(${nod}deg) rotateY(${turn}deg) rotate(${lean}deg) scale(${1 + grow})`;
 

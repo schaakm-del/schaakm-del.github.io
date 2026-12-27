@@ -6,7 +6,7 @@ import { RHYTHMS } from './theory.js';
 import { CREDITS } from './samples.js';
 import { keepOffline } from './offline.js';
 import { $ } from './ui/dom.js';
-import { calm, danceSteps, pose, tilt } from './ui/motion.js';
+import { calm, danceSteps, pose, still, tilt } from './ui/motion.js';
 import { initKeyboard } from './ui/keyboard.js';
 import { initDrums } from './ui/drums.js';
 import { initRug } from './ui/rug.js';
@@ -123,7 +123,7 @@ async function show(id) {
   const ease = 'cubic-bezier(.6, 0, .2, 1)';
   // Die Hälften schwingen wie Zelttüren um ihre äußere Kante; 90 Grad: offen und unsichtbar
   const swing = (el, from, to, ms) => el.animate({ transform: [from, to].map((deg) => `perspective(1100px) rotateY(${deg}deg)`) }, { duration: ms, easing: ease, fill: 'both' });
-  const front = 'translateZ(500px) perspective(900px)'; // siehe .puppet: Safari stellt sonst die Hälften vor die Figur
+  const front = 'translateZ(500px) perspective(900px)'; // wie bei pose: Safari stellt sonst die Hälften vor die Figur
   const pop = figure.animate({ transform: [`${front} translateZ(-900px) rotateY(-70deg)`, `${front} translateZ(50px) rotateY(12deg)`, front], opacity: [0, 1, 1] }, { duration: 340, delay: 90, easing: 'ease-out', fill: 'both' });
   swing(left, 90, 0, 240);
   await swing(right, -90, 0, 240).finished;
@@ -195,7 +195,7 @@ function danceBeat(ms) {
   stage.dancer?.animate({ transform: danceSteps(stage.beat++) }, { duration: ms, fill: 'forwards' });
 }
 function leaveStage() {
-  for (const move of stage.dancer?.getAnimations() ?? []) move.cancel();
+  still(stage.dancer);
   stage.dancer = null;
   runStage();
 }
