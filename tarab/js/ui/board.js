@@ -4,7 +4,7 @@ import { OwnBoards, toMono } from '../own-boards.js';
 import { CLIPS } from '../samples.js';
 import { PHRASES } from '../theory.js';
 import { measureTake } from '../voice.js';
-import { $, chips, escape } from './dom.js';
+import { $, chips, escape, quickTaps } from './dom.js';
 import { initCutter } from './cutter.js';
 
 const WOOL = [['#8f1a26'], ['#22306b'], ['#0c5a5c'], ['#fdf1dc', '#241009'], ['#a8431c'], ['#5b2417']];
@@ -163,17 +163,12 @@ export function initBoard(app) {
     button.classList.remove('on');
   }
 
+  app.engine.addEventListener('silence', () => [...playing.keys()].forEach(finish)); // z. B. Aufnahme gestoppt
+
   // Zweites Tippen auf ein laufendes Pad hält es an
-  $('pads').addEventListener('click', (e) => {
-    const button = e.target.closest('.pad');
-    if (!button) return;
+  quickTaps($('pads'), '.pad', (button) => {
+    if (editing) return;
     const pad = pads[button.dataset.i];
-    if (editing) {
-      if (!confirm(`„${pad.name}“ löschen? In deinen Songs bleibt die Stelle dann still.`)) return;
-      own.removeClip(board, pad.id);
-      render();
-      return;
-    }
     if (playing.has(button)) { playing.get(button).handle.stop(); finish(button); return; }
     say(pad.ar ?? pad.name);
     if (pad.type === 'hit') { app.studio.capture.hit(pad.id, .95); return; }
@@ -182,6 +177,13 @@ export function initBoard(app) {
     const seconds = clip ? app.engine.describe(pad).seconds : handle.duration;
     button.classList.add('on');
     playing.set(button, { handle, timer: setTimeout(finish, seconds * 1000, button) });
+  });
+
+  $('pads').addEventListener('click', (e) => {
+    const pad = editing && pads[e.target.closest('.pad')?.dataset.i];
+    if (!pad || !confirm(`„${pad.name}“ löschen? In deinen Songs bleibt die Stelle dann still.`)) return;
+    own.removeClip(board, pad.id);
+    render();
   });
 
   showChips();

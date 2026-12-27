@@ -16,27 +16,39 @@ const SILENT_NOTE = { glide() {}, stop() {}, cut() {} };
 const jitter = (range) => (Math.random() * 2 - 1) * range;
 const ratio = (semitones) => 2 ** (semitones / 12);
 
-/** Lädt und dekodiert alle Klänge; onProgress meldet den echten Anteil (0..1). */
+/** Alle Dateien, die ein Instrument, Schlag oder Clip braucht. */
+const filesOf = (def) => def.zones?.map((z) => z.file) ?? def.files ?? [def.file];
+
+/**
+ * Lädt und dekodiert alle Klänge. Fertig, sobald man losspielen kann (Trommeln, Bass und erstes Instrument); onProgress
+ * meldet deren echten Anteil (0..1). Der Rest kommt im Hintergrund nach: `complete` am Ergebnis wartet darauf.
+ */
 export async function loadSounds(ctx, onProgress = () => {}) {
-  const files = new Set([
-    ...Object.values(INSTRUMENTS).flatMap((i) => i.zones.map((z) => z.file)),
-    ...Object.values(HITS).flatMap((h) => h.files),
-    ...Object.values(CLIPS).map((c) => c.file),
-  ]);
-  const queue = [...files];
+  const [first] = Object.values(INSTRUMENTS);
+  const core = new Set([first, INSTRUMENTS.bass, ...Object.values(HITS)].flatMap(filesOf)); // der Bass gehört zum Beat
+  const rest = [...Object.values(INSTRUMENTS), ...Object.values(CLIPS)].flatMap(filesOf).filter((file) => !core.has(file));
   const sounds = new Map();
-  const worker = async () => {
-    for (let file = queue.pop(); file; file = queue.pop()) {
-      const buffer = await ctx.decodeAudioData(await fetchSound(file));
-      sounds.set(file, { buffer, onset: findOnset(buffer) });
-      onProgress(sounds.size / files.size);
-    }
-  };
-  await Promise.all(Array.from({ length: 6 }, worker));
+  await loadAll(ctx, core, sounds, 5, () => onProgress(sounds.size / core.size));
+  sounds.complete = loadAll(ctx, rest, sounds, 60);
   return sounds;
 }
 
-async function fetchSound(file) {
+async function loadAll(ctx, files, sounds, attempts, onLoaded = () => {}) {
+  const queue = [...files];
+  let failed = false;
+  const worker = async () => {
+    while (queue.length && !failed) {
+      const file = queue.shift();
+      const buffer = await ctx.decodeAudioData(await fetchSound(file, attempts));
+      sounds.set(file, { buffer, onset: findOnset(buffer) });
+      if (!failed) onLoaded(); // nach einem Fehler würde der Fortschritt die Fehlermeldung überschreiben
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, () => worker().catch((error) => { failed = true; throw error; })));
+}
+
+/** Kurze Funklöcher überbrücken: Die Pausen zwischen den Versuchen wachsen bis auf fünf Sekunden. */
+async function fetchSound(file, attempts) {
   const url = new URL(`../klang/${encodeURIComponent(file)}`, import.meta.url);
   for (let attempt = 1; ; attempt++) {
     try {
@@ -44,8 +56,8 @@ async function fetchSound(file) {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return await response.arrayBuffer();
     } catch (cause) {
-      if (attempt === 3) throw new Error(`Klang „${file}“ konnte nicht geladen werden.`, { cause });
-      await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
+      if (attempt === attempts) throw new Error(`Klang „${file}“ konnte nicht geladen werden.`, { cause });
+      await new Promise((resolve) => setTimeout(resolve, Math.min(5000, 400 * 2 ** (attempt - 1))));
     }
   }
 }
@@ -115,7 +127,8 @@ function node(ctx, type, params, target) {
 
 const RELEASE_SHAPE = Float32Array.from({ length: 64 }, (_, i) => Math.exp((-i / 63) * 4.5) * (1 - i / 63));
 
-export class Engine {
+/** Ereignisse: „missing“ (Klang lädt noch, detail = Name), „silence“ (alles wurde angehalten). */
+export class Engine extends EventTarget {
   #bus;
   #send;
   #voices = new Set();
@@ -124,6 +137,7 @@ export class Engine {
   #spaces = new Map(); // Nachhall für den Gesang
 
   constructor(ctx, sounds) {
+    super();
     this.ctx = ctx;
     this.sounds = sounds;
     // Signalweg rückwärts aufgebaut: Bus -> EQ -> Kompressor -> Limiter -> Decke -> Ausgang
@@ -144,7 +158,7 @@ export class Engine {
 
   noteOn(inst, midi, when = this.ctx.currentTime, vel = 0.8, level = 1) {
     const def = INSTRUMENTS[inst];
-    if (!def) return SILENT_NOTE;
+    if (!def || !this.#loaded(def)) return SILENT_NOTE;
     const pluck = def.kind === 'pluck';
     when = Math.max(when, this.ctx.currentTime);
     if (pluck) {
@@ -198,7 +212,7 @@ export class Engine {
 
   clip(id, when = this.ctx.currentTime, level = 1) {
     const def = this.#clipDef(id);
-    if (!def) return { stop() {} };
+    if (!def || !this.#loaded(def)) return { stop() {} };
     when = Math.max(when, this.ctx.currentTime);
     const voice = this.#voice({ inst: id, file: def.file, when, vel: 1, gain: def.gain * level, reverb: def.reverb, rate: 1 });
     return { stop: (at = this.ctx.currentTime) => voice.release(Math.max(at, when + 0.02), 0.18) };
@@ -240,6 +254,12 @@ export class Engine {
     return note;
   }
 
+  /** Ist alles geladen, was dieses Ereignis zum Klingen braucht? */
+  ready(event) {
+    const def = { note: INSTRUMENTS[event.inst], hit: HITS[event.id], clip: this.#clipDef(event.id) }[event.type];
+    return !def || filesOf(def).every((file) => this.sounds.has(file));
+  }
+
   /** Name und ungefähre Klangdauer eines Ereignisses, für Spurnamen und Songlänge. */
   describe(event) {
     if (event.type === 'note') return { name: INSTRUMENTS[event.inst]?.name, seconds: event.dur ?? 0 };
@@ -252,6 +272,7 @@ export class Engine {
   stopAll() {
     for (const voice of this.#voices) voice.fade(this.ctx.currentTime, 0.05);
     for (const take of this.#takes) take.stop();
+    this.dispatchEvent(new Event('silence'));
   }
 
   /** Kanalzug für Gesang, für Aufnahmen und zum Mithören. */
@@ -265,6 +286,12 @@ export class Engine {
     const take = playVoice(this.ctx, this.voiceChannel(event, level), sound.buffer, event, when, () => this.#takes.delete(take));
     this.#takes.add(take);
     return take;
+  }
+
+  #loaded(def) {
+    if (filesOf(def).every((file) => this.sounds.has(file))) return true;
+    this.dispatchEvent(new CustomEvent('missing', { detail: def.name }));
+    return false;
   }
 
   #roundRobin(key, list) {

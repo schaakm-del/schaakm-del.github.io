@@ -2,6 +2,8 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; connect-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Tarab – Arabische Musik selber machen</title>
 <meta name="description" content="Oud, Kanun, Darbuka und mehr direkt auf dem Handy spielen, eigene Beats weben und als Audiodatei teilen.">
@@ -15,6 +17,31 @@
 <link rel="apple-touch-icon" href="bilder/icon-192.png">
 <link rel="preload" as="image" href="bilder/tee.webp">
 <link rel="stylesheet" href="stil.css">
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/beat.js">
+<link rel="modulepreload" href="js/engine.js">
+<link rel="modulepreload" href="js/lesson.js">
+<link rel="modulepreload" href="js/midi.js">
+<link rel="modulepreload" href="js/own-boards.js">
+<link rel="modulepreload" href="js/recorder.js">
+<link rel="modulepreload" href="js/samples.js">
+<link rel="modulepreload" href="js/songs.js">
+<link rel="modulepreload" href="js/storage.js">
+<link rel="modulepreload" href="js/studio.js">
+<link rel="modulepreload" href="js/theory.js">
+<link rel="modulepreload" href="js/voice-store.js">
+<link rel="modulepreload" href="js/voice.js">
+<link rel="modulepreload" href="js/ui/board.js">
+<link rel="modulepreload" href="js/ui/cutter.js">
+<link rel="modulepreload" href="js/ui/dom.js">
+<link rel="modulepreload" href="js/ui/drums.js">
+<link rel="modulepreload" href="js/ui/keyboard.js">
+<link rel="modulepreload" href="js/ui/keys.js">
+<link rel="modulepreload" href="js/ui/learn.js">
+<link rel="modulepreload" href="js/ui/mixer.js">
+<link rel="modulepreload" href="js/ui/practice.js">
+<link rel="modulepreload" href="js/ui/rug.js">
+<link rel="modulepreload" href="js/ui/sing.js">
 </head>
 <body>
 <div id="app" data-screen="start">
@@ -123,7 +150,7 @@
     <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Beat-Teppich <span lang="ar">سجادة</span></h2><button id="rug-clear" class="link">Leeren</button></header>
     <div class="chips" id="rhythm-chips" role="radiogroup" aria-label="Rhythmus"></div>
     <p id="rhythm-info" class="hint"></p>
-    <div class="carpet"><div id="rug-head"></div><div id="rug-grid" role="grid" aria-label="Beat-Raster, Zeit läuft von oben nach unten"></div></div>
+    <div class="carpet"><div id="rug-head"></div><div id="rug-grid" role="group" aria-label="Beat-Raster, Zeit läuft von oben nach unten"></div></div>
     <label class="tempo"><span>Tempo</span><input id="bpm" type="range" min="60" max="180" step="1"><output id="bpm-out"></output></label>
   </section>
 
@@ -197,6 +224,7 @@
   <p id="toast" role="status" hidden></p>
 </div>
 <noscript>Diese App braucht JavaScript.</noscript>
+<script src="js/notfall.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

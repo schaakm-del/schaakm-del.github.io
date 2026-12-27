@@ -36,7 +36,6 @@ const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint
 let app;
 let started = false;
 let screen = 'start';
-let previous = null;
 
 /* ---------- Kleine Helfer ---------- */
 let toastTimer;
@@ -93,7 +92,6 @@ function swap(id) {
   $(id).hidden = false;
   $('app').dataset.screen = id;
   $('transport').hidden = id === 'lesson'; // die Übung hat ihren eigenen Beat
-  previous = screen;
   screen = id;
   app.pages[id]?.show?.();
 }
@@ -131,6 +129,12 @@ async function show(id) {
   wipe.hidden = true;
   wiping = false;
   route(); // falls währenddessen weitergetippt wurde
+}
+
+// Jeder Verlaufseintrag merkt sich, von welcher Seite er kam. Nur wenn das die höhere Ebene ist, darf der Zurück-Pfeil
+// im Verlauf zurückgehen, sonst führte er nach einem direkten Link wie #drums aus der App hinaus.
+function markEntry(from) {
+  if (!history.state) history.replaceState({ from }, '');
 }
 
 function route() {
@@ -184,6 +188,7 @@ function initTransport() {
     else if (studio.saved) toast('Spur gespeichert. Du findest sie im Studio.');
     else toast('Der Speicher ist voll oder gesperrt. Teile den Song, bevor du die App schließt.');
   });
+  studio.addEventListener('limit', () => toast('Drei Minuten sind voll, die Aufnahme ist beendet.'));
   beat.addEventListener('change', sync);
   studio.addEventListener('change', sync);
   beat.addEventListener('step', (e) => { if (e.detail.step % beat.perBeat === 0) stage.side = -stage.side; });
@@ -202,14 +207,21 @@ function stayAwake() {
     photo.dataset.film = name;
     Object.assign(photo.querySelector('img'), { src: `bilder/${name}.webp`, alt });
     $('sleep').hidden = false;
+    $('sleep').focus(); // auch mit Tastatur und Vorlesehilfe weckbar
   }, SLEEP_AFTER);
 }
 
 /* ---------- Start ---------- */
+/** Nach Anruf, Siri oder Tab-Wechsel steht der Ton still; iPhones melden dann auch „interrupted“. */
+function wake() {
+  if (started && ctx.state !== 'running') ctx.resume().catch(() => { /* noch gesperrt: die nächste Berührung versucht es wieder */ });
+}
+
 function start() {
   started = true;
-  ctx.resume();
+  wake();
   if (!location.hash) history.replaceState(null, '', '#menu');
+  markEntry();
   route();
   stayAwake();
   animateStage(0);
@@ -219,7 +231,7 @@ function start() {
 }
 
 function showProgress(share) {
-  const step = LOAD_STEPS.findLast(([from]) => share >= from);
+  const step = LOAD_STEPS.filter(([from]) => share >= from).pop();
   if ($('load-text').textContent !== `${step[1]} …`) $('load-text').textContent = `${step[1]} …`;
   $('tea-level').style.transform = `translateY(${(1 - share) * 112}px)`;
 }
@@ -237,6 +249,7 @@ async function boot() {
     return;
   }
   const engine = new Engine(ctx, sounds);
+  engine.addEventListener('missing', ({ detail }) => toast(`${detail} lädt noch, gleich geht’s.`));
   const beat = new Beat(engine);
   app = {
     ctx, engine, beat, studio: new Studio(engine, beat), pages: {}, toast, clock,
@@ -255,28 +268,47 @@ async function boot() {
   $('sleep').addEventListener('click', () => { $('sleep').hidden = true; });
 
   // Zurück-Pfeil und Zurück-Taste des Handys führen beide eine Ebene höher
+  let leaving = false; // ein Doppeltipp auf den Pfeil darf nicht zwei Schritte zurückgehen
   for (const back of document.querySelectorAll('.back')) {
     back.addEventListener('click', (e) => {
       e.preventDefault();
-      if (`#${previous}` === back.hash) history.back();
+      if (leaving) return;
+      if (history.state?.from === back.hash) { leaving = true; history.back(); }
       else location.replace(back.hash);
     });
   }
-  addEventListener('hashchange', route);
-  addEventListener('pointerdown', () => {
-    if (started && ctx.state !== 'running') ctx.resume();
-    if (started) stayAwake();
-  }, { capture: true });
+  addEventListener('hashchange', (e) => {
+    leaving = false;
+    markEntry(new URL(e.oldURL).hash);
+    route();
+  });
+  // Bei Berührung zählt für iPhones erst das Loslassen als Erlaubnis für Ton, deshalb auch pointerup
+  for (const type of ['pointerdown', 'pointerup', 'keydown']) {
+    addEventListener(type, () => { wake(); if (started) stayAwake(); }, { capture: true });
+  }
+  let cutOff = false; // Aufnahme endete, weil die App in den Hintergrund ging
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) { watchFilms(); return; }
+    if (!document.hidden) {
+      wake();
+      watchFilms();
+      if (cutOff) toast('Die Aufnahme wurde beim Verlassen der App beendet.');
+      cutOff = false;
+      return;
+    }
+    cutOff = app.studio.recording;
+    app.studio.stop(); // vor dem Beat, dessen Raster die neue Spur noch braucht
     app.beat.stop();
-    app.studio.stop();
     engine.stopAll();
+    setTimeout(() => { if (document.hidden) ctx.suspend(); }, 2500); // Nachhall verklingen lassen, dann Akku sparen
   });
   stopZoom();
   document.addEventListener('contextmenu', (e) => { if (!e.target.closest('a')) e.preventDefault(); });
 
-  watchFilms(); // erst jetzt, damit der Film den Klängen beim Laden nicht die Leitung nimmt
+  // Filme erst danach, damit sie den Klängen beim Laden nicht die Leitung nehmen
+  sounds.complete.then(watchFilms, (error) => {
+    console.error('Einige Klänge fehlen:', error);
+    toast('Einige Klänge sind nicht angekommen. Lade die Seite nochmal.');
+  });
   showProgress(1);
   $('load-text').textContent = 'Mach laut!';
   $('start').classList.add('ready');
