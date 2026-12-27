@@ -4,6 +4,7 @@ import { fromSequence, isPiece, isResult, pieceFromMidi, pieceFromTrack } from '
 import { findMelody } from '../melody.js';
 import { parseMidi } from '../midi.js';
 import { loadJson, saveJson } from '../storage.js';
+import { openBusy } from './busy.js';
 import { $, escape } from './dom.js';
 import { initPractice } from './practice.js';
 import { initTake, readSound, titleOf } from './sound-input.js';
@@ -66,15 +67,14 @@ export function initLearn(app) {
 
   /** Melodie aus einem Ausschnitt suchen und als Übung öffnen. */
   async function learnSound(name, samples, rate) {
-    for (const id of ['busy-share', 'busy-save', 'busy-close']) $(id).hidden = true;
-    $('busy-text').textContent = 'Die Melodie wird gesucht …';
-    $('busy-bar').value = 0;
-    $('busy').showModal();
+    const { signal, progress } = openBusy('Die Melodie wird gesucht …');
     try {
-      const notes = await findMelody(samples, rate, (share) => { $('busy-bar').value = share; });
+      const notes = await findMelody(samples, rate, (share) => { signal.throwIfAborted(); progress(share); });
       const piece = pieceFromTrack({ name, inst: 'org', events: notes.map((note) => ({ type: 'note', ...note })) });
       if (piece) add(piece);
       else app.toast('Hier war keine klare Melodie zu hören. Nimm eine Stelle, an der ein Instrument oder eine Stimme vorn liegt.');
+    } catch (error) {
+      if (!signal.aborted) throw error;
     } finally {
       $('busy').close();
     }

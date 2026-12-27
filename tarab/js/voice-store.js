@@ -5,8 +5,18 @@ const DB = 'tarab';
 const STORES = ['stimmen', 'klaenge']; // Gesang im Song, eigene Klänge fürs Soundboard
 const OPEN_TIMEOUT = 5000; // manche iPhone-Versionen lassen das Öffnen hängen
 
-export const toInt16 = (samples) => Int16Array.from(samples, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767));
-export const toFloat = (pcm) => Float32Array.from(pcm, (v) => v / 32767);
+// Schleifen statt TypedArray.from mit Funktion: bei drei Minuten Gesang am Handy Zehntelsekunden statt Sekunden Stillstand
+export function toInt16(samples) {
+  const pcm = new Int16Array(samples.length);
+  for (let i = 0; i < pcm.length; i++) pcm[i] = Math.round(Math.max(-1, Math.min(1, samples[i])) * 32767);
+  return pcm;
+}
+
+export function toFloat(pcm) {
+  const samples = new Float32Array(pcm.length);
+  for (let i = 0; i < samples.length; i++) samples[i] = pcm[i] / 32767;
+  return samples;
+}
 
 const asPromise = (request) => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
