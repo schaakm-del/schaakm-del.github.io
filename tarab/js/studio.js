@@ -1,5 +1,6 @@
 // Studio: nimmt gespielte Ereignisse (kein Audio) spurweise auf, spielt sie ab, speichert sie und rechnet daraus eine WAV-Datei.
 
+import { peakOf } from './engine.js';
 import { isVoiceEvent } from './voice.js';
 
 const STORAGE_KEY = 'tarab.song.v1';
@@ -9,7 +10,7 @@ const TICK = 80; // Millisekunden
 const LEAD_IN = 0.12; // Sekunden Vorlauf vor dem ersten Ton
 const TAIL = 2; // Nachhall am Ende der Datei
 const EXPORT_RATE = 44100;
-const EXPORT_CHUNK = 1; // Sekunden
+const EXPORT_CHUNK = 0.25; // Sekunden; auch wartende Stimmen kosten Rechenzeit, deshalb kurz
 
 const round = (n) => Math.round(n * 1e4) / 1e4;
 const byTime = (a, b) => a.event.t - b.event.t;
@@ -206,8 +207,11 @@ export class Studio extends EventTarget {
     this.#changed();
   }
 
-  /** Rechnet den Song mit derselben Klang-Engine in eine WAV-Datei (44,1 kHz, Stereo, 16 Bit). */
-  async exportWav(onProgress = () => {}) {
+  /**
+   * Rechnet den Song mit derselben Klang-Engine in eine WAV-Datei (44,1 kHz, Stereo, 16 Bit).
+   * onProgress meldet den gerechneten Anteil (0..1), signal bricht ab.
+   */
+  async exportWav(onProgress = () => {}, signal) {
     const entries = this.#entries().filter(({ track }) => !track.muted);
     if (!entries.length) throw new Error('Es gibt noch nichts zum Speichern. Nimm zuerst etwas auf.');
     if (!entries.every(({ event }) => this.#engine.ready(event))) await this.#engine.sounds.complete; // auf langsamem Netz fehlen kurz nach dem Start noch Klänge
@@ -227,8 +231,12 @@ export class Studio extends EventTarget {
       scheduleUntil(EXPORT_CHUNK + 0.05);
       for (let t = EXPORT_CHUNK; t < seconds; t += EXPORT_CHUNK) {
         ctx.suspend(t).then(() => {
-          scheduleUntil(t + EXPORT_CHUNK + 0.05);
-          onProgress((t / seconds) * 0.95);
+          // Ein Browser kann das Rechnen nicht abbrechen; ohne Töne ist der Rest aber schnell durch und der Speicher wieder frei
+          if (signal?.aborted) engine.stopAll();
+          else {
+            scheduleUntil(t + EXPORT_CHUNK + 0.05);
+            onProgress((t / seconds) * 0.95);
+          }
           ctx.resume();
         });
       }
@@ -236,9 +244,9 @@ export class Studio extends EventTarget {
       scheduleUntil(Infinity); // Firefox kann das Rechnen nicht anhalten
     }
     const buffer = await ctx.startRendering();
+    signal?.throwIfAborted();
     const channels = [0, 1].map((c) => buffer.getChannelData(c).subarray(lead));
-    let peak = 0;
-    for (const data of channels) for (const v of data) peak = Math.max(peak, Math.abs(v));
+    const peak = peakOf(channels);
     const gain = peak ? Math.min(2, 0.92 / peak) : 1; // auf gut hörbare Lautstärke bringen
     const wav = encodeWav(channels, EXPORT_RATE, gain);
     onProgress(1);

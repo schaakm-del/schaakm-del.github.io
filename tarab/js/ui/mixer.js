@@ -7,6 +7,7 @@ export function initMixer(app) {
   let removedAt = 0;
   let file = null;
   let link = null;
+  let mixing; // laufendes Mischen, zum Abbrechen
 
   // Kleine Übersicht, wann in der Spur gespielt wird
   function sketch(canvas, track) {
@@ -67,13 +68,14 @@ export function initMixer(app) {
   async function exportSong() {
     if (studio.tracks.every((track) => track.muted)) { app.toast('Alle Spuren sind aus. Schalte mindestens eine an.'); return; }
     studio.stop(); // Mischen braucht die ganze Rechenleistung, laufende Wiedergabe würde stottern
-    const busy = $('busy');
-    for (const id of ['busy-share', 'busy-save', 'busy-close']) $(id).hidden = true;
+    const { signal } = mixing = new AbortController();
+    for (const id of ['busy-share', 'busy-save']) $(id).hidden = true;
     $('busy-text').textContent = 'Dein Song wird gemischt …';
-    $('busy-bar').value = 0;
-    busy.showModal();
+    $('busy-close').textContent = 'Abbrechen';
+    $('busy-bar').removeAttribute('value'); // läuft ohne Zahl, bis der Browser einen Fortschritt meldet; Firefox kann das nicht
+    $('busy').showModal();
     try {
-      const blob = await studio.exportWav((share) => { $('busy-bar').value = share; });
+      const blob = await studio.exportWav((share) => { if (!signal.aborted) $('busy-bar').value = share; }, signal);
       file = new File([blob], 'mein-tarab-song.wav', { type: 'audio/wav' });
       if (link) URL.revokeObjectURL(link);
       link = URL.createObjectURL(file);
@@ -82,10 +84,11 @@ export function initMixer(app) {
       $('busy-text').textContent = 'Fertig! Dein Song ist gemischt.';
       $('busy-bar').value = 1;
     } catch (error) {
+      if (signal.aborted) return;
       console.error('Export fehlgeschlagen:', error);
       $('busy-text').textContent = 'Das Mischen hat nicht geklappt. Schließ andere Apps und versuch es nochmal.';
     }
-    $('busy-close').hidden = false;
+    $('busy-close').textContent = 'Schließen';
   }
 
   list.addEventListener('click', (e) => {
@@ -105,7 +108,7 @@ export function initMixer(app) {
     });
   });
   $('busy-close').addEventListener('click', () => $('busy').close());
-  $('busy').addEventListener('cancel', (e) => { if ($('busy-close').hidden) e.preventDefault(); }); // Zurück-Taste schließt erst, wenn der Song fertig ist
+  $('busy').addEventListener('close', () => mixing.abort()); // auch über die Zurück-Taste; nach dem Ende wirkungslos
   studio.addEventListener('change', () => { if (!$('mixer').hidden) render(); });
 
   progress(0);

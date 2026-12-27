@@ -62,11 +62,17 @@ async function fetchSound(file, attempts) {
   }
 }
 
+/** Lautester Ausschlag. Mit Zähler statt for…of: bei Millionen Proben mehrfach schneller, und der Hauptfaden steht so lange still. */
+export function peakOf(channels) {
+  let peak = 0;
+  for (const data of channels) for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+  return peak;
+}
+
 /** MP3 bekommt je nach Browser unterschiedlich viel Stille vorangestellt; hier beginnt der Klang wirklich. */
 function findOnset(buffer) {
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
-  let peak = 0;
-  for (const data of channels) for (const v of data) peak = Math.max(peak, Math.abs(v));
+  const peak = peakOf(channels);
   const limit = Math.min(buffer.length, Math.round(buffer.sampleRate * 0.15));
   for (let i = 0; i < limit; i++) {
     if (channels.some((data) => Math.abs(data[i]) > peak * 0.01)) return i / buffer.sampleRate;
@@ -376,18 +382,18 @@ export class Engine extends EventTarget {
       lfo?.stop(voice.end);
     };
     const voice = {
-      inst, source, start: when, end: loop ? Infinity : when + (buffer.duration - onset) / rate, released: false,
+      inst, source, start: when, end: loop ? Infinity : when + (buffer.duration - onset) / rate, releasedAt: Infinity, fading: false,
       /** normales Ausklingen */
       release: (at, seconds) => {
-        if (voice.released || at >= voice.end) return;
-        voice.released = true;
+        if (voice.fading || voice.releasedAt < Infinity || at >= voice.end) return;
+        voice.releasedAt = at;
         release.gain.setValueCurveAtTime(RELEASE_SHAPE, at, seconds);
         end(at + seconds);
       },
       /** schnelles Wegnehmen; auch während des Ausklingens und vor dem Beginn erlaubt */
       fade: (at, seconds) => {
         if (at >= voice.end) return;
-        voice.released = true;
+        voice.fading = true;
         if (at <= when) {
           env.gain.cancelScheduledValues(0); // noch nicht erklungen: bleibt stumm
           end(when);
@@ -406,11 +412,12 @@ export class Engine extends EventTarget {
     return voice;
   }
 
-  /** Begrenzt gleichzeitige Stimmen: ausklingende zuerst, sonst die älteste. */
+  /** Begrenzt gleichzeitige Stimmen: losgelassene Töne zuerst, dann der älteste Schlag, gehaltene Töne zuletzt. */
   #makeRoom(when) {
-    const active = [...this.#voices].filter((v) => v.start <= when && v.end > when);
+    const active = [...this.#voices].filter((v) => v.start <= when && v.end > when && !v.fading);
     if (active.length < MAX_VOICES) return;
-    active.sort((a, b) => b.released - a.released || a.start - b.start);
+    const worth = (v) => (v.releasedAt <= when ? 0 : v.inst in HITS ? 1 : 2);
+    active.sort((a, b) => worth(a) - worth(b) || a.start - b.start);
     active[0].fade(when, 0.04);
   }
 }
