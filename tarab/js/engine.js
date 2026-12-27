@@ -28,31 +28,43 @@ const ratio = (semitones) => 2 ** (semitones / 12);
 const filesOf = (def) => def.zones?.map((z) => z.file) ?? def.files ?? [def.file];
 
 /**
- * Lädt und dekodiert alle Klänge. Fertig, sobald man losspielen kann (Trommeln, Bass und erstes Instrument); onProgress
- * meldet deren echten Anteil (0..1). Der Rest kommt im Hintergrund nach: `complete` am Ergebnis wartet darauf.
+ * Lädt die Klänge zum Losspielen (Trommeln, Bass, erstes Keyboard) und meldet deren echten Anteil (0..1). Der Rest kommt im
+ * Hintergrund nach: `complete` am Ergebnis wartet auf alle, `need(files)` zieht einzelne vor und wartet nur auf sie.
  */
 export async function loadSounds(ctx, onProgress = () => {}) {
   const [first] = Object.values(INSTRUMENTS);
   const core = new Set([first, INSTRUMENTS.bass, ...Object.values(HITS)].flatMap(filesOf)); // der Bass gehört zum Beat
   const rest = [...Object.values(INSTRUMENTS), ...Object.values(CLIPS)].flatMap(filesOf).filter((file) => !core.has(file));
   const sounds = new Map();
-  await loadAll(ctx, core, sounds, 5, () => onProgress(sounds.size / core.size));
-  sounds.complete = loadAll(ctx, rest, sounds, 60);
-  return sounds;
+  await loadAll(ctx, core, sounds, 5, () => onProgress(sounds.size / core.size)).complete;
+  return Object.assign(sounds, loadAll(ctx, rest, sounds, 60));
 }
 
-async function loadAll(ctx, files, sounds, attempts, onLoaded = () => {}) {
+function loadAll(ctx, files, sounds, attempts, onLoaded = () => {}) {
   const queue = [...files];
+  const waiting = new Set(); // Prüfungen aus need(), nach jedem fertigen Klang gefragt
   let failed = false;
   const worker = async () => {
     while (queue.length && !failed) {
       const file = queue.shift();
       const buffer = await ctx.decodeAudioData(await fetchSound(file, attempts));
       sounds.set(file, { buffer, onset: findOnset(buffer) });
+      waiting.forEach((check) => check());
       if (!failed) onLoaded(); // nach einem Fehler würde der Fortschritt die Fehlermeldung überschreiben
     }
   };
-  await Promise.all(Array.from({ length: 6 }, () => worker().catch((error) => { failed = true; throw error; })));
+  const complete = Promise.all(Array.from({ length: 6 }, () => worker().catch((error) => { failed = true; throw error; })));
+  const need = (wanted) => {
+    queue.sort((a, b) => wanted.includes(b) - wanted.includes(a));
+    let check;
+    const there = new Promise((resolve) => {
+      check = () => { if (wanted.every((file) => sounds.has(file))) resolve(); };
+      waiting.add(check);
+      check();
+    });
+    return Promise.race([there, complete]).finally(() => waiting.delete(check));
+  };
+  return { complete, need };
 }
 
 /** Kurze Funklöcher überbrücken: Die Pausen zwischen den Versuchen wachsen bis auf fünf Sekunden. */
@@ -263,10 +275,11 @@ export class Engine extends EventTarget {
     return note;
   }
 
-  /** Ist alles geladen, was dieses Ereignis zum Klingen braucht? */
-  ready(event) {
-    const def = { note: INSTRUMENTS[event.inst], hit: HITS[event.id], clip: this.#clipDef(event.id) }[event.type];
-    return !def || filesOf(def).every((file) => this.sounds.has(file));
+  /** Zieht das Laden der Klänge vor, die diesen Ereignissen noch fehlen, und wartet auf sie. Fehlt nichts: null. */
+  prefer(events) {
+    const defs = events.map((e) => ({ note: INSTRUMENTS[e.inst], hit: HITS[e.id], clip: this.#clipDef(e.id) })[e.type]).filter(Boolean);
+    const files = [...new Set(defs.flatMap(filesOf))].filter((file) => !this.sounds.has(file));
+    return files.length ? this.sounds.need(files) : null;
   }
 
   /** Name und ungefähre Klangdauer eines Ereignisses, für Spurnamen und Songlänge. */
@@ -299,6 +312,7 @@ export class Engine extends EventTarget {
 
   #loaded(def) {
     if (filesOf(def).every((file) => this.sounds.has(file))) return true;
+    this.sounds.need(filesOf(def)).catch(() => { /* gemeldet beim Laden */ });
     this.dispatchEvent(new CustomEvent('missing', { detail: def.name }));
     return false;
   }

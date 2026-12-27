@@ -220,7 +220,7 @@ export class Studio extends EventTarget {
   async exportWav(onProgress = () => {}) {
     const entries = this.#entries().filter(({ track }) => !track.muted);
     if (!entries.length) throw new Error('Es gibt noch nichts zum Speichern. Nimm zuerst etwas auf.');
-    if (!entries.every(({ event }) => this.#engine.ready(event))) await this.#engine.sounds.complete; // auf langsamem Netz fehlen kurz nach dem Start noch Klänge
+    await this.#engine.prefer(entries.map(({ event }) => event)); // auf langsamem Netz fehlen kurz nach dem Start noch Klänge
     const seconds = this.#endOf(entries.map(({ event }) => event)) + TAIL;
     const lead = Math.round(LEAD_IN * EXPORT_RATE); // Vorlauf: Kompressoren schwingen erst ein, sonst wäre der erste Schlag zu leise
     const ctx = new OfflineAudioContext(2, Math.ceil(lead + seconds * EXPORT_RATE), EXPORT_RATE);

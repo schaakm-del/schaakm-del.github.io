@@ -79,9 +79,10 @@ export function initMixer(app) {
   /** Spielt ab, sobald alle Klänge dafür da sind. player = Studio, dessen Song inzwischen nicht gewechselt hat. */
   async function playWhenLoaded(player, say = toast) {
     const { tracks } = player;
-    if (!tracks.every((track) => track.events.every((event) => engine.ready(event)))) {
+    const loading = engine.prefer(tracks.flatMap((track) => track.events));
+    if (loading) {
       say('Ein paar Klänge laden noch, gleich geht’s los.');
-      await engine.sounds.complete.catch(() => { /* gemeldet beim Laden; was da ist, erklingt */ });
+      await loading.catch(() => { /* gemeldet beim Laden; was da ist, erklingt */ });
     }
     if (player.tracks === tracks && !player.playing && !player.recording) player.play();
   }
