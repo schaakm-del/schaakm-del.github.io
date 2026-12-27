@@ -1,0 +1,127 @@
+// Beat-Maschine: plant Schläge kurz im Voraus auf der Audio-Uhr, damit sie auch bei ruckelnder Oberfläche sitzen.
+
+import { RHYTHMS, TRACKS, parseTrack } from './theory.js';
+
+const LOOKAHEAD = 0.14; // Sekunden
+const TICK = 25; // Millisekunden
+const SWING = 0.05; // Anteil eines Schritts, um den die kleinen Zwischenschläge später kommen
+const NEXT_LEVEL = { 0: 1, 1: 0.5, 0.5: 0 };
+
+const jitter = (range) => (Math.random() * 2 - 1) * range;
+
+export class Beat extends EventTarget {
+  #engine;
+  #timer = null;
+  #pending = new Set(); // Zeitgeber für 'step'
+  #nextStep = 0; // laufende Nummer seit dem Start, für das Schlagraster
+  #nextTime = 0;
+
+  constructor(engine) {
+    super();
+    this.#engine = engine;
+    this.playing = false;
+    this.setRhythm(RHYTHMS[0].id);
+  }
+
+  get stepDuration() {
+    return 60 / this.bpm / this.perBeat;
+  }
+
+  setRhythm(id) {
+    const rhythm = RHYTHMS.find((r) => r.id === id);
+    if (!rhythm) throw new Error(`Unbekannter Rhythmus: ${id}`);
+    this.rhythmId = id;
+    this.steps = rhythm.steps;
+    this.perBeat = rhythm.perBeat;
+    this.bpm = rhythm.bpm;
+    this.tracks = Object.fromEntries(TRACKS.map((t) => [t, parseTrack(rhythm.tracks[t] ?? '.'.repeat(rhythm.steps))]));
+    this.#nextStep = 0; // ein neuer Rhythmus beginnt immer auf der Eins
+    this.#changed();
+  }
+
+  /** aus -> laut -> leise -> aus */
+  toggle(track, step) {
+    this.tracks[track][step] = NEXT_LEVEL[this.tracks[track][step]];
+    this.#changed();
+  }
+
+  clear() {
+    for (const track of TRACKS) this.tracks[track].fill(0);
+    this.#changed();
+  }
+
+  setBpm(n) {
+    this.bpm = Math.min(200, Math.max(40, Math.round(n)));
+    this.#changed();
+  }
+
+  start(when) {
+    this.#halt();
+    this.#nextStep = 0;
+    this.#nextTime = Math.max(when ?? 0, this.#now + 0.06);
+    this.playing = true;
+    this.#timer = setInterval(() => this.#schedule(), TICK);
+    this.#schedule();
+    this.#changed();
+  }
+
+  stop() {
+    if (!this.playing) return;
+    this.#halt();
+    this.playing = false;
+    this.#changed();
+  }
+
+  /** Zeitpunkt des nächsten Vielfachen von `beats` Schlägen; gestoppt: sofort. */
+  nextGrid(beats = 1) {
+    if (!this.playing) return this.#now;
+    const grid = beats * this.perBeat;
+    const stepNow = this.#nextStep + (this.#now + 0.005 - this.#nextTime) / this.stepDuration;
+    const step = Math.max(0, Math.ceil(stepNow / grid)) * grid;
+    return this.#nextTime + (step - this.#nextStep) * this.stepDuration;
+  }
+
+  get #now() {
+    return this.#engine.ctx.currentTime;
+  }
+
+  #halt() {
+    clearInterval(this.#timer);
+    this.#pending.forEach(clearTimeout);
+    this.#pending.clear();
+  }
+
+  #schedule() {
+    // Nach einer Zwangspause (z. B. gesperrtes Handy) nicht alles Verpasste auf einmal nachholen
+    if (this.#nextTime < this.#now - 0.2) this.#nextTime = this.#now + 0.06;
+    while (this.#nextTime < this.#now + LOOKAHEAD) {
+      this.#playStep(this.#nextStep % this.steps, this.#nextTime);
+      this.#nextStep += 1;
+      this.#nextTime += this.stepDuration;
+    }
+  }
+
+  #playStep(step, gridTime) {
+    const swing = this.perBeat === 4 && step % 2 ? SWING * this.stepDuration : 0;
+    for (const id of TRACKS) {
+      const level = this.tracks[id][step];
+      if (!level) continue;
+      const when = Math.max(this.#now, gridTime + swing + jitter(0.0025));
+      const accent = step === 0 ? 0.06 : 0;
+      const vel = Math.min(1, (level === 1 ? 0.88 : 0.5) + accent + jitter(0.05));
+      this.#engine.hit(id, when, vel);
+      this.dispatchEvent(new CustomEvent('hit', { detail: { id, when, vel } }));
+    }
+    const { ctx } = this.#engine;
+    const delay = gridTime + (ctx.outputLatency || ctx.baseLatency || 0) - this.#now;
+    const timer = setTimeout(() => {
+      this.#pending.delete(timer);
+      this.dispatchEvent(new CustomEvent('step', { detail: { step, when: gridTime } }));
+    }, Math.max(0, delay * 1000));
+    this.#pending.add(timer);
+  }
+
+  #changed() {
+    this.dispatchEvent(new Event('change'));
+  }
+}

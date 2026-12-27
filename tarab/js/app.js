@@ -1,0 +1,263 @@
+// Einstieg: laden, starten, Seiten wechseln, Beat- und Aufnahmeleiste, Bühne.
+import { loadSounds, Engine } from './engine.js';
+import { Beat } from './beat.js';
+import { Studio } from './studio.js';
+import { MAQAMAT, RHYTHMS } from './theory.js';
+import { CREDITS } from './samples.js';
+import { initKeyboard } from './ui/keyboard.js';
+import { initDrums } from './ui/drums.js';
+import { initRug } from './ui/rug.js';
+import { initBoard } from './ui/board.js';
+import { initMixer } from './ui/mixer.js';
+
+const $ = (id) => document.getElementById(id);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SCREENS = ['menu', 'keyboard', 'drums', 'rug', 'board', 'mixer'];
+const WIPE_IMAGE = { keyboard: 'lachend', drums: 'ernst', rug: 'strasse', board: 'muetze', mixer: 'trio' };
+const SLEEPERS = [['sofa', 'Ein Freund schläft auf dem Sofa'], ['bett', 'Ein Freund ist mit dem Handy in der Hand eingeschlafen']];
+const SLEEP_AFTER = 45000;
+
+const LICENSE_URL = {
+  CC0: 'https://creativecommons.org/publicdomain/zero/1.0/deed.de',
+  'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/deed.de',
+};
+
+const LOAD_STEPS = [
+  [0, 'Tee wird aufgesetzt'], [.2, 'Oud wird gestimmt'], [.45, 'Darbuka wird angewärmt'],
+  [.7, 'Geige sucht ihren Bogen'], [.9, 'Gleich geht’s los'],
+];
+
+// iPhone: Ton auch bei stummgeschaltetem Klingelschalter
+if (navigator.audioSession) navigator.audioSession.type = 'playback';
+
+const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+let app;
+let started = false;
+let screen = 'start';
+let previous = null;
+
+/* ---------- Kleine Helfer ---------- */
+let toastTimer;
+function toast(text) {
+  const el = $('toast');
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
+}
+
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// Über das Foto legt sich, sobald es läuft, der passende Film. Ohne Film bleibt das Foto.
+function playFilm(photo) {
+  if (calm || navigator.connection?.saveData) return;
+  let video = photo.querySelector('video');
+  if (video && !video.src.endsWith(`/${photo.dataset.film}.mp4`)) { video.remove(); video = null; }
+  if (!video) {
+    video = document.createElement('video');
+    Object.assign(video, { muted: true, loop: true, playsInline: true, src: `bilder/${photo.dataset.film}.mp4` });
+    video.setAttribute('aria-hidden', 'true');
+    video.addEventListener('playing', () => video.classList.add('on'));
+    photo.append(video);
+  }
+  video.play().catch(() => { /* Stromsparmodus: das Foto bleibt stehen */ });
+}
+function syncFilms() {
+  for (const photo of document.querySelectorAll('[data-film]')) {
+    if (photo.offsetParent && !document.hidden) playFilm(photo);
+    else photo.querySelector('video')?.pause();
+  }
+}
+
+/* ---------- Seitenwechsel ---------- */
+function swap(id) {
+  $(screen).hidden = true;
+  $(id).hidden = false;
+  $('app').dataset.screen = id;
+  previous = screen;
+  screen = id;
+  app.pages[id]?.show?.();
+  syncFilms();
+}
+
+let wiping = false;
+async function show(id) {
+  if (id === screen || wiping) return;
+  const image = WIPE_IMAGE[id];
+  if (calm || !image) { swap(id); return; }
+
+  wiping = true;
+  const wipe = $('wipe');
+  const [left, figure, right] = wipe.children;
+  const style = getComputedStyle($(id));
+  wipe.style.setProperty('--ground', style.getPropertyValue('--ground'));
+  wipe.style.setProperty('--on', style.getPropertyValue('--on') || 'var(--cloth)');
+  wipe.classList.toggle('full', image === 'strasse');
+  figure.children[0].src = `bilder/${image}.webp`;
+  figure.children[1].textContent = $(id).querySelector('h2 span').textContent;
+  wipe.hidden = false;
+
+  const ease = 'cubic-bezier(.6, 0, .2, 1)';
+  const slide = (el, from, to, ms) => el.animate({ transform: [`translateX(${from})`, `translateX(${to})`] }, { duration: ms, easing: ease, fill: 'both' });
+  const pop = figure.animate({ transform: ['scale(.4) rotate(-14deg)', 'scale(1.06) rotate(3deg)', 'none'], opacity: [0, 1, 1] }, { duration: 340, delay: 90, easing: 'ease-out', fill: 'both' });
+  slide(left, '-100%', '0', 240);
+  await slide(right, '100%', '0', 240).finished;
+  swap(id);
+  await pop.finished;
+  figure.animate({ opacity: [1, 0], transform: ['none', 'scale(1.3)'] }, { duration: 180, delay: 130, fill: 'both' });
+  await new Promise((done) => setTimeout(done, 150));
+  slide(left, '0', '-100%', 260);
+  await slide(right, '0', '100%', 260).finished;
+  for (const el of [left, figure, right]) el.getAnimations().forEach((a) => a.cancel());
+  wipe.hidden = true;
+  wiping = false;
+  route(); // falls währenddessen weitergetippt wurde
+}
+
+function route() {
+  if (!started) return;
+  const id = location.hash.slice(1);
+  show(SCREENS.includes(id) ? id : 'menu');
+}
+
+/* ---------- Bühne: Freunde wippen zur Musik ---------- */
+const stage = { energy: 0, angle: 0, side: 1 };
+const wave = new Float32Array(1024);
+function animateStage(now) {
+  requestAnimationFrame(animateStage);
+  const puppet = !calm && $(screen).querySelector('.puppet');
+  if (puppet) {
+    app.engine.analyser.getFloatTimeDomainData(wave);
+    let sum = 0;
+    for (const v of wave) sum += v * v;
+    const level = Math.min(1, Math.sqrt(sum / wave.length) * 5);
+    stage.energy = Math.max(level, stage.energy * .88);
+    const target = app.beat.playing ? stage.side * 7 : Math.sin(now / 900) * 2;
+    stage.angle += (target - stage.angle) * .16;
+    puppet.style.transform = `translateY(${-stage.energy * 5}%) rotate(${stage.angle}deg) scale(${1 + stage.energy * .05}, ${1 - stage.energy * .04})`;
+  }
+  if (app.studio.recording || app.studio.playing) {
+    const s = app.studio.position();
+    if (app.studio.recording) $('record-time').textContent = clock(s);
+    app.pages.mixer.progress(s);
+  }
+}
+
+/* ---------- Leiste unten ---------- */
+function initTransport() {
+  const { beat, studio } = app;
+  const sync = () => {
+    $('beat-toggle').setAttribute('aria-pressed', beat.playing);
+    $('beat-name').textContent = RHYTHMS.find((r) => r.id === beat.rhythmId)?.name ?? 'Eigener';
+    $('record').setAttribute('aria-pressed', studio.recording);
+    $('record-label').textContent = studio.recording ? 'Stopp' : 'Aufnahme';
+    $('record-time').textContent = clock(studio.recording ? studio.position() : 0);
+    const n = studio.tracks.length;
+    $('track-count').textContent = n === 1 ? '1 Spur' : `${n} Spuren`;
+  };
+  $('beat-toggle').addEventListener('click', () => (beat.playing ? beat.stop() : beat.start()));
+  $('record').addEventListener('click', () => {
+    if (!studio.recording) { studio.record(); return; }
+    const before = studio.tracks.length;
+    studio.stop();
+    if (studio.tracks.length === before) toast('Nichts gespielt, nichts gespeichert.');
+    else if (studio.saved) toast('Spur gespeichert. Du findest sie im Studio.');
+    else toast('Der Speicher ist voll oder gesperrt. Teile den Song, bevor du die App schließt.');
+  });
+  beat.addEventListener('change', sync);
+  studio.addEventListener('change', sync);
+  beat.addEventListener('step', (e) => { if (e.detail.step % 4 === 0) stage.side = -stage.side; });
+  sync();
+}
+
+/* ---------- Eingeschlafen ---------- */
+let sleepTimer;
+let sleeper = 0;
+function stayAwake() {
+  clearTimeout(sleepTimer);
+  sleepTimer = setTimeout(() => {
+    if (app.beat.playing || app.studio.playing || app.studio.recording || document.querySelector('dialog[open]')) { stayAwake(); return; }
+    const [name, alt] = SLEEPERS[sleeper++ % SLEEPERS.length];
+    const photo = $('sleep').querySelector('.photo');
+    photo.dataset.film = name;
+    Object.assign(photo.querySelector('img'), { src: `bilder/${name}.webp`, alt });
+    $('sleep').hidden = false;
+    syncFilms();
+  }, SLEEP_AFTER);
+}
+
+/* ---------- Start ---------- */
+function start() {
+  started = true;
+  ctx.resume();
+  $('transport').hidden = false;
+  if (!location.hash) history.replaceState(null, '', '#menu');
+  route();
+  stayAwake();
+  animateStage(0);
+  Object.values(WIPE_IMAGE).forEach((name) => { new Image().src = `bilder/${name}.webp`; });
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  if (apple && !navigator.audioSession) toast('Kein Ton? Schau nach dem Stummschalter am iPhone.');
+}
+
+function showProgress(share) {
+  const step = LOAD_STEPS.findLast(([from]) => share >= from);
+  if ($('load-text').textContent !== `${step[1]} …`) $('load-text').textContent = `${step[1]} …`;
+  $('tea-level').style.transform = `translateY(${(1 - share) * 112}px)`;
+}
+
+async function boot() {
+  syncFilms();
+  let sounds;
+  try {
+    sounds = await loadSounds(ctx, showProgress);
+  } catch (error) {
+    console.error('Klänge konnten nicht geladen werden:', error);
+    $('load-text').textContent = 'Die Klänge sind nicht angekommen. Prüfe dein Internet und versuch es nochmal.';
+    $('go').textContent = 'Nochmal laden';
+    $('go').disabled = false;
+    $('go').addEventListener('click', () => location.reload(), { once: true });
+    return;
+  }
+  const engine = new Engine(ctx, sounds);
+  const beat = new Beat(engine);
+  app = { ctx, engine, beat, studio: new Studio(engine, beat), maqam: MAQAMAT[0], pages: {}, toast, clock, syncFilms };
+  app.pages = {
+    keyboard: initKeyboard(app), drums: initDrums(app), rug: initRug(app), board: initBoard(app), mixer: initMixer(app),
+  };
+  initTransport();
+
+  $('credit-list').innerHTML = CREDITS.map((c) => `<li><a href="${c.url}" target="_blank" rel="noopener">${c.title}</a> von ${c.author}, <a href="${LICENSE_URL[c.license]}" target="_blank" rel="noopener">${c.license}</a></li>`).join('');
+  $('show-credits').addEventListener('click', () => $('credits').showModal());
+  $('sleep').addEventListener('click', () => { $('sleep').hidden = true; syncFilms(); });
+
+  // Zurück-Pfeil und Zurück-Taste des Handys führen beide ins Menü
+  for (const back of document.querySelectorAll('.back')) {
+    back.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (previous === 'menu') history.back();
+      else location.replace('#menu');
+    });
+  }
+  addEventListener('hashchange', route);
+  addEventListener('pointerdown', () => {
+    if (started && ctx.state !== 'running') ctx.resume();
+    if (started) stayAwake();
+  }, { capture: true });
+  document.addEventListener('visibilitychange', () => {
+    syncFilms();
+    if (!document.hidden) return;
+    app.beat.stop();
+    app.studio.stop();
+    engine.stopAll();
+  });
+  document.addEventListener('contextmenu', (e) => { if (!e.target.closest('a')) e.preventDefault(); });
+
+  showProgress(1);
+  $('load-text').textContent = 'Mach laut!';
+  $('start').classList.add('ready');
+  $('go').disabled = false;
+  $('go').addEventListener('click', start, { once: true });
+}
+
+boot();

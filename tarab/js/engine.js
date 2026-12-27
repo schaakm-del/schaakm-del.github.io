@@ -1,0 +1,363 @@
+// Klang-Engine: spielt die Aufnahmen aus samples.js. Läuft unverändert live (AudioContext)
+// und beim Exportieren (OfflineAudioContext), damit die Datei genauso klingt wie die App.
+
+import { INSTRUMENTS, HITS, CLIPS } from './samples.js';
+import { PHRASES, scaleNote } from './theory.js';
+
+const MAX_VOICES = 40;
+const NOTE_LEVEL = 1.6; // Melodie trägt über den Trommeln
+const PAN = { riqJingle: 0.28, riqTek: 0.22, riqDum: 0.15, sagatOpen: -0.32, sagatClosed: -0.3, clap: 0.18, ka: -0.08, tek: 0.06 };
+const CHOKES = { sagatClosed: 'sagatOpen' }; // geschlossene Zimbel dämpft die offene
+const VIBRATO = { ney: { cents: 7, hz: 5.1 } }; // die Ney-Aufnahmen sind gerade geblasen
+const SILENT_NOTE = { glide() {}, stop() {}, cut() {} };
+
+const jitter = (range) => (Math.random() * 2 - 1) * range;
+const ratio = (semitones) => 2 ** (semitones / 12);
+
+/** Lädt und dekodiert alle Klänge; onProgress meldet den echten Anteil (0..1). */
+export async function loadSounds(ctx, onProgress = () => {}) {
+  const files = new Set([
+    ...Object.values(INSTRUMENTS).flatMap((i) => i.zones.map((z) => z.file)),
+    ...Object.values(HITS).flatMap((h) => h.files),
+    ...Object.values(CLIPS).map((c) => c.file),
+  ]);
+  const queue = [...files];
+  const sounds = new Map();
+  const worker = async () => {
+    for (let file = queue.pop(); file; file = queue.pop()) {
+      const buffer = await ctx.decodeAudioData(await fetchSound(file));
+      sounds.set(file, { buffer, onset: findOnset(buffer) });
+      onProgress(sounds.size / files.size);
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  return sounds;
+}
+
+async function fetchSound(file) {
+  const url = new URL(`../klang/${encodeURIComponent(file)}`, import.meta.url);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return await response.arrayBuffer();
+    } catch (cause) {
+      if (attempt === 3) throw new Error(`Klang „${file}“ konnte nicht geladen werden.`, { cause });
+      await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
+    }
+  }
+}
+
+/** MP3 bekommt je nach Browser unterschiedlich viel Stille vorangestellt; hier beginnt der Klang wirklich. */
+function findOnset(buffer) {
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
+  let peak = 0;
+  for (const data of channels) for (const v of data) peak = Math.max(peak, Math.abs(v));
+  const limit = Math.min(buffer.length, Math.round(buffer.sampleRate * 0.15));
+  for (let i = 0; i < limit; i++) {
+    if (channels.some((data) => Math.abs(data[i]) > peak * 0.01)) return i / buffer.sampleRate;
+  }
+  return 0;
+}
+
+/** Warmer Raum: einzelne frühe Reflexionen, danach dichter Nachhall, der nach hinten dumpfer wird. */
+function createRoom(ctx, seconds = 1.7) {
+  const rate = ctx.sampleRate;
+  const length = Math.round(seconds * rate);
+  const impulse = ctx.createBuffer(2, length, rate);
+  let seed = 20260704; // fester Zufall: Export und App haben denselben Raum
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 2 ** 31 - 1;
+  };
+  for (let c = 0; c < 2; c++) {
+    const data = impulse.getChannelData(c);
+    let low = 0;
+    for (let i = 0; i < length; i++) {
+      const t = i / rate;
+      const cutoff = 900 + 6500 * Math.exp(-t * 3.2);
+      low += (1 - Math.exp((-2 * Math.PI * cutoff) / rate)) * (random() - low);
+      const build = Math.min(1, Math.max(0, (t - 0.012) / 0.03));
+      data[i] = low * build * Math.exp(-t * 3.6) * Math.min(1, (seconds - t) / 0.1);
+    }
+    for (const [ms, level] of [[9, 0.5], [14, -0.42], [21, 0.36], [29, 0.3], [38, -0.25], [51, 0.2], [66, 0.15]]) {
+      const at = Math.round((ms * (c ? 1.13 : 1) * rate) / 1000);
+      for (let k = 0; k < 24; k++) data[at + k] += level * 0.5 * Math.sin((Math.PI * (k + 1)) / 25) ** 2; // weich statt als harter Klick
+    }
+  }
+  return impulse;
+}
+
+/** Letzte Sicherung hinter dem Limiter: bis 0,8 unverändert, darüber sanft gegen 0,97. */
+function createCeiling(ctx) {
+  const curve = new Float32Array(4097);
+  for (let i = 0; i < curve.length; i++) {
+    const x = (i / 2048 - 1) * 2;
+    const a = Math.abs(x);
+    curve[i] = a <= 0.8 ? x : Math.sign(x) * (0.8 + 0.17 * Math.tanh((a - 0.8) / 0.17));
+  }
+  const shaper = ctx.createWaveShaper();
+  shaper.curve = curve;
+  return shaper;
+}
+
+function node(ctx, type, params, target) {
+  const created = ctx[`create${type}`]();
+  for (const [key, value] of Object.entries(params)) {
+    if (created[key] instanceof AudioParam) created[key].value = value;
+    else created[key] = value;
+  }
+  if (target) created.connect(target);
+  return created;
+}
+
+const RELEASE_SHAPE = Float32Array.from({ length: 64 }, (_, i) => Math.exp((-i / 63) * 4.5) * (1 - i / 63));
+
+export class Engine {
+  #bus;
+  #send;
+  #voices = new Set();
+  #turn = new Map(); // Reihum-Zähler je Klang
+
+  constructor(ctx, sounds) {
+    this.ctx = ctx;
+    this.sounds = sounds;
+    // Signalweg rückwärts aufgebaut: Bus -> EQ -> Kompressor -> Limiter -> Decke -> Ausgang
+    this.analyser = node(ctx, 'Analyser', { fftSize: 1024, smoothingTimeConstant: 0.75 }, ctx.destination);
+    const ceiling = createCeiling(ctx);
+    ceiling.connect(this.analyser);
+    const half = node(ctx, 'Gain', { gain: 0.5 }, ceiling); // Kennlinie deckt -2..2 ab
+    const limiter = node(ctx, 'DynamicsCompressor', { threshold: -2, knee: 2, ratio: 20, attack: 0.002, release: 0.12 }, half);
+    const trim = node(ctx, 'Gain', { gain: 0.7 }, limiter); // gleicht die automatische Anhebung der Kompressoren aus
+    const glue = node(ctx, 'DynamicsCompressor', { threshold: -12, knee: 12, ratio: 1.5, attack: 0.03, release: 0.18 }, trim);
+    const air = node(ctx, 'BiquadFilter', { type: 'highshelf', frequency: 7500, gain: 1.2 }, glue);
+    const warmth = node(ctx, 'BiquadFilter', { type: 'lowshelf', frequency: 170, gain: 1.5 }, air);
+    this.#bus = node(ctx, 'BiquadFilter', { type: 'highpass', frequency: 32, Q: 0.7 }, warmth);
+
+    const room = node(ctx, 'Convolver', { buffer: createRoom(ctx) }, this.#bus);
+    this.#send = node(ctx, 'BiquadFilter', { type: 'highpass', frequency: 190, Q: 0.5 }, room); // Bässe bleiben trocken und klar
+  }
+
+  noteOn(inst, midi, when = this.ctx.currentTime, vel = 0.8, level = 1) {
+    const def = INSTRUMENTS[inst];
+    if (!def) return SILENT_NOTE;
+    const pluck = def.kind === 'pluck';
+    when = Math.max(when, this.ctx.currentTime);
+    if (pluck) {
+      // dieselbe Saite neu angeschlagen: der alte Ton wird gedämpft statt sich aufzuschaukeln
+      for (const v of this.#voices) if (v.inst === inst && Math.abs(v.midi - midi) < 0.3 && v.start < when) v.fade(when, 0.05);
+    }
+    let voice = this.#note(def, inst, midi, when, vel, level);
+    const parts = [voice]; // bei weiten Glissandi mehrere Aufnahmen nacheinander
+    const start = when;
+    let stopped = false;
+    return {
+      glide: (target, at = this.ctx.currentTime) => {
+        if (stopped) return;
+        at = Math.max(at, this.ctx.currentTime, start);
+        const next = this.#zone(def, inst, target);
+        const far = Math.abs(target - voice.zone.midi);
+        if (!pluck && far > 4 && far - Math.abs(target - next.midi) > 2) {
+          // weite Wege: unhörbar in die passendere Aufnahme überblenden
+          const from = voice;
+          voice = this.#note(def, inst, target, at, vel, level, from.midi);
+          from.fade(at, 0.28);
+          parts.push(voice);
+        } else {
+          voice.bend(target, at);
+        }
+      },
+      stop: (at = this.ctx.currentTime) => {
+        if (stopped) return;
+        stopped = true;
+        // sehr kurzes Antippen soll trotzdem klingen
+        voice.release(Math.max(at, start + (pluck ? 0.16 : 0.09)), pluck ? Math.max(def.release, 0.45) : Math.max(def.release, 0.08));
+      },
+      /** bricht sofort ab, auch wenn der Ton erst noch kommt */
+      cut: () => {
+        stopped = true;
+        parts.forEach((part) => part.fade(this.ctx.currentTime, 0.06));
+      },
+    };
+  }
+
+  hit(id, when = this.ctx.currentTime, vel = 0.9, level = 1) {
+    const def = HITS[id];
+    if (!def) return;
+    when = Math.max(when, this.ctx.currentTime);
+    if (CHOKES[id]) for (const v of this.#voices) if (v.inst === CHOKES[id] && v.start < when) v.fade(when, 0.04);
+    this.#voice({
+      inst: id, file: this.#roundRobin(id, def.files), when, vel: vel * (1 + jitter(0.05)), pan: PAN[id],
+      gain: def.gain * level, reverb: def.reverb, rate: ratio(jitter(0.03)),
+    });
+  }
+
+  clip(id, when = this.ctx.currentTime, level = 1) {
+    const def = CLIPS[id];
+    if (!def) return { stop() {} };
+    when = Math.max(when, this.ctx.currentTime);
+    const voice = this.#voice({ inst: id, file: def.file, when, vel: 1, gain: def.gain * level, reverb: def.reverb, rate: 1 });
+    return { stop: (at = this.ctx.currentTime) => voice.release(Math.max(at, when + 0.02), 0.18) };
+  }
+
+  phrase(phraseId, maqam, when = this.ctx.currentTime, bpm = 100) {
+    const { inst, notes, octave = 0 } = PHRASES.find((p) => p.id === phraseId);
+    const beat = 60 / bpm;
+    when = Math.max(when, this.ctx.currentTime);
+    const events = notes.map(([at, degree, length, vel]) => ({
+      t: at * beat, type: 'note', inst, midi: scaleNote(maqam, degree) + octave * 12, dur: length * beat, vel, glides: [],
+    }));
+    const handles = events.map((event) => this.play(event, when + event.t));
+    return {
+      events,
+      duration: Math.max(...events.map((e) => e.t + e.dur)),
+      stop: () => handles.forEach((h) => h.cut()),
+    };
+  }
+
+  /** Spielt ein aufgezeichnetes Ereignis; level = Lautstärke der Spur. */
+  play(event, when = this.ctx.currentTime, level = 1) {
+    if (event.type === 'hit') return this.hit(event.id, when, event.vel, level);
+    if (event.type === 'clip') {
+      const clip = this.clip(event.id, when, level);
+      if (event.dur != null) clip.stop(when + event.dur);
+      return clip;
+    }
+    const note = this.noteOn(event.inst, event.midi, when, event.vel, level);
+    for (const [dt, midi] of event.glides ?? []) note.glide(midi, when + dt);
+    note.stop(when + event.dur);
+    return note;
+  }
+
+  /** Name und ungefähre Klangdauer eines Ereignisses, für Spurnamen und Songlänge. */
+  describe(event) {
+    if (event.type === 'note') return { name: INSTRUMENTS[event.inst]?.name, seconds: event.dur ?? 0 };
+    if (event.type === 'hit') return { name: 'Trommeln', seconds: 0.4 };
+    const sound = this.sounds.get(CLIPS[event.id]?.file);
+    return { name: 'Klänge', seconds: event.dur ?? (sound ? sound.buffer.duration - sound.onset : 0) };
+  }
+
+  stopAll() {
+    for (const voice of this.#voices) voice.fade(this.ctx.currentTime, 0.05);
+  }
+
+  #roundRobin(key, list) {
+    const turn = this.#turn.get(key) ?? 0;
+    this.#turn.set(key, turn + 1);
+    return list[turn % list.length];
+  }
+
+  /** Aufnahme mit der nächstliegenden Tonhöhe; gleich nahe Aufnahmen wechseln sich ab. */
+  #zone(def, inst, midi) {
+    const best = Math.min(...def.zones.map((z) => Math.abs(z.midi - midi)));
+    const near = def.zones.filter((z) => Math.abs(z.midi - midi) < best + 0.2);
+    return near.length === 1 ? near[0] : this.#roundRobin(`${inst}:${near[0].file}`, near);
+  }
+
+  #note(def, inst, midi, when, vel, level, legatoFrom) {
+    const zone = this.#zone(def, inst, midi);
+    const detune = jitter(0.025);
+    const legato = legatoFrom !== undefined;
+    const voice = this.#voice({
+      inst, file: zone.file, loop: zone.loop, when, vel: vel * (1 + jitter(0.04)), gain: def.gain * level * NOTE_LEVEL, reverb: def.reverb,
+      rate: ratio((legato ? legatoFrom : midi) - zone.midi + detune),
+      attack: legato ? 0.07 : def.kind === 'pluck' ? 0.0015 : 0.012,
+      skip: legato && zone.loop ? zone.loop[0] : 0, // legato: ohne neues Anblas- oder Bogengeräusch
+      vibrato: VIBRATO[inst],
+    });
+    voice.midi = legato ? legatoFrom : midi;
+    voice.zone = zone;
+    voice.bend = (target, at) => {
+      voice.midi = target;
+      // kurze, gleichmäßige Rampe: hörbares Gleiten ohne Stufen
+      voice.source.playbackRate.setTargetAtTime(ratio(target - zone.midi + detune), at, 0.022);
+    };
+    if (legato) voice.bend(midi, when);
+    return voice;
+  }
+
+  #voice({ inst, file, loop, when, vel, gain, reverb, rate, pan = 0, attack = 0.0015, skip = 0, vibrato }) {
+    const { ctx } = this;
+    const { buffer, onset } = this.sounds.get(file);
+    this.#makeRoom(when);
+
+    const release = ctx.createGain();
+    let out = release;
+    if (pan && ctx.createStereoPanner) {
+      out = node(ctx, 'StereoPanner', { pan });
+      release.connect(out);
+    }
+    out.connect(this.#bus);
+    const send = node(ctx, 'Gain', { gain: reverb }, this.#send);
+    out.connect(send);
+
+    const env = node(ctx, 'Gain', { gain: 0 }, release);
+    const level = gain * Math.max(0, vel) ** 1.5;
+    env.gain.setValueAtTime(0, when);
+    env.gain.linearRampToValueAtTime(level, when + attack);
+
+    // leise gespielt heißt auch weicher im Klang
+    const cutoff = Math.min(ctx.sampleRate * 0.45, 1600 * 2 ** (Math.min(1, vel) * 3.8));
+    const tone = node(ctx, 'BiquadFilter', { type: 'lowpass', frequency: cutoff, Q: 0.4 }, env);
+
+    const source = node(ctx, 'BufferSource', { buffer }, tone);
+    source.playbackRate.setValueAtTime(rate, when);
+    if (loop) {
+      source.loop = true;
+      source.loopStart = loop[0] + onset;
+      source.loopEnd = loop[1] + onset;
+    }
+    let lfo;
+    if (vibrato && source.detune) {
+      const depth = node(ctx, 'Gain', { gain: 0 }, source.detune);
+      depth.gain.setValueAtTime(0, when + 0.3);
+      depth.gain.linearRampToValueAtTime(vibrato.cents, when + 0.9);
+      lfo = node(ctx, 'Oscillator', { frequency: vibrato.hz * (1 + jitter(0.06)) }, depth);
+      lfo.start(when);
+    }
+    source.start(when, Math.max(0, onset - 0.0015) + skip);
+
+    const end = (at) => {
+      voice.end = Math.min(voice.end, at);
+      source.stop(voice.end);
+      lfo?.stop(voice.end);
+    };
+    const voice = {
+      inst, source, start: when, end: loop ? Infinity : when + (buffer.duration - onset) / rate, released: false,
+      /** normales Ausklingen */
+      release: (at, seconds) => {
+        if (voice.released || at >= voice.end) return;
+        voice.released = true;
+        release.gain.setValueCurveAtTime(RELEASE_SHAPE, at, seconds);
+        end(at + seconds);
+      },
+      /** schnelles Wegnehmen; auch während des Ausklingens und vor dem Beginn erlaubt */
+      fade: (at, seconds) => {
+        if (at >= voice.end) return;
+        voice.released = true;
+        if (at <= when) {
+          env.gain.cancelScheduledValues(0); // noch nicht erklungen: bleibt stumm
+          end(when);
+          return;
+        }
+        const from = Math.max(at, when + attack); // erst nach dem Anschlag, sonst springt der Pegel
+        env.gain.setTargetAtTime(0, from, seconds / 7);
+        end(from + seconds);
+      },
+    };
+    source.onended = () => {
+      this.#voices.delete(voice);
+      [source, tone, env, release, out, send].forEach((n) => n.disconnect());
+    };
+    this.#voices.add(voice);
+    return voice;
+  }
+
+  /** Begrenzt gleichzeitige Stimmen: ausklingende zuerst, sonst die älteste. */
+  #makeRoom(when) {
+    const active = [...this.#voices].filter((v) => v.start <= when && v.end > when);
+    if (active.length < MAX_VOICES) return;
+    active.sort((a, b) => b.released - a.released || a.start - b.start);
+    active[0].fade(when, 0.04);
+  }
+}
