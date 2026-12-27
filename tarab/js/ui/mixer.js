@@ -109,5 +109,5 @@ export function initMixer(app) {
   studio.addEventListener('change', () => { if (!$('mixer').hidden) render(); });
 
   progress(0);
-  return { show: render, progress };
+  return { show() { studio.measure(); render(); }, progress };
 }

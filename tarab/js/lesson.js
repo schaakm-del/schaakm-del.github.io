@@ -1,6 +1,8 @@
 // Lernmodus: macht aus Liedern spielbare Noten und führt durch eine Übung. Reine Logik ohne Audio und ohne DOM.
 // Zeiten in Schlägen, Schlag 0 ist die erste Eins; ein Auftakt liegt davor.
 
+import { INSTRUMENTS } from './samples.js';
+import { isName, within } from './storage.js';
 import { isBlack, keyOf } from './theory.js';
 import { guessMelody } from './midi.js';
 
@@ -43,7 +45,8 @@ export function pieceFromTrack({ id, name, inst, events, grid }) {
   const played = events.filter((e) => e.type === 'note');
   const notes = melody(played.map((e) => ({ beat: (e.t - (grid?.start ?? 0)) * rate, midi: e.midi, beats: e.dur * rate })));
   if (!enough(notes)) return undefined;
-  return { id: `spur-${id}`, name, inst: played[0].inst ?? inst, bpm: rate * 60, rhythm: null, parts: [{ name, notes }], part: 0 };
+  const heard = played[0].inst ?? inst;
+  return { id: `spur-${id}`, name, inst: INSTRUMENTS[heard] ? heard : 'org', bpm: rate * 60, rhythm: null, parts: [{ name, notes }], part: 0 };
 }
 
 /** Eine gelesene MIDI-Datei als Übungsstück, beginnend mit dem Takt der ersten Note. */
@@ -58,6 +61,13 @@ export function pieceFromMidi({ bpm, quarters, tracks }, name) {
   // Unter gerade Takte passt der Dabke-Rhythmus, unter andere keiner
   return { name, inst: 'org', bpm, rhythm: quarters % 2 ? null : 'dabke', parts, part: guessMelody(parts) };
 }
+
+/* Gespeicherte Lieder und Ergebnisse prüfen */
+const isNote = (n) => Boolean(n) && [n.beat, n.beats].every(Number.isFinite) && n.beats > 0 && within(n.midi, 0, 127);
+const isPart = (part) => typeof part?.name === 'string' && Array.isArray(part.notes) && part.notes.length > 0 && part.notes.every(isNote);
+export const isPiece = (p) => Boolean(p) && typeof p.id === 'string' && typeof p.name === 'string' && isName(p.inst) && Boolean(INSTRUMENTS[p.inst])
+  && within(p.bpm, 1, 999) && Array.isArray(p.parts) && p.parts.every(isPart) && Number.isInteger(p.part) && Boolean(p.parts[p.part]);
+export const isResult = (r) => within(r?.stars, 0, 3) && within(r?.share, 0, 1);
 
 /** Tastenbereich für ein Lied. Passt er nicht auf den Bildschirm, rücken einzelne Töne um Oktaven herein. */
 export function fit(notes, maxWhites) {

@@ -1,14 +1,14 @@
 // Eigene Soundboards: selbst aufgenommene oder vom Handy geladene Klänge. Namen liegen in localStorage, Töne in IndexedDB;
 // nichts davon verlässt das Gerät.
-import { loadJson, saveJson } from './storage.js';
-import { VoiceStore, toFloat, toInt16 } from './voice-store.js';
+import { isOwnId, loadJson, saveJson } from './storage.js';
+import { VoiceStore, provide, toInt16 } from './voice-store.js';
 import { measureTake } from './voice.js';
 
 const KEY = 'tarab.boards.v1'; // [{ id, name, clips: [{ id, name }] }]
 const PEAK = 0.95;
 const FADE = 0.008; // Sekunden, damit ein Schnitt mitten im Ton nicht knackt
 
-const named = (x) => x && typeof x.id === 'string' && typeof x.name === 'string';
+const named = (x) => x && isOwnId(x.id) && typeof x.name === 'string';
 const isBoard = (b) => named(b) && Array.isArray(b.clips) && b.clips.every(named);
 
 /** Mischt eine Tondatei auf eine Spur. */
@@ -49,7 +49,7 @@ export class OwnBoards {
       const used = new Set(this.list.flatMap((b) => b.clips.map((c) => c.id)));
       for (const id of await this.#store.ids()) {
         if (!used.has(id)) await this.#store.delete(id);
-        else this.#provide(await this.#store.get(id));
+        else provide(this.#engine, id, await this.#store.get(id)); // ein beschädigter Klang bleibt still, die übrigen laden weiter
       }
       return true;
     } catch (error) {
@@ -83,7 +83,7 @@ export class OwnBoards {
   /** Ergebnis: false, wenn der Klang nur bis zum Schließen der App bleibt. */
   async addClip(board, name, samples, rate) {
     const entry = { id: newId(), rate, pcm: toInt16(samples) };
-    this.#provide(entry);
+    provide(this.#engine, entry.id, entry);
     board.clips.push({ id: entry.id, name });
     try {
       await this.#store.put(entry);
@@ -98,12 +98,6 @@ export class OwnBoards {
     board.clips = board.clips.filter((c) => c.id !== id);
     saveJson(KEY, this.list);
     this.#forget(id);
-  }
-
-  #provide({ id, rate, pcm }) {
-    const buffer = this.#engine.ctx.createBuffer(1, pcm.length, rate);
-    buffer.copyToChannel(toFloat(pcm), 0);
-    this.#engine.sounds.set(id, { buffer, onset: 0 });
   }
 
   #forget(id) {

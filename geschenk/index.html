@@ -299,7 +299,7 @@
   function loadResult() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      const card = cards[saved?.cardIndex];
+      const card = cards.find((_, i) => i === saved?.cardIndex);
       const gift = GIFTS.find((g) => g.id === saved?.giftId);
       return card && gift ? { card, gift } : null;
     } catch { return null; }
