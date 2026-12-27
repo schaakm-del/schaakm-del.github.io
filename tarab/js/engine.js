@@ -10,10 +10,12 @@ const OWN_LEVEL = 1;
 const NOTE_LEVEL = 1.6; // Melodie trägt über den Trommeln
 const PAN = { riqJingle: 0.28, riqTek: 0.22, riqDum: 0.15, sagatOpen: -0.32, sagatClosed: -0.3, clap: 0.18, ka: -0.08, tek: 0.06 };
 const CHOKES = { sagatClosed: 'sagatOpen' }; // geschlossene Zimbel dämpft die offene
-// Für Klänge ohne eigenes Vibrato: die Ney ist gerade geblasen, die Keyboards sind gerechnet. Es beginnt nach from und ist
-// bei full Sekunden voll da; beim Keyboard früh, weil Haltetöne in der Dabke kaum länger als eine halbe Sekunde sind.
+// Für Klänge ohne eigenes Vibrato: Ney, Cello und Klarinette sind gerade gespielt, die Keyboards gerechnet. Es beginnt nach
+// from und ist bei full Sekunden voll da; beim Keyboard früh, weil Haltetöne in der Dabke kaum länger als eine halbe Sekunde sind.
 const VIBRATO = {
   ney: { cents: 7, hz: 5.1, from: 0.3, full: 0.9 },
+  cello: { cents: 8, hz: 5.3, from: 0.3, full: 0.9 },
+  clarinet: { cents: 4, hz: 4.9, from: 0.3, full: 0.9 },
   orgMijwiz: { cents: 14, hz: 6.3, from: 0.16, full: 0.42 },
   orgZamr: { cents: 20, hz: 6, from: 0.16, full: 0.42 },
   orgStreicher: { cents: 13, hz: 5.6, from: 0.2, full: 0.5 },

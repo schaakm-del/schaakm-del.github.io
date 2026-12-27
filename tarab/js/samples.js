@@ -127,6 +127,53 @@ export const INSTRUMENTS = {
     { file: 'strings-e5.mp3', midi: 75.94, loop: [2.78741497, 4.92945578] },
     { file: 'strings-b5.mp3', midi: 82.94, loop: [2.76251701, 4.51272109] },
   ] },
+  // aus Bogenstrichen einer einsaitigen Rosshaar-Geige (Ribab) in Teiltöne und Bogenrauschen zerlegt, neu gestimmt und verlängert;
+  // Korpusklang und Zittern bleiben die der Aufnahme
+  rababa: { name: "Rababa", ar: "ربابة", kind: 'sustain', gain: 1.29, reverb: 0.22, release: 0.12, zones: [
+    { file: 'rababa-f3.mp3', midi: 53.00, loop: [0.41904762, 1.69614512] },
+    { file: 'rababa-as3.mp3', midi: 58.00, loop: [0.41904762, 1.62031746] },
+    { file: 'rababa-d4.mp3', midi: 62.00, loop: [0.41904762, 1.67219955] },
+    { file: 'rababa-fs4.mp3', midi: 66.00, loop: [0.41904762, 1.70013605] },
+    { file: 'rababa-as4.mp3', midi: 70.00, loop: [0.41904762, 1.64825397] },
+    { file: 'rababa-d5.mp3', midi: 74.00, loop: [0.41904762, 1.67219955] },
+    { file: 'rababa-g5.mp3', midi: 79.00, loop: [0.41904762, 1.64226757] },
+  ] },
+  // eng verwandte Langhalslaute: Bouzouki mit Plektrum, Chöre doppelt besaitet
+  buzuq: { name: "Buzuq", ar: "بزق", kind: 'pluck', gain: 0.79, reverb: 0.2, release: 0.5, zones: [
+    { file: 'buzuq-g2.mp3', midi: 43.02 },
+    { file: 'buzuq-d3.mp3', midi: 49.97 },
+    { file: 'buzuq-g3.mp3', midi: 55.01 },
+    { file: 'buzuq-d4.mp3', midi: 62.03 },
+    { file: 'buzuq-a4.mp3', midi: 69.01 },
+    { file: 'buzuq-e5.mp3', midi: 76.01 },
+  ] },
+  // Hammerschläge je Saite gefiltert (Nachbarsaiten klingen in der Aufnahme mit)
+  santur: { name: "Santur", ar: "سنطور", kind: 'pluck', gain: 0.75, reverb: 0.26, release: 0.9, zones: [
+    { file: 'santur-f3.mp3', midi: 52.99 },
+    { file: 'santur-as3.mp3', midi: 58.00 },
+    { file: 'santur-d4.mp3', midi: 62.00 },
+    { file: 'santur-gs4.mp3', midi: 68.00 },
+    { file: 'santur-d5.mp3', midi: 74.00 },
+    { file: 'santur-g5.mp3', midi: 79.00 },
+    { file: 'santur-c6.mp3', midi: 84.00 },
+  ] },
+  clarinet: { name: "Klarinette", ar: "كلارينيت", kind: 'sustain', gain: 1.08, reverb: 0.3, release: 0.1, zones: [
+    { file: 'clarinet-f3.mp3', midi: 53.00, loop: [0.65000000, 1.65793651] },
+    { file: 'clarinet-as3.mp3', midi: 58.00, loop: [0.56000000, 1.56394558] },
+    { file: 'clarinet-d4.mp3', midi: 62.00, loop: [0.45000000, 1.45111111] },
+    { file: 'clarinet-f4.mp3', midi: 65.00, loop: [0.66000000, 1.73671202] },
+    { file: 'clarinet-as4.mp3', midi: 70.00, loop: [0.66000000, 1.95784580] },
+    { file: 'clarinet-d5.mp3', midi: 74.00, loop: [0.49000000, 1.49122449] },
+    { file: 'clarinet-as5.mp3', midi: 82.00, loop: [0.66000000, 1.66310658] },
+  ] },
+  cello: { name: "Cello", ar: "تشيلو", kind: 'sustain', gain: 1.03, reverb: 0.3, release: 0.2, zones: [
+    { file: 'cello-fs2.mp3', midi: 42.00, loop: [0.68000000, 1.90163265] },
+    { file: 'cello-c3.mp3', midi: 48.00, loop: [0.78000000, 1.94197279] },
+    { file: 'cello-fs3.mp3', midi: 54.00, loop: [0.67000000, 1.83759637] },
+    { file: 'cello-c4.mp3', midi: 60.00, loop: [0.84000000, 2.30773243] },
+    { file: 'cello-fs4.mp3', midi: 66.00, loop: [0.74000000, 1.98875283] },
+    { file: 'cello-c5.mp3', midi: 72.00, loop: [0.60000000, 1.86716553] },
+  ] },
   // gerechnet: elektronischer Bass
   bass: { name: "Bass", ar: "باص", kind: 'sustain', gain: 1.0, reverb: 0.04, release: 0.1, zones: [
     { file: 'synthbass-e1.mp3', midi: 28.02, loop: [0.44965986, 1.24965986] },
@@ -154,6 +201,8 @@ export const HITS = {
   snare: { name: "Snare", ar: "سنير", gain: 1.5, reverb: 0.12, files: ['snare-1.mp3', 'snare-2.mp3'] },
   hihat: { name: "Hi-Hat", ar: "هاي هات", gain: 1, reverb: 0.06, files: ['hihat-1.mp3', 'hihat-2.mp3'] },
   tablTek: { name: "Tabl Tek", ar: "طبل تَك", gain: 1.58, reverb: 0.14, files: ['tabl-tek-1.mp3', 'tabl-tek-2.mp3', 'tabl-tek-3.mp3'] },
+  dafDum: { name: "Daf Dum", ar: "دف دُم", gain: 1.25, reverb: 0.14, files: ['daf-dum-1.mp3', 'daf-dum-2.mp3'] },
+  dafTek: { name: "Daf Tek", ar: "دف تَك", gain: 1.1, reverb: 0.16, files: ['daf-tek-1.mp3', 'daf-tek-2.mp3'] },
 };
 
 export const CLIPS = {
@@ -176,14 +225,18 @@ export const CREDITS = [
   { title: "Ney.wav (Ney)", author: "xserra", url: "https://freesound.org/people/xserra/sounds/115222/", license: "CC BY 4.0" },
   { title: "ney.wav (Ney)", author: "xserra", url: "https://freesound.org/people/xserra/sounds/115398/", license: "CC BY 4.0" },
   { title: "ney-01.wav (Ney)", author: "avnonsen", url: "https://freesound.org/people/avnonsen/sounds/440816/", license: "CC0" },
-  { title: "VSCO 2 Community Edition (Geige, Streicher)", author: "Versilian Studios", url: "https://github.com/sgossner/VSCO-2-CE", license: "CC0" },
-  { title: "Versilian Community Sample Library (Riq, Sagat, Tabl, Klatschen)", author: "Versilian Studios", url: "https://github.com/sgossner/VCSL", license: "CC0" },
+  { title: "VSCO 2 Community Edition (Geige, Streicher, Klarinette)", author: "Versilian Studios", url: "https://github.com/sgossner/VSCO-2-CE", license: "CC0" },
+  { title: "Versilian Community Sample Library (Riq, Sagat, Tabl, Daf, Klatschen)", author: "Versilian Studios", url: "https://github.com/sgossner/VCSL", license: "CC0" },
   { title: "Doumbek (Dum, Tek, Ka, Snap)", author: "pjcohen", url: "https://freesound.org/people/pjcohen/sounds/413777/", license: "CC BY 4.0" },
   { title: "_Ululating.wav (Zaghrouta)", author: "Benboncan", url: "https://freesound.org/people/Benboncan/sounds/62876/", license: "CC BY 4.0" },
   { title: "Eastern Vocal Loop Wet (Gesang)", author: "nnaudio", url: "https://freesound.org/people/nnaudio/sounds/576072/", license: "CC BY 4.0" },
   { title: "Eastern Vocal Loop Wet (Rhythmischer Gesang)", author: "nnaudio", url: "https://freesound.org/people/nnaudio/sounds/576071/", license: "CC BY 4.0" },
   { title: "zurna_0001_[turkish]_4_shots_mono.flac (Zurna)", author: "cdrk", url: "https://freesound.org/people/cdrk/sounds/18661/", license: "CC BY 4.0" },
   { title: "ASMA DAVUL (Tabl Tek)", author: "hadescolossus", url: "https://freesound.org/people/hadescolossus/sounds/696749/", license: "CC0" },
+  { title: "rebab.wav (Rababa, in Teiltöne zerlegt und neu gestimmt)", author: "brightonmatt2", url: "https://freesound.org/people/brightonmatt2/sounds/338238/", license: "CC0" },
+  { title: "Bouzouki (Buzuq)", author: "JustMog", url: "https://freesound.org/people/JustMog/packs/31055/", license: "CC0" },
+  { title: "India Santoor (Santur, je Saite gefiltert und gestimmt)", author: "batchku", url: "https://freesound.org/people/batchku/packs/581/", license: "CC0" },
+  { title: "bigcat cello (Cello)", author: "Karoryfer Samples, gespielt von Kamila Borowiak", url: "https://github.com/sfzinstruments/karoryfer-bigcat.cello", license: "CC0" },
   { title: "Versilian Community Sample Library (Snare, Hi-Hat, Wirbel)", author: "Versilian Studios", url: "https://github.com/sgossner/VCSL", license: "CC0" },
   { title: "Hey, Männergruppe auf einer Hochzeit (Hey!)", author: "khenshom", url: "https://freesound.org/people/khenshom/sounds/527740/", license: "CC0" },
   { title: "whistle lips press loud calling (Pfiff)", author: "jerry.berumen", url: "https://freesound.org/people/jerry.berumen/sounds/769485/", license: "CC BY 4.0" },

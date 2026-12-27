@@ -10,6 +10,7 @@
 **Entscheidungen Tarab**
 - Statische Seite, ES-Module, kein Build, keine Abhängigkeiten
 - Klänge sind echte Aufnahmen (CC0 und CC BY, Nachweis in `samples.js` und in der App); Party-Keyboard, Bass und Kick sind eigene Synthese, ebenso „Keyboard Mijwiz/Zamr/Streicher/Synth“ (freesound.org hat davon nichts unter CC0 oder CC BY)
+- Rababa stammt aus einer Ribab-Aufnahme (Marokko), Buzuq aus Bouzouki-Tönen; für Mijwiz, Arghul und Shabbaba fand sich nichts frei Lizenziertes
 - Keine Melodien, Texte oder Ausschnitte der Vorbild-Songs: geschützt. Lernen geht mit gemeinfreien Liedern, eigenen Aufnahmen und Songs, die der Nutzer selbst öffnet (MP3, M4A, WAV, MIDI) oder der App vorspielt; alles bleibt auf dem Gerät
 - Stimme und eigene Soundboard-Klänge bleiben auf dem Gerät: Töne in IndexedDB `tarab` (`stimmen`, `klaenge`), Namen in `localStorage`; Aufnahme per AudioWorklet, damit sie im Takt liegt
 - Laden: Trommeln, Bass und Party-Keyboard zuerst, der Rest im Hintergrund (`sounds.complete`)
