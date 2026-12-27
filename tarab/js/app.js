@@ -11,9 +11,10 @@ import { initRug } from './ui/rug.js';
 import { initBoard } from './ui/board.js';
 import { initMixer } from './ui/mixer.js';
 import { initLearn } from './ui/learn.js';
+import { initSing } from './ui/sing.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const SCREENS = ['menu', 'keyboard', 'learn', 'lesson', 'drums', 'rug', 'board', 'mixer'];
+const SCREENS = ['menu', 'keyboard', 'learn', 'lesson', 'drums', 'rug', 'board', 'sing', 'mixer'];
 const STREET = 'bilder/strasse.webp'; // Zwischenbild für Seiten ohne eigene Figur
 const SLEEPERS = [['sofa', 'Ein Freund schläft auf dem Sofa'], ['bett', 'Ein Freund ist mit dem Handy in der Hand eingeschlafen']];
 const SLEEP_AFTER = 45000;
@@ -175,6 +176,7 @@ function initTransport() {
   };
   $('beat-toggle').addEventListener('click', () => (beat.playing ? beat.stop() : beat.start()));
   $('record').addEventListener('click', () => {
+    if (screen === 'sing') { app.pages.sing.toggle(); return; } // dort nimmt derselbe Knopf die Stimme auf
     if (!studio.recording) { studio.record(); return; }
     const before = studio.tracks.length;
     studio.stop();
@@ -244,7 +246,7 @@ async function boot() {
   };
   app.pages = {
     keyboard: initKeyboard(app), drums: initDrums(app), rug: initRug(app), board: initBoard(app), mixer: initMixer(app),
-    ...initLearn(app),
+    ...initLearn(app), sing: initSing(app),
   };
   initTransport();
 

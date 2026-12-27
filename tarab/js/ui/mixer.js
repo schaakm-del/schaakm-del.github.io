@@ -16,10 +16,21 @@ export function initMixer(app) {
     const g = canvas.getContext('2d');
     g.fillStyle = '#eda43a';
     for (const event of track.events) {
+      if (event.type === 'voice') { sketchVoice(g, event, width / studio.length, height); continue; }
       const x = event.t / studio.length * width;
       const w = Math.max(2 * scale, (event.dur || .06) / studio.length * width);
       const y = event.type === 'note' ? height * (1 - Math.min(1, Math.max(0, (event.midi - 36) / 60))) * .8 : height * .3;
       g.fillRect(x, y, w, height * .2);
+    }
+  }
+
+  // Gesang: Lautstärkeverlauf, eine Ziffer je Abschnitt der Aufnahme
+  function sketchVoice(g, { t, skip, length, shape = '' }, perSecond, height) {
+    const step = length / shape.length * perSecond;
+    for (let i = 0; i < shape.length; i++) {
+      const bar = Math.max(.06, shape[i] / 9) * height;
+      const x = (t - skip) * perSecond + i * step;
+      if (x + step > t * perSecond) g.fillRect(x, (height - bar) / 2, Math.max(1, step * .7), bar);
     }
   }
 

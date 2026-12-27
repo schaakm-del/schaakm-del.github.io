@@ -3,8 +3,10 @@
 
 import { INSTRUMENTS, HITS, CLIPS } from './samples.js';
 import { PHRASES, scaleNote } from './theory.js';
+import { VoiceChannel, playVoice, voiceTail } from './voice.js';
 
 const MAX_VOICES = 40;
+const OWN_LEVEL = 1;
 const NOTE_LEVEL = 1.6; // Melodie trägt über den Trommeln
 const PAN = { riqJingle: 0.28, riqTek: 0.22, riqDum: 0.15, sagatOpen: -0.32, sagatClosed: -0.3, clap: 0.18, ka: -0.08, tek: 0.06 };
 const CHOKES = { sagatClosed: 'sagatOpen' }; // geschlossene Zimbel dämpft die offene
@@ -118,6 +120,8 @@ export class Engine {
   #send;
   #voices = new Set();
   #turn = new Map(); // Reihum-Zähler je Klang
+  #takes = new Set(); // laufende Gesangsaufnahmen; zählen nicht zur Höchstzahl der Stimmen
+  #spaces = new Map(); // Nachhall für den Gesang
 
   constructor(ctx, sounds) {
     this.ctx = ctx;
@@ -193,11 +197,16 @@ export class Engine {
   }
 
   clip(id, when = this.ctx.currentTime, level = 1) {
-    const def = CLIPS[id];
+    const def = this.#clipDef(id);
     if (!def) return { stop() {} };
     when = Math.max(when, this.ctx.currentTime);
     const voice = this.#voice({ inst: id, file: def.file, when, vel: 1, gain: def.gain * level, reverb: def.reverb, rate: 1 });
     return { stop: (at = this.ctx.currentTime) => voice.release(Math.max(at, when + 0.02), 0.18) };
+  }
+
+  /** Klänge aus eigenen Boards liegen unter ihrer Kennung bei den geladenen Tönen. */
+  #clipDef(id) {
+    return CLIPS[id] ?? (this.sounds.has(id) ? { file: id, gain: OWN_LEVEL, reverb: 0.1 } : undefined);
   }
 
   phrase(phraseId, maqam, when = this.ctx.currentTime, bpm = 100) {
@@ -219,6 +228,7 @@ export class Engine {
   /** Spielt ein aufgezeichnetes Ereignis; level = Lautstärke der Spur. */
   play(event, when = this.ctx.currentTime, level = 1) {
     if (event.type === 'hit') return this.hit(event.id, when, event.vel, level);
+    if (event.type === 'voice') return this.#sing(event, when, level);
     if (event.type === 'clip') {
       const clip = this.clip(event.id, when, level);
       if (event.dur != null) clip.stop(when + event.dur);
@@ -234,12 +244,27 @@ export class Engine {
   describe(event) {
     if (event.type === 'note') return { name: INSTRUMENTS[event.inst]?.name, seconds: event.dur ?? 0 };
     if (event.type === 'hit') return { name: 'Trommeln', seconds: 0.4 };
-    const sound = this.sounds.get(CLIPS[event.id]?.file);
+    if (event.type === 'voice') return { name: 'Stimme', seconds: event.dur + voiceTail(event) };
+    const sound = this.sounds.get(this.#clipDef(event.id)?.file);
     return { name: 'Klänge', seconds: event.dur ?? (sound ? sound.buffer.duration - sound.onset : 0) };
   }
 
   stopAll() {
     for (const voice of this.#voices) voice.fade(this.ctx.currentTime, 0.05);
+    for (const take of this.#takes) take.stop();
+  }
+
+  /** Kanalzug für Gesang, für Aufnahmen und zum Mithören. */
+  voiceChannel(settings, level = 1) {
+    return new VoiceChannel(this.ctx, this.#bus, this.#spaces, settings, level);
+  }
+
+  #sing(event, when, level) {
+    const sound = this.sounds.get(event.id);
+    if (!sound) return null; // Aufnahme (noch) nicht geladen
+    const take = playVoice(this.ctx, this.voiceChannel(event, level), sound.buffer, event, when, () => this.#takes.delete(take));
+    this.#takes.add(take);
+    return take;
   }
 
   #roundRobin(key, list) {

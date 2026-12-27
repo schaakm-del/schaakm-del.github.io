@@ -1,0 +1,142 @@
+// Ablage eigener Aufnahmen: IndexedDB auf diesem Gerät, 16 Bit mono. Nichts davon verlässt das Handy.
+
+const DB = 'tarab';
+const STORES = ['stimmen', 'klaenge']; // Gesang im Song, eigene Klänge fürs Soundboard
+const OPEN_TIMEOUT = 5000; // manche iPhone-Versionen lassen das Öffnen hängen
+
+export const toInt16 = (samples) => Int16Array.from(samples, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767));
+export const toFloat = (pcm) => Float32Array.from(pcm, (v) => v / 32767);
+
+const asPromise = (request) => new Promise((resolve, reject) => {
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+});
+
+/** Einträge: { id, rate, pcm } und was der Aufrufer sonst noch braucht. */
+export class VoiceStore {
+  #opening = null;
+  #store;
+
+  constructor(store = 'stimmen') {
+    this.#store = store;
+  }
+
+  put(entry) {
+    return this.#run('readwrite', (store) => store.put(entry, entry.id));
+  }
+
+  get(id) {
+    return this.#run('readonly', (store) => store.get(id));
+  }
+
+  delete(id) {
+    return this.#run('readwrite', (store) => store.delete(id));
+  }
+
+  ids() {
+    return this.#run('readonly', (store) => store.getAllKeys());
+  }
+
+  async #run(mode, action) {
+    let transaction;
+    try {
+      transaction = (await this.#open()).transaction(this.#store, mode);
+    } catch (error) {
+      if (error.name !== 'InvalidStateError') throw error;
+      this.#opening = null; // Safari hat die Verbindung im Hintergrund gekappt
+      transaction = (await this.#open()).transaction(this.#store, mode);
+    }
+    const finished = new Promise((resolve, reject) => {
+      transaction.oncomplete = resolve;
+      transaction.onabort = transaction.onerror = () => reject(transaction.error);
+    });
+    const [result] = await Promise.all([asPromise(action(transaction.objectStore(this.#store))), finished]);
+    return result;
+  }
+
+  #open() {
+    this.#opening ??= new Promise((resolve, reject) => {
+      const request = indexedDB.open(DB, 1);
+      setTimeout(() => reject(new Error('Speicher antwortet nicht')), OPEN_TIMEOUT);
+      request.onupgradeneeded = () => STORES.forEach((name) => request.result.createObjectStore(name));
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onclose = db.onversionchange = () => { db.close(); this.#opening = null; };
+        resolve(db);
+      };
+    });
+    this.#opening.catch(() => { this.#opening = null; });
+    return this.#opening;
+  }
+}
+
+/** Verbindet Ablage, Klang-Engine und Studio: lädt Stimmen beim Start und löscht, was in keinem Song mehr vorkommt. */
+export class VoiceLibrary {
+  #engine;
+  #studio;
+  #store;
+  #known = new Set(); // Kennungen, die auf dem Gerät liegen
+
+  constructor(engine, studio, store = new VoiceStore()) {
+    this.#engine = engine;
+    this.#studio = studio;
+    this.#store = store;
+    studio.addEventListener('change', () => this.#tidy());
+  }
+
+  /** Lädt die Stimmen des gespeicherten Songs. lost = Spuren ohne Tondaten (entfernt), locked = Speicher nicht lesbar. */
+  async restore() {
+    const tracks = this.#studio.tracks.filter((t) => t.events[0].type === 'voice');
+    let lost = 0;
+    try {
+      const ids = await this.#store.ids();
+      for (const id of ids) this.#known.add(id);
+      for (const track of tracks) {
+        const event = track.events[0];
+        const entry = ids.includes(event.id) ? await this.#store.get(event.id) : null;
+        if (entry?.pcm?.length) this.#provide(entry);
+        else if (this.#studio.tracks.includes(track)) {
+          this.#studio.remove(track.id);
+          lost++;
+        }
+      }
+      this.#tidy();
+      return { lost, locked: false };
+    } catch (error) {
+      console.warn('Gespeicherte Stimmen nicht lesbar:', error);
+      return { lost, locked: tracks.length > 0 }; // Spuren behalten: vielleicht klappt es beim nächsten Öffnen
+    }
+  }
+
+  /** Macht eine neue Aufnahme spielbar und legt sie ab. Ergebnis: false, wenn der Browser das Speichern verweigert. */
+  async add(id, samples, rate) {
+    const entry = { id, rate, pcm: toInt16(samples) };
+    this.#provide(entry);
+    this.#known.add(id);
+    try {
+      await this.#store.put(entry);
+      return true;
+    } catch (error) {
+      console.warn('Stimme nicht gespeichert:', error); // bleibt bis zum Schließen der App spielbar
+      return false;
+    }
+  }
+
+  #provide({ id, rate, pcm }) {
+    const samples = toFloat(pcm);
+    const buffer = this.#engine.ctx.createBuffer(1, samples.length, rate);
+    buffer.copyToChannel(samples, 0);
+    this.#engine.sounds.set(id, { buffer, onset: 0 });
+  }
+
+  #tidy() {
+    const used = new Set(this.#studio.tracks.flatMap((t) => (t.events[0].type === 'voice' ? t.events[0].id : [])));
+    for (const id of this.#known) {
+      if (used.has(id)) continue;
+      this.#known.delete(id);
+      this.#engine.sounds.delete(id);
+      this.#store.delete(id).catch((error) => console.warn('Stimme nicht gelöscht:', error)); // nächster Start räumt nach
+    }
+  }
+}
