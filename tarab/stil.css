@@ -129,8 +129,12 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 
 .stage { flex: 1 1 0; min-height: 0; position: relative; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
 .puppet { height: 104%; max-height: 330px; margin-bottom: -7%; width: auto; object-fit: contain; object-position: 50% 100%; transform-origin: 50% 100%; will-change: transform; }
-#keyboard .stage { justify-content: flex-end; }
-#maqam-mood { position: absolute; left: 18px; bottom: 14px; max-width: 40%; font: 400 24px/1.1 var(--display); }
+#keyboard .stage { justify-content: flex-end; min-height: 46px; }
+#maqam-mood { position: absolute; left: 18px; bottom: 58px; max-width: 40%; font: 400 24px/1.1 var(--display); }
+/* Triller und Begleitung stehen unten auf der Bühne */
+#keyboard .tools { position: relative; }
+#keyboard .options { position: absolute; left: 0; bottom: calc(100% + 8px); }
+#keyboard .options button { flex: none; min-height: 46px; padding: 4px 16px; font-size: 16px; }
 
 .tools { display: flex; gap: 10px; justify-content: space-between; padding: 0 14px; }
 .switch, .stepper { display: flex; align-items: center; background: #0003; border-radius: 6px; padding: 3px; }
@@ -141,7 +145,7 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 .touch { touch-action: none; }
 
 /* ---------- Tasten ---------- */
-#keys { flex: none; height: clamp(230px, 42dvh, 380px); padding: 0 6px 10px; display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
+#keys { flex: 0 1 auto; height: clamp(230px, 42dvh, 380px); padding: 0 6px 10px; display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
 .row { position: relative; display: flex; gap: 3px; }
 .key { position: relative; flex: 1; border-radius: 0 0 7px 7px; background: linear-gradient(#e9d8ba, var(--cloth) 30%); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 9px; gap: 1px; border-bottom: 7px solid #c9ab7c; }
 .key b { font: 400 19px/1 var(--display); }
@@ -154,7 +158,7 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 .key.black.quarter { background: linear-gradient(#a9641a, #d58a2c); color: var(--ink); }
 .key.black b { font-size: 13px; }
 .key.black small { display: none; }
-.key.down { translate: 0 4px; border-bottom-width: 3px; background: var(--tea); color: var(--ink); filter: none; }
+.key.down { translate: 0 calc(4px - var(--bend, 0) * 5px); border-bottom-width: 3px; background: var(--tea); color: var(--ink); filter: none; }
 
 /* ---------- Lernen ---------- */
 .songs { --focus: var(--cloth); flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 20px; display: grid; align-content: start; gap: 10px; }
@@ -332,6 +336,9 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 @media (max-width: 350px) {
   #lesson .switch button, #lesson-speed { padding-inline: 7px; font-size: 13px; }
 }
+@media (max-height: 700px) {
+  #maqam-mood { bottom: 50px; max-width: 70%; font-size: 18px; white-space: nowrap; }
+}
 @media (max-width: 385px) {
   #transport { padding-inline: 2px; }
   #transport > * { gap: 6px; padding: 0 5px; }
@@ -386,6 +393,7 @@ progress { width: 100%; height: 14px; accent-color: var(--saffron); }
   .glass { height: 22dvh; }
   :root { --bar: 54px; }
   #keyboard .stage { display: none; }
+  #keyboard .options { position: static; }
   #keyboard { gap: 5px; }
   #keyboard .bar { position: absolute; z-index: 2; padding: 0; }
   #keyboard .bar h2 { display: none; }

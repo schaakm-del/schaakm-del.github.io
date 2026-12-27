@@ -170,19 +170,20 @@ export class Engine extends EventTarget {
     const start = when;
     let stopped = false;
     return {
-      glide: (target, at = this.ctx.currentTime) => {
+      /** ease = eigene Zeitkonstante für schnelle Wechsel (Triller), die nicht dauernd zwischen Aufnahmen springen sollen */
+      glide: (target, at = this.ctx.currentTime, ease) => {
         if (stopped) return;
         at = Math.max(at, this.ctx.currentTime, start);
         const next = this.#zone(def, inst, target);
         const far = Math.abs(target - voice.zone.midi);
-        if (!pluck && far > 4 && far - Math.abs(target - next.midi) > 2) {
+        if (!pluck && far > (ease ? 7 : 4) && far - Math.abs(target - next.midi) > 2) {
           // weite Wege: unhörbar in die passendere Aufnahme überblenden
           const from = voice;
           voice = this.#note(def, inst, target, at, vel, level, from.midi);
           from.fade(at, 0.28);
           parts.push(voice);
         } else {
-          voice.bend(target, at);
+          voice.bend(target, at, ease);
         }
       },
       stop: (at = this.ctx.currentTime) => {
@@ -249,7 +250,7 @@ export class Engine extends EventTarget {
       return clip;
     }
     const note = this.noteOn(event.inst, event.midi, when, event.vel, level);
-    for (const [dt, midi] of event.glides ?? []) note.glide(midi, when + dt);
+    for (const [dt, midi, ease] of event.glides ?? []) note.glide(midi, when + dt, ease);
     note.stop(when + event.dur);
     return note;
   }
@@ -320,10 +321,10 @@ export class Engine extends EventTarget {
     });
     voice.midi = legato ? legatoFrom : midi;
     voice.zone = zone;
-    voice.bend = (target, at) => {
+    voice.bend = (target, at, ease = 0.022) => {
       voice.midi = target;
       // kurze, gleichmäßige Rampe: hörbares Gleiten ohne Stufen
-      voice.source.playbackRate.setTargetAtTime(ratio(target - zone.midi + detune), at, 0.022);
+      voice.source.playbackRate.setTargetAtTime(ratio(target - zone.midi + detune), at, ease);
     };
     if (legato) voice.bend(midi, when);
     return voice;

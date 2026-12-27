@@ -17,6 +17,9 @@
 - Melodieerkennung (`melody.js`): Obertonsumme je 15 ms, wahrscheinlichster Verlauf über Vierteltöne, Anschläge nur, wenn sie das übliche Vibrato klar übertreffen; auf eigenen Testmischungen im Schnitt 89 (allein) und 73 (volle Begleitung) von 100 Punkten
 - CSP in `index.html`: nur eigene Skripte, keine fremden Adressen
 - Der Bass im Beat spielt die gewählte Tonleiter mit (`Beat.event`)
+- Begleitung (`Beat.backing`): Streicher halten den Akkord der Tonleiter und landen in der Beat-Spur. Sie folgen nicht der gespielten Taste, weil der Bass auf dem Grundton bleibt und die untere Reihe Melodie spielt
+- Tasten: seitlich wischen gleitet, hoch oder runter ziehen beugt bis zu einem Ganzton; für die Taste zählt die Höhe beim Aufsetzen. Ein Rad bräuchte die zweite Hand und Platz
+- Triller sind `glides` mit eigener Übergangszeit als drittem Wert, eingeplant auf dem Raster des Beats
 - Tonhöhe je Aufnahme gemessen, Vierteltöne über die Abspielgeschwindigkeit exakt gestimmt
 - Aufnahme speichert Ereignisse statt Audio: klein, liegt in `localStorage`, Export rechnet mit derselben Engine eine WAV
 - Fotos ohne EXIF/GPS; Abgebildete haben laut Nutzer zugestimmt
@@ -26,16 +29,17 @@
 - Ergebnis bleibt pro Gerät in `localStorage`; Neustart nur mit Rückfrage
 
 **Dateien**
-- `tarab/js/theory.js` Tonleitern, Rhythmen, Läufe; `engine.js` Klang; `beat.js` Beat; `studio.js` Aufnahme und Export
+- `tarab/js/theory.js` Tonleitern, Rhythmen, Läufe; `engine.js` Klang; `beat.js` Beat; `held.js` Triller und Beugen; `studio.js` Aufnahme und Export
 - `tarab/js/app.js` Laden, Seitenwechsel, Leiste; `tarab/js/ui/` die Seiten
 - `tarab/js/lesson.js` Lernlogik, `midi.js` MIDI lesen, `melody.js` Noten aus Ton, `songs.js` Lieder mit Quelle
 - `tarab/js/recorder.js` Mikrofon, `voice.js` Stimmeffekte, `voice-store.js` Ablage, `own-boards.js` eigene Boards; `tests/stimme.test.js`, `tests/eigene.test.js`, `tests/melodie.test.js`
 - `tarab/js/samples.js` + `tarab/klang/` Klänge; `tarab/bilder/` Fotos, Freisteller, Filme; `tarab/schrift/` Schriften (OFL)
-- `tests/tarab.test.js` Logiktests; `geschenk/index.html` komplettes Geschenkspiel
+- `tests/tarab.test.js` Logiktests, `tests/spielhilfen.test.js` Triller, Beugen, Begleitung; `geschenk/index.html` komplettes Geschenkspiel
 
 **Risiken**
 - Sperre gegen Doppeltipp-Zoom, Lautstärken und Klang nur in Chromium bzw. gemessen geprüft, nicht am iPhone gehört
 - iPhone: ältere iOS-Versionen bleiben bei stummgeschaltetem Klingelschalter still
+- Triller und Begleitung sind gemessen, nicht mit dem Ohr beurteilt
 - Rhythmus „Khaliji“ und die Tonleitern sind nicht durch eine Fachquelle gegengeprüft
 
 **Starten und testen:** `python3 -m http.server`, dann `http://localhost:8000/tarab/`; Tests mit `node --test`
