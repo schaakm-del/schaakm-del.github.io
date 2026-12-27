@@ -129,7 +129,7 @@ const stage = { energy: 0, angle: 0, side: 1 };
 const wave = new Float32Array(1024);
 function animateStage(now) {
   requestAnimationFrame(animateStage);
-  const puppet = !calm && $(screen).querySelector('.puppet');
+  const puppet = !calm && $('sleep').hidden && $(screen).querySelector('.puppet');
   if (puppet) {
     app.engine.analyser.getFloatTimeDomainData(wave);
     let sum = 0;
@@ -210,7 +210,6 @@ function showProgress(share) {
 }
 
 async function boot() {
-  watchFilms();
   let sounds;
   try {
     sounds = await loadSounds(ctx, showProgress);
@@ -255,6 +254,7 @@ async function boot() {
   });
   document.addEventListener('contextmenu', (e) => { if (!e.target.closest('a')) e.preventDefault(); });
 
+  watchFilms(); // erst jetzt, damit der Film den Klängen beim Laden nicht die Leitung nimmt
   showProgress(1);
   $('load-text').textContent = 'Mach laut!';
   $('start').classList.add('ready');

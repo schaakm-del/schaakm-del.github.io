@@ -12,6 +12,7 @@ export function initRug(app) {
   const { beat } = app;
   const grid = $('rug-grid');
   let layout = '';
+  let shown = null; // Rhythmus, der in der Auswahl markiert ist
 
   $('rug-head').innerHTML = TRACKS.map((id) => {
     const [name, ar] = SHORT[id] ?? [HITS[id].name, HITS[id].ar];
@@ -27,6 +28,7 @@ export function initRug(app) {
     for (const knot of grid.children) {
       const { track, step } = knot.dataset;
       const value = beat.tracks[track][step];
+      if (knot.dataset.v === String(value)) continue;
       knot.dataset.v = value;
       knot.setAttribute('aria-label', `${HITS[track].name}, Schritt ${+step + 1}, ${LOUDNESS[value]}`);
     }
@@ -34,7 +36,7 @@ export function initRug(app) {
     $('rhythm-info').textContent = `${rhythm ? rhythm.info : 'Dein eigener Beat'}. Tippen: laut, leise, aus.`;
     $('bpm').value = beat.bpm;
     $('bpm-out').textContent = `${beat.bpm} bpm`;
-    select(beat.rhythmId);
+    if (shown !== beat.rhythmId) select(shown = beat.rhythmId);
   }
 
   function mark(step) {
