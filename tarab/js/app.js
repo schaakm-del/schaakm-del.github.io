@@ -13,6 +13,8 @@ import { initCutter } from './ui/cutter.js';
 import { initMixer } from './ui/mixer.js';
 import { initLearn } from './ui/learn.js';
 import { initSing } from './ui/sing.js';
+import { initShare } from './ui/share.js';
+import { isSongLink } from './share.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SCREENS = ['menu', 'keyboard', 'learn', 'lesson', 'drums', 'rug', 'board', 'sing', 'mixer'];
@@ -140,6 +142,11 @@ function markEntry(from) {
 
 function route() {
   if (!started) return;
+  const { hash } = location;
+  if (isSongLink(hash)) {
+    history.replaceState(history.state, '', '#mixer'); // Neuladen soll den Song nicht nochmal öffnen
+    app.share.receive(hash);
+  }
   const id = location.hash.slice(1);
   show(SCREENS.includes(id) ? id : 'menu');
 }
@@ -263,6 +270,7 @@ async function boot() {
     keyboard: initKeyboard(app), drums: initDrums(app), rug: initRug(app), board: initBoard(app), mixer: initMixer(app),
     ...initLearn(app), sing: initSing(app),
   };
+  app.share = initShare(app);
   initTransport();
 
   $('credit-list').innerHTML = CREDITS.map((c) => `<li><a href="${c.url}" target="_blank" rel="noopener">${c.title}</a> von ${c.author}, <a href="${LICENSE_URL[c.license]}" target="_blank" rel="noopener">${c.license}</a></li>`).join('');
@@ -312,7 +320,7 @@ async function boot() {
     toast('Einige Klänge sind nicht angekommen. Lade die Seite nochmal.');
   });
   showProgress(1);
-  $('load-text').textContent = 'Mach laut!';
+  $('load-text').textContent = isSongLink(location.hash) ? 'Da wartet ein Song auf dich. Mach laut!' : 'Mach laut!';
   $('start').classList.add('ready');
   $('go').disabled = false;
   $('go').addEventListener('click', start, { once: true });
