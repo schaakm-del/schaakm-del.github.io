@@ -22,6 +22,9 @@
 - Triller sind `glides` mit eigener Übergangszeit als drittem Wert, eingeplant auf dem Raster des Beats
 - Tonhöhe je Aufnahme gemessen, Vierteltöne über die Abspielgeschwindigkeit exakt gestimmt
 - Aufnahme speichert Ereignisse statt Audio: klein, liegt in `localStorage`, Export rechnet mit derselben Engine eine WAV
+- Song als Link: der ganze Song steckt gepackt im Fragment (`#song=1z…`, höchstens 8.000 Zeichen), nichts wird hochgeladen. Beim Lesen gilt er als fremde Eingabe: begrenzt, geprüft (`isTrack`), ausgedünnt. Ändert sich das Format, `VERSION` in `share.js` erhöhen
+- Ein geschickter Song ersetzt den eigenen nur nach Rückfrage; Stimme und eigene Klänge gehen nur als Tondatei mit
+- Vorlagen sind selbst geschriebene Läufe in Stufen des Maqams; `studio.open` macht daraus normale Spuren
 - Fotos ohne EXIF/GPS; Abgebildete haben laut Nutzer zugestimmt
 
 **Entscheidungen Geschenkspiel**
@@ -32,6 +35,7 @@
 - `tarab/js/theory.js` Tonleitern, Rhythmen, Läufe; `engine.js` Klang; `beat.js` Beat; `held.js` Triller und Beugen; `studio.js` Aufnahme und Export
 - `tarab/js/app.js` Laden, Seitenwechsel, Leiste; `tarab/js/ui/` die Seiten
 - `tarab/js/lesson.js` Lernlogik, `midi.js` MIDI lesen, `melody.js` Noten aus Ton, `songs.js` Lieder mit Quelle
+- `tarab/js/share.js` Song-Links (Format), `ui/share.js` das Fenster dazu, `templates.js` Vorlagen; `tests/teilen.test.js`
 - `tarab/js/recorder.js` Mikrofon, `voice.js` Stimmeffekte, `voice-store.js` Ablage, `own-boards.js` eigene Boards; `tests/stimme.test.js`, `tests/eigene.test.js`, `tests/melodie.test.js`
 - `tarab/js/samples.js` + `tarab/klang/` Klänge; `tarab/bilder/` Fotos, Freisteller, Filme; `tarab/schrift/` Schriften (OFL)
 - `tests/tarab.test.js` Logiktests, `tests/spielhilfen.test.js` Triller, Beugen, Begleitung; `geschenk/index.html` komplettes Geschenkspiel

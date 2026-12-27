@@ -255,6 +255,7 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 .round::before { content: ""; border: solid transparent; border-width: 12px 0 12px 19px; border-left-color: currentColor; margin-left: 5px; }
 .playing > .round::before { width: 20px; height: 20px; border: 0; margin: 0; background: currentColor; }
 .deck .big { font-size: 20px; padding-inline: 16px; }
+.deck .link { grid-column: 1 / -1; margin: -10px 0 -8px; }
 .time b { font: 400 22px/1.2 var(--display); }
 .track-line { height: 8px; background: #0005; overflow: hidden; }
 .track-line i { display: block; height: 100%; width: 100%; background: var(--saffron); transform: scaleX(0); transform-origin: 0 50%; }
@@ -267,6 +268,9 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 #song-tracks canvas { width: 100%; height: 22px; grid-column: 1 / -1; }
 #song-tracks input { grid-column: 1 / -1; height: 32px; }
 #song-empty { padding: 0 14px 16px; display: grid; gap: 10px; }
+#song-templates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#song-templates .pad:nth-child(odd) { --yarn: var(--madder); }
+#song-templates .pad:nth-child(even) { --yarn: var(--indigo); }
 #song-empty .photo { aspect-ratio: 3 / 4; border-radius: 6px; }
 
 /* ---------- Singen ---------- */

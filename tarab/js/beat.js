@@ -10,6 +10,12 @@ const NEXT_LEVEL = { 0: 1, 1: 0.5, 0.5: 0 };
 
 const jitter = (range) => (Math.random() * 2 - 1) * range;
 
+/** Wie ein Schlag sitzt: late = Verspätung in Schritten, vel = Stärke. Die Eins ist betont. */
+export const feel = (level, step, perBeat) => ({
+  late: perBeat === 4 && step % 2 ? SWING : 0,
+  vel: (level === 1 ? 0.88 : 0.5) + (step === 0 ? 0.06 : 0),
+});
+
 export class Beat extends EventTarget {
   #engine;
   #timer = null;
@@ -106,14 +112,12 @@ export class Beat extends EventTarget {
   }
 
   #playStep(step, gridTime) {
-    const swing = this.perBeat === 4 && step % 2 ? SWING * this.stepDuration : 0;
     for (const id of TRACKS) {
       const level = this.tracks[id][step];
       if (!level) continue;
-      const when = Math.max(this.#now, gridTime + swing + jitter(0.0025));
-      const accent = step === 0 ? 0.06 : 0;
-      const vel = Math.min(1, (level === 1 ? 0.88 : 0.5) + accent + jitter(0.05));
-      this.#hit(this.event(id, level, vel), when);
+      const { late, vel } = feel(level, step, this.perBeat);
+      const when = Math.max(this.#now, gridTime + late * this.stepDuration + jitter(0.0025));
+      this.#hit(this.event(id, level, Math.min(1, vel + jitter(0.05))), when);
     }
     // Alle zwei Schläge neu gestrichen: So bleibt der Puls spürbar, und eine neue Tonleiter kommt schnell an
     const span = 2 * this.perBeat;
