@@ -176,6 +176,7 @@ export class Studio extends EventTarget {
   async exportWav(onProgress = () => {}) {
     const entries = this.#entries().filter(({ track }) => !track.muted);
     if (!entries.length) throw new Error('Es gibt noch nichts zum Speichern. Nimm zuerst etwas auf.');
+    if (!entries.every(({ event }) => this.#engine.ready(event))) await this.#engine.sounds.complete; // auf langsamem Netz fehlen kurz nach dem Start noch Klänge
     const seconds = this.#endOf(entries.map(({ event }) => event)) + TAIL;
     const lead = Math.round(LEAD_IN * EXPORT_RATE); // Vorlauf: Kompressoren schwingen erst ein, sonst wäre der erste Schlag zu leise
     const ctx = new OfflineAudioContext(2, Math.ceil(lead + seconds * EXPORT_RATE), EXPORT_RATE);
@@ -264,7 +265,10 @@ export class Studio extends EventTarget {
       // Verpasstes (z. B. nach gesperrtem Handy) überspringen statt gestaut abzuspielen
       if (!track.muted && event.t > position - 0.1) this.#engine.play(event, this.#origin + event.t, track.volume);
     }
-    if (this.recording ? position >= MAX_SECONDS : position > this.length + 0.3) this.stop();
+    if (this.recording && position >= MAX_SECONDS) {
+      this.stop();
+      this.dispatchEvent(new Event('limit'));
+    } else if (!this.recording && position > this.length + 0.3) this.stop();
   }
 
   #finishTake() {
@@ -321,18 +325,22 @@ export class Studio extends EventTarget {
   }
 }
 
+/* Gespeichertes prüfen: Andere Seiten derselben Adresse können den Speicher auch beschreiben */
 const isNumber = Number.isFinite;
+const within = (n, min, max) => isNumber(n) && n >= min && n <= max;
+const isGlide = (g) => Array.isArray(g) && isNumber(g[0]) && within(g[1], 0, 127);
+const MAX_TIME = MAX_SECONDS + 60; // etwas Luft über der Aufnahmegrenze, falls das Handy beim Stoppen hängt
 
 function isEvent(e) {
-  if (!e || !isNumber(e.t) || e.t < 0) return false;
-  if (e.type === 'note') return typeof e.inst === 'string' && [e.midi, e.dur, e.vel].every(isNumber) && Array.isArray(e.glides);
-  if (e.type === 'hit') return typeof e.id === 'string' && isNumber(e.vel);
-  return e.type === 'clip' && typeof e.id === 'string';
+  if (!e || !within(e.t, 0, MAX_TIME)) return false;
+  if (e.type === 'note') return typeof e.inst === 'string' && within(e.midi, 0, 127) && within(e.dur, 0, MAX_TIME) && within(e.vel, 0, 2) && Array.isArray(e.glides) && e.glides.every(isGlide);
+  if (e.type === 'hit') return typeof e.id === 'string' && within(e.vel, 0, 2);
+  return e.type === 'clip' && typeof e.id === 'string' && (e.dur == null || within(e.dur, 0, MAX_TIME));
 }
 
 function isTrack(t) {
-  return Boolean(t) && isNumber(t.id) && typeof t.name === 'string' && isNumber(t.volume)
-    && (t.grid === undefined || (isNumber(t.grid?.start) && t.grid.bpm > 0))
+  return Boolean(t) && isNumber(t.id) && typeof t.name === 'string' && typeof t.muted === 'boolean' && within(t.volume, 0, 1.5)
+    && (t.grid === undefined || (isNumber(t.grid?.start) && within(t.grid.bpm, 20, 400)))
     && Array.isArray(t.events) && t.events.length > 0 && t.events.every(isEvent);
 }
 

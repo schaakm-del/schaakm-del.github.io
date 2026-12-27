@@ -36,6 +36,8 @@ export function initBoard(app) {
     button.classList.remove('on');
   }
 
+  app.engine.addEventListener('silence', () => [...playing.keys()].forEach(finish)); // z. B. Aufnahme gestoppt
+
   // Zweites Tippen auf ein laufendes Pad hält es an
   $('pads').addEventListener('click', (e) => {
     const button = e.target.closest('.pad');
