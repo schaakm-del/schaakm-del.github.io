@@ -33,7 +33,7 @@ export function initLearn(app) {
   const row = (piece) => {
     const stars = results[piece.id]?.stars ?? 0;
     const about = [LEVELS[piece.level], piece.info].filter(Boolean).join(', ');
-    return `<li><button class="song" data-id="${piece.id}"><b>${escape(piece.name)}</b>${piece.ar ? `<span lang="ar" dir="rtl">${piece.ar}</span>` : ''}${about ? `<small>${about}</small>` : ''}<i class="stars" aria-label="${stars} von 3 Sternen">${[0, 1, 2].map((i) => `<i${i < stars ? ' class="on"' : ''}></i>`).join('')}</i></button>${piece.imported ? `<button class="link" data-remove="${piece.id}" aria-label="${escape(piece.name)} löschen">Löschen</button>` : ''}</li>`;
+    return `<li><button class="song" data-id="${escape(piece.id)}"><b>${escape(piece.name)}</b>${piece.ar ? `<span lang="ar" dir="rtl">${escape(piece.ar)}</span>` : ''}${about ? `<small>${escape(about)}</small>` : ''}<i class="stars" aria-label="${stars} von 3 Sternen">${[0, 1, 2].map((i) => `<i${i < stars ? ' class="on"' : ''}></i>`).join('')}</i></button>${piece.imported ? `<button class="link" data-remove="${escape(piece.id)}" aria-label="${escape(piece.name)} löschen">Löschen</button>` : ''}</li>`;
   };
 
   function render() {

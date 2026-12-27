@@ -54,6 +54,10 @@ export function initRug(app) {
     const button = e.target.closest('button');
     if (button) sound(button.dataset.hit, 1);
   });
+  $('rug-head').addEventListener('click', (e) => {
+    const button = e.target.closest('button');
+    if (button && !e.detail) sound(button.dataset.hit, 1); // detail 0: per Tastatur ausgelöst
+  });
   grid.addEventListener('click', (e) => {
     const knot = e.target.closest('.knot');
     if (!knot) return;

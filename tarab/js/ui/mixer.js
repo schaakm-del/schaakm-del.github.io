@@ -4,6 +4,7 @@ import { $ } from './dom.js';
 export function initMixer(app) {
   const { studio, clock } = app;
   const list = $('song-tracks');
+  let removedAt = 0;
   let file = null;
   let link = null;
 
@@ -40,8 +41,11 @@ export function initMixer(app) {
       const row = document.createElement('li');
       row.dataset.id = track.id;
       row.classList.toggle('muted', track.muted);
-      row.innerHTML = `<b></b><button data-act="mute" aria-pressed="${track.muted}">${track.muted ? 'Aus' : 'An'}</button><button data-act="remove" >Löschen</button><canvas aria-hidden="true"></canvas><input type="range" min="0" max="1.5" step="0.05" value="${track.volume}" aria-label="Lautstärke">`;
+      row.innerHTML = `<b></b><button data-act="mute" aria-pressed="${track.muted}">${track.muted ? 'Aus' : 'An'}</button><button data-act="remove" >Löschen</button><canvas aria-hidden="true"></canvas><input type="range" min="0" max="1.5" step="0.05" value="${track.volume}">`;
       row.querySelector('b').textContent = track.name;
+      row.querySelector('[data-act=mute]').setAttribute('aria-label', `${track.name} stummschalten`);
+      row.querySelector('[data-act=remove]').setAttribute('aria-label', `${track.name} löschen`);
+      row.querySelector('input').setAttribute('aria-label', `Lautstärke ${track.name}`);
       list.append(row);
       sketch(row.querySelector('canvas'), track);
     }
@@ -61,6 +65,8 @@ export function initMixer(app) {
   }
 
   async function exportSong() {
+    if (studio.tracks.every((track) => track.muted)) { app.toast('Alle Spuren sind aus. Schalte mindestens eine an.'); return; }
+    studio.stop(); // Mischen braucht die ganze Rechenleistung, laufende Wiedergabe würde stottern
     const busy = $('busy');
     for (const id of ['busy-share', 'busy-save', 'busy-close']) $(id).hidden = true;
     $('busy-text').textContent = 'Dein Song wird gemischt …';
@@ -86,7 +92,8 @@ export function initMixer(app) {
     const act = e.target.dataset.act;
     const id = +e.target.closest('li')?.dataset.id;
     if (act === 'mute') studio.toggleMute(id);
-    if (act === 'remove') studio.remove(id);
+    // Nach dem Löschen rückt die nächste Spur nach oben; ein Doppeltipp darf sie nicht mitlöschen
+    if (act === 'remove' && e.timeStamp - removedAt > 500) { removedAt = e.timeStamp; studio.remove(id); }
   });
   list.addEventListener('input', (e) => studio.setVolume(+e.target.closest('li').dataset.id, +e.target.value));
   $('song-play').addEventListener('click', () => (studio.playing ? studio.stop() : studio.play()));
@@ -98,6 +105,7 @@ export function initMixer(app) {
     });
   });
   $('busy-close').addEventListener('click', () => $('busy').close());
+  $('busy').addEventListener('cancel', (e) => { if ($('busy-close').hidden) e.preventDefault(); }); // Zurück-Taste schließt erst, wenn der Song fertig ist
   studio.addEventListener('change', () => { if (!$('mixer').hidden) render(); });
 
   progress(0);

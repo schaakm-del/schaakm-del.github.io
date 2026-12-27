@@ -5,7 +5,6 @@
 **Stand**
 - `geschenk/`: fertig und live
 - `tarab/`: live; der Nutzer testet am iPhone und will jeden neuen Stand gleich online sehen
-- In Arbeit: Prüfung auf Fehler, Sicherheit und Tempo (Zweig `lokal-pruefung`)
 - Offen: Test auf echtem iPhone und Android-Gerät
 
 **Entscheidungen Tarab**
@@ -13,6 +12,9 @@
 - Klänge sind echte Aufnahmen (CC0 und CC BY, Nachweis in `samples.js` und in der App); Party-Keyboard, Bass und Kick sind eigene Synthese
 - Keine Melodien, Texte oder Ausschnitte der Vorbild-Songs: geschützt. Lernen geht mit gemeinfreien Liedern, eigenen Aufnahmen und MIDI-Dateien vom Handy
 - Stimme und eigene Soundboard-Klänge bleiben auf dem Gerät: Töne in IndexedDB `tarab` (`stimmen`, `klaenge`), Namen in `localStorage`; Aufnahme per AudioWorklet, damit sie im Takt liegt
+- Laden: Trommeln, Bass und Party-Keyboard zuerst, der Rest im Hintergrund (`sounds.complete`)
+- GitHub Pages lässt Dateien 10 Minuten zwischenspeichern: `notfall.js` holt bei Startfehlern einmal alles aus der `modulepreload`-Liste frisch, deshalb gehört jedes neue Modul dort hinein (Test prüft das)
+- CSP in `index.html`: nur eigene Skripte, keine fremden Adressen
 - Der Bass im Beat spielt die gewählte Tonleiter mit (`Beat.event`)
 - Tonhöhe je Aufnahme gemessen, Vierteltöne über die Abspielgeschwindigkeit exakt gestimmt
 - Aufnahme speichert Ereignisse statt Audio: klein, liegt in `localStorage`, Export rechnet mit derselben Engine eine WAV

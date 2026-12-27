@@ -6,7 +6,7 @@ import { isBlack, keyOf, noteName } from '../theory.js';
 export function keyHtml(midi, { tonic = false, extra = '', style = '' } = {}) {
   const name = noteName(midi);
   const quarter = name.endsWith('↓');
-  return `<div class="key${quarter ? ' quarter' : ''}${tonic ? ' tonic' : ''}${extra}" data-key="${keyOf(midi)}" data-midi="${midi}"${style}><b>${name}</b>${quarter ? '<small>¼</small>' : ''}</div>`;
+  return `<div class="key${quarter ? ' quarter' : ''}${tonic ? ' tonic' : ''}${extra}" data-key="${keyOf(midi)}" data-midi="${midi}" role="button" tabindex="0"${style}><b>${name}</b>${quarter ? '<small>¼</small>' : ''}</div>`;
 }
 
 /** Eine Reihe Klaviertasten von from bis to (beides weiße Tasten); tune(key) liefert { midi, inScale, tonic }. */
@@ -54,6 +54,7 @@ export function touchKeys(root, { press, slide }) {
   root.addEventListener('pointerdown', (e) => {
     const key = keyAt(e);
     if (!key) return;
+    release(e.pointerId); // falls ein Loslassen verloren ging, sonst klänge der alte Ton endlos
     root.setPointerCapture(e.pointerId);
     key.classList.add('down');
     fingers.set(e.pointerId, { key, voice: press(key, strength(key, e)) });
@@ -68,6 +69,17 @@ export function touchKeys(root, { press, slide }) {
     finger.voice = slide(finger.voice, key, strength(key, e));
   });
   for (const type of ['pointerup', 'pointercancel']) root.addEventListener(type, (e) => release(e.pointerId));
+
+  // Tastatur: Eingabe oder Leertaste spielt die angewählte Taste, solange sie gedrückt ist
+  root.addEventListener('keydown', (e) => {
+    const key = e.target;
+    if (e.repeat || !key.dataset.midi || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    release('keyboard');
+    key.classList.add('down');
+    fingers.set('keyboard', { key, voice: press(key, .8) });
+  });
+  for (const type of ['keyup', 'focusout']) root.addEventListener(type, () => release('keyboard'));
 
   return { releaseAll() { [...fingers.keys()].forEach(release); } };
 }

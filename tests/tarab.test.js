@@ -1,6 +1,7 @@
 // Start im Projektordner: node --test
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { MAQAMAT, PHRASES, RHYTHMS, TRACKS, keyOf, noteName, parseTrack, pianoNote, scaleNote } from '../tarab/js/theory.js';
 import { CLIPS, HITS, INSTRUMENTS } from '../tarab/js/samples.js';
 import { SONGS } from '../tarab/js/songs.js';
@@ -8,6 +9,7 @@ import { Lesson, fit, fromSequence, melody, pieceFromMidi, pieceFromTrack } from
 import { parseMidi } from '../tarab/js/midi.js';
 import { Beat } from '../tarab/js/beat.js';
 import { Studio, encodeWav } from '../tarab/js/studio.js';
+import { loadSounds } from '../tarab/js/engine.js';
 
 const maqam = (id) => MAQAMAT.find((m) => m.id === id);
 const rhythm = (id) => RHYTHMS.find((r) => r.id === id);
@@ -246,6 +248,14 @@ test('Studio: speichert, lädt wieder und übersteht kaputte oder gesperrte Spei
     setup(broken);
     assert.deepEqual(studio.tracks, [], broken);
   }
+  const [good] = JSON.parse(stored);
+  const [note] = good.events;
+  const damaged = [
+    { ...good, muted: '"><img src=x onerror=alert(1)>' }, { ...good, volume: 99 },
+    ...[{ glides: [null] }, { t: 1e7 }, { midi: 5000 }, { dur: -1 }].map((change) => ({ ...good, events: [{ ...note, ...change }] })),
+  ];
+  setup(JSON.stringify([good, ...damaged]));
+  assert.deepEqual(studio.tracks, [good]);
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('gesperrt'); } });
   try {
     const locked = new Studio(engine, beat);
@@ -254,6 +264,52 @@ test('Studio: speichert, lädt wieder und übersteht kaputte oder gesperrte Spei
     assert.equal(locked.saved, false);
   } finally {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: fakeStorage() });
+  }
+});
+
+test('Studio: hält nach drei Minuten an, behält die Spur und meldet es', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  let reported = 0;
+  studio.addEventListener('limit', () => { reported += 1; });
+  studio.record();
+  engine.ctx.currentTime += 1;
+  studio.capture.noteOn('oud', 50); // Finger bleibt liegen
+  engine.ctx.currentTime += 180;
+  t.mock.timers.tick(80);
+  assert.equal(studio.recording, false);
+  assert.equal(reported, 1);
+  assert.ok(studio.tracks[0].events[0].dur > 179);
+});
+
+test('Klänge: Trommeln und erstes Instrument zuerst, nach einem Fehler kein Fortschritt mehr', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const ctx = { decodeAudioData: async () => ({ numberOfChannels: 1, length: 1, sampleRate: 44100, duration: 1, getChannelData: () => Float32Array.of(1) }) };
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) });
+    const shares = [];
+    const sounds = await loadSounds(ctx, (share) => shares.push(share));
+    assert.equal(shares.at(-1), 1);
+    const [first] = Object.values(INSTRUMENTS);
+    assert.ok(first.zones.every((z) => sounds.has(z.file)));
+    await sounds.complete;
+    assert.ok(Object.values(CLIPS).every((c) => sounds.has(c.file)));
+
+    const waiting = [];
+    globalThis.fetch = (url) => (String(url).includes('dum-1') ? Promise.reject(new TypeError('Netz weg')) : new Promise((resolve) => waiting.push(resolve)));
+    let progress = 0;
+    const failure = assert.rejects(loadSounds(ctx, () => { progress += 1; }), /dum-1/);
+    const answer = () => waiting.splice(0).forEach((resolve) => resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) }));
+    for (let i = 0; i < 4; i++) { answer(); await settle(); } // bis dum-1 an der Reihe ist
+    for (let i = 0; i < 5; i++) { t.mock.timers.tick(5000); await settle(); }
+    await failure;
+    const before = progress;
+    answer();
+    await settle();
+    assert.equal(progress, before);
+  } finally {
+    globalThis.fetch = original;
   }
 });
 
@@ -389,4 +445,12 @@ test('Aufnahme als Übung: nur Spuren mit Melodie', () => {
   const track = { id: 3, name: 'Oud', inst: 'oud', events: [event(0.5, 50), event(1, 52), event(1.5, 53.5), event(2, 55)], grid: { start: 0.5, bpm: 120 } };
   assert.deepEqual(pieceFromTrack(track).parts[0].notes.map((n) => n.beat), [0, 1, 2, 3]);
   assert.equal(pieceFromTrack({ ...track, events: track.events.slice(0, 2) }), undefined);
+});
+
+test('Startseite: lädt jedes Modul vor, damit ein Update keine alten Dateien mischt', () => {
+  const app = new URL('../tarab/', import.meta.url);
+  const listed = [...readFileSync(new URL('index.html', app), 'utf8').matchAll(/rel="modulepreload" href="js\/([^"]+)"/g)].map((m) => m[1]);
+  const own = ['notfall.js', 'recorder-worklet.js']; // werden nicht als Modul der App importiert
+  const files = readdirSync(new URL('js/', app), { recursive: true }).filter((f) => f.endsWith('.js') && !own.includes(f));
+  assert.deepEqual(listed.sort(), files.sort());
 });
