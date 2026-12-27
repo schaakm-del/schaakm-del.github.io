@@ -214,6 +214,35 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 #song-empty { padding: 0 14px 16px; display: grid; gap: 10px; }
 #song-empty .photo { aspect-ratio: 3 / 4; border-radius: 6px; }
 
+/* ---------- Singen ---------- */
+.sing, #sing { --ground: #5b2350; }
+.tile:nth-child(6) img { animation-delay: -1.6s; }
+#sing { overflow-y: auto; }
+#sing .stage { flex: 1 1 80px; }
+.mic-deck { flex: none; display: grid; justify-items: center; gap: 8px; padding: 0 16px; text-align: center; }
+#mic { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: var(--madder); border: 5px solid var(--cloth); transition: scale .15s; }
+#mic:active { scale: .95; }
+#mic svg { width: 44px; height: 44px; }
+#mic[aria-pressed=true] { background: var(--cloth); color: var(--madder); animation: pulse 1.1s ease-in-out infinite; }
+[data-state=asking] #mic, [data-state=saving] #mic { opacity: .55; }
+.mic-deck .track-line { width: min(100%, 260px); }
+#mic-level { transition: transform .06s linear; }
+#mic-level.loud { background: var(--tea); }
+#sing-status { min-height: 2.8em; font-size: 15px; line-height: 1.4; display: grid; place-content: center; }
+#sing-status.problem { padding: 8px 12px; border-radius: 6px; background: var(--cloth); color: var(--ink); }
+#take { flex: none; display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 0 6px; margin: 0 14px; padding: 6px 6px 0 14px; background: #0003; border-radius: 6px; }
+#take b { font: 400 20px/1.1 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#take button { min-height: 44px; padding: 0 10px; border-radius: 6px; font-size: 14px; }
+#take-play { background: var(--saffron); color: var(--ink); font-weight: 600; }
+#take .tempo { grid-column: 1 / -1; padding: 0 8px 0 0; }
+#sing > .tempo { padding-block: 0; }
+.options { flex: none; display: flex; gap: 8px; padding: 0 14px; }
+.options button { flex: 1; min-height: 50px; padding: 4px 6px; border-radius: 6px; background: #0003; font-size: 14px; font-weight: 500; line-height: 1.2; }
+.options small { display: block; font-size: 13px; font-weight: 400; opacity: .85; }
+.options button[aria-pressed=true] { background: var(--cloth); color: var(--ink); }
+.options button[aria-disabled=true] { opacity: .55; }
+#sing > .hint { flex: none; padding-bottom: 16px; text-align: center; font-size: 13px; }
+
 /* ---------- Beat und Aufnahme ---------- */
 #transport { position: absolute; inset: auto 0 0; z-index: 5; height: calc(var(--bar) + var(--safe-b)); padding: 0 6px var(--safe-b); background: var(--cloth); color: var(--ink); display: grid; grid-template-columns: 1.1fr 1.2fr 1fr; }
 #transport::before { content: ""; position: absolute; inset: -8px 0 auto; height: 8px; background: var(--kilim) 50% 0 / 16px 8px repeat-x; }

@@ -53,6 +53,7 @@
       <a class="tile rug" href="#rug"><i class="weave" aria-hidden="true"></i><b>Beat-Teppich</b><span lang="ar">سجادة</span><small>Rhythmen weben</small></a>
       <a class="tile board" href="#board"><img src="bilder/muetze.webp" alt=""><b>Soundboard</b><span lang="ar">أصوات</span><small>Rufe, Melodien</small></a>
       <a class="tile mixer" href="#mixer"><img src="bilder/trio.webp" alt=""><b>Studio</b><span lang="ar">استوديو</span><small>Song teilen</small></a>
+      <a class="tile sing" href="#sing"><img src="bilder/ernst.webp" alt=""><b>Singen</b><span lang="ar">غناء</span><small>Stimme mit Echo</small></a>
     </nav>
     <button id="show-credits" class="link">Klänge und Lizenzen</button>
   </section>
@@ -93,6 +94,25 @@
     <div class="stage"><img class="puppet" src="bilder/muetze.webp" alt=""><p class="bubble" id="bubble" lang="ar" dir="rtl" hidden></p></div>
     <p class="hint">Melodien folgen der Tonleiter vom Keyboard: <b id="board-maqam"></b></p>
     <div id="pads"></div>
+  </section>
+
+  <!-- Singen -->
+  <section id="sing" class="screen play" data-state="idle" hidden>
+    <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Singen <span lang="ar">غناء</span></h2></header>
+    <div class="chips" id="fx-chips" role="radiogroup" aria-label="Klang der Stimme"></div>
+    <div class="stage"><img class="puppet" src="bilder/ernst.webp" alt=""></div>
+    <div class="mic-deck">
+      <button id="mic" aria-pressed="false" aria-label="Singen und aufnehmen"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="16" y="4" width="16" height="25" rx="8" fill="currentColor"/><path d="M9 21v2a15 15 0 0 0 30 0v-2M24 38v7M15 45h18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button>
+      <div class="track-line" aria-hidden="true"><i id="mic-level"></i></div>
+      <p id="sing-status" role="status"></p>
+    </div>
+    <div id="take" hidden>
+      <b id="take-name"></b><button id="take-play">Anhören</button><button id="take-remove">Löschen</button><button id="take-done">Fertig</button>
+      <label class="tempo"><span>Früher</span><input id="take-shift" type="range" min="-0.3" max="0.3" step="0.01" aria-label="Stimme im Takt verschieben"><span>Später</span></label>
+    </div>
+    <label class="tempo"><span>Echo</span><input id="echo" type="range" min="0" max="1" step="0.05"><output id="echo-out"></output></label>
+    <div class="options"><button id="sing-phones" aria-pressed="false">Kopfhörer<small></small></button><button id="sing-monitor" aria-pressed="false">Mich hören<small></small></button></div>
+    <p class="hint">Deine Stimme bleibt auf deinem Handy. Nichts wird hochgeladen.</p>
   </section>
 
   <!-- Studio -->
