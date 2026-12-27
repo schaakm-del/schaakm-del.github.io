@@ -21,6 +21,23 @@ export function scaleNote(maqam, degree) {
   return maqam.tonic + octave * 12 + maqam.steps[degree - octave * 7] / 2;
 }
 
+/** Der nächsthöhere Ton der Leiter über einer beliebigen Tonhöhe. */
+export function nextTone(maqam, midi) {
+  const quarters = Math.round((midi - maqam.tonic) * 2);
+  const step = ((quarters % 24) + 24) % 24;
+  return midi + ((maqam.steps.find((s) => s > step) ?? 24) - step) / 2;
+}
+
+/**
+ * Liegender Akkord zur Tonleiter: Quinte eine Oktave tiefer, Grundton, Terz. Vierteltöne würden sich als Dauerton reiben:
+ * Ohne reine Terz bleibt es bei Quinten (Rast), ohne reine Quinte beim Grundton in zwei Oktaven (Huzam).
+ */
+export function chord({ tonic, steps }) {
+  const third = steps[2];
+  const pure = steps[4] === 14;
+  return [tonic - (pure ? 5 : 12), tonic, ...(third % 2 === 0 ? [tonic + third / 2] : pure ? [tonic + 7] : [])];
+}
+
 /**
  * Was eine Klaviertaste im gewählten Maqam spielt.
  * Ein Viertelton (z. B. E halb-tief) liegt wie beim arabischen Keyboard auf der nächsthöheren Taste.

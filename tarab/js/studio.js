@@ -63,9 +63,14 @@ export class Studio extends EventTarget {
       const event = { t: this.#playedAt(), type: 'note', inst, midi: round(midi), dur: null, vel: round(vel), glides: [] };
       take.events.push(event);
       return {
-        glide: (target) => {
-          note.glide(target);
-          if (event.dur === null) event.glides.push([round(this.#playedAt() - event.t), round(target)]);
+        /** at = vorausgeplante Audio-Zeit, ease = Übergang, siehe Engine */
+        glide: (target, at, ease) => {
+          note.glide(target, at, ease);
+          if (event.dur !== null) return;
+          const time = at === undefined ? this.#playedAt() : at - this.#origin;
+          // nie vor dem letzten Wechsel, sonst behielte beim Abspielen der falsche das letzte Wort
+          const dt = Math.max(event.glides.at(-1)?.[0] ?? 0, round(time - event.t));
+          event.glides.push(ease ? [dt, round(target), ease] : [dt, round(target)]);
         },
         stop: () => {
           note.stop();
@@ -90,7 +95,7 @@ export class Studio extends EventTarget {
     },
     /** Läufe setzen auf dem nächsten Schlag ein, wenn ein Beat läuft. */
     phrase: (id, maqam) => {
-      const { when, bpm } = this.#grid();
+      const { when, bpm } = this.grid();
       const phrase = this.#engine.phrase(id, maqam, when, bpm);
       const take = this.#take;
       const events = take ? phrase.events.map((e) => ({ ...e, t: when - this.#origin + e.t })) : [];
@@ -275,7 +280,8 @@ export class Studio extends EventTarget {
     return this.tracks.flatMap((track) => track.events.map((event) => ({ track, event }))).sort(byTime);
   }
 
-  #grid() {
+  /** Nächster Schlag des hörbaren Beats, live oder als Spur; ohne Beat: sofort. */
+  grid() {
     if (this.#beat.playing) return { when: this.#beat.nextGrid(), bpm: this.#beat.bpm };
     const grid = (this.playing || this.recording) && this.tracks.find((t) => t.grid)?.grid;
     if (!grid) return { when: this.#now, bpm: this.#beat.bpm };
@@ -363,7 +369,7 @@ export class Studio extends EventTarget {
 /* Gespeichertes prüfen: Andere Seiten derselben Adresse können den Speicher auch beschreiben */
 const isNumber = Number.isFinite;
 const within = (n, min, max) => isNumber(n) && n >= min && n <= max;
-const isGlide = (g) => Array.isArray(g) && isNumber(g[0]) && within(g[1], 0, 127);
+const isGlide = (g) => Array.isArray(g) && isNumber(g[0]) && within(g[1], 0, 127) && (g[2] === undefined || within(g[2], 0, 1));
 const MAX_TIME = MAX_SECONDS + 60; // etwas Luft über der Aufnahmegrenze, falls das Handy beim Stoppen hängt
 
 function isEvent(e) {
