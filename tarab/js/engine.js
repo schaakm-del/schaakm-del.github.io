@@ -10,7 +10,15 @@ const OWN_LEVEL = 1;
 const NOTE_LEVEL = 1.6; // Melodie trägt über den Trommeln
 const PAN = { riqJingle: 0.28, riqTek: 0.22, riqDum: 0.15, sagatOpen: -0.32, sagatClosed: -0.3, clap: 0.18, ka: -0.08, tek: 0.06 };
 const CHOKES = { sagatClosed: 'sagatOpen' }; // geschlossene Zimbel dämpft die offene
-const VIBRATO = { ney: { cents: 7, hz: 5.1 } }; // die Ney-Aufnahmen sind gerade geblasen
+// Für Klänge ohne eigenes Vibrato: die Ney ist gerade geblasen, die Keyboards sind gerechnet. Es beginnt nach from und ist
+// bei full Sekunden voll da; beim Keyboard früh, weil Haltetöne in der Dabke kaum länger als eine halbe Sekunde sind.
+const VIBRATO = {
+  ney: { cents: 7, hz: 5.1, from: 0.3, full: 0.9 },
+  orgMijwiz: { cents: 14, hz: 6.3, from: 0.16, full: 0.42 },
+  orgZamr: { cents: 20, hz: 6, from: 0.16, full: 0.42 },
+  orgStreicher: { cents: 13, hz: 5.6, from: 0.2, full: 0.5 },
+  orgSynth: { cents: 17, hz: 5.8, from: 0.18, full: 0.45 },
+};
 const SILENT_NOTE = { glide() {}, stop() {}, cut() {} };
 
 const jitter = (range) => (Math.random() * 2 - 1) * range;
@@ -363,8 +371,8 @@ export class Engine extends EventTarget {
     let lfo;
     if (vibrato && source.detune) {
       const depth = node(ctx, 'Gain', { gain: 0 }, source.detune);
-      depth.gain.setValueAtTime(0, when + 0.3);
-      depth.gain.linearRampToValueAtTime(vibrato.cents, when + 0.9);
+      depth.gain.setValueAtTime(0, when + vibrato.from);
+      depth.gain.linearRampToValueAtTime(vibrato.cents, when + vibrato.full);
       lfo = node(ctx, 'Oscillator', { frequency: vibrato.hz * (1 + jitter(0.06)) }, depth);
       lfo.start(when);
     }
