@@ -1,0 +1,48 @@
+// Start im Projektordner: node --test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { findMelody } from '../tarab/js/melody.js';
+
+const RATE = 22050;
+const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
+
+/** Spielt Noten mit Obertönen; drums mischt Rauschschläge und einen Bass darunter. */
+function render(notes, seconds, { drums = false, detune = 0 } = {}) {
+  const out = new Float32Array(Math.round(seconds * RATE));
+  for (const { t, midi, dur } of notes) {
+    const start = Math.round(t * RATE);
+    const length = Math.round(dur * RATE);
+    for (let i = 0; i < length; i++) {
+      const s = i / RATE;
+      const shape = Math.min(1, s / 0.01, (dur - s) / 0.02) * Math.exp(-s * 1.5);
+      for (let h = 1; h <= 6; h++) out[start + i] += 0.2 * shape * 0.7 ** h * Math.sin(2 * Math.PI * hz(midi + detune) * h * s);
+    }
+  }
+  if (!drums) return out;
+  let seed = 1;
+  const noise = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; };
+  for (let i = 0; i < out.length; i++) {
+    const s = i / RATE;
+    out[i] += 0.12 * noise() * Math.exp(-(s % 0.25) * 40) + 0.12 * Math.sin(2 * Math.PI * hz(38) * s);
+  }
+  return out;
+}
+
+// eigene Tonfolge in Bayati, E halb-tief; ein Ton wird wiederholt
+const TUNE = [62, 63.5, 65, 67, 67, 65, 63.5, 62].map((midi, i) => ({ t: 0.2 + i * 0.35, midi, dur: 0.33 }));
+
+for (const [name, options] of [['allein', {}], ['mit Trommeln und Bass', { drums: true }], ['auf verstimmter Aufnahme', { detune: 0.2 }]]) {
+  test(`findMelody: erkennt Vierteltöne und Anschläge ${name}`, async () => {
+    const shares = [];
+    const found = await findMelody(render(TUNE, 3.4, options), RATE, (share) => shares.push(share));
+    assert.deepEqual(found.map((n) => n.midi), TUNE.map((n) => n.midi));
+    found.forEach((n, i) => assert.ok(Math.abs(n.t - TUNE[i].t) < 0.09, `Note ${i} bei ${n.t}`));
+    assert.equal(shares.at(-1), 1);
+  });
+}
+
+test('findMelody: Stille und zu kurze Aufnahmen ergeben nichts', async () => {
+  assert.deepEqual(await findMelody(new Float32Array(RATE), RATE), []);
+  assert.deepEqual(await findMelody(new Float32Array(100), RATE), []);
+  assert.deepEqual(await findMelody(new Float32Array(0), RATE), []);
+});

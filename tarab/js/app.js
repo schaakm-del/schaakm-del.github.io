@@ -9,6 +9,7 @@ import { initKeyboard } from './ui/keyboard.js';
 import { initDrums } from './ui/drums.js';
 import { initRug } from './ui/rug.js';
 import { initBoard } from './ui/board.js';
+import { initCutter } from './ui/cutter.js';
 import { initMixer } from './ui/mixer.js';
 import { initLearn } from './ui/learn.js';
 import { initSing } from './ui/sing.js';
@@ -257,6 +258,7 @@ async function boot() {
     get maqam() { return beat.maqam; },
     set maqam(maqam) { beat.maqam = maqam; },
   };
+  app.cut = initCutter(app);
   app.pages = {
     keyboard: initKeyboard(app), drums: initDrums(app), rug: initRug(app), board: initBoard(app), mixer: initMixer(app),
     ...initLearn(app), sing: initSing(app),

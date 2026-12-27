@@ -1,11 +1,9 @@
 // Soundboard: Rufe, Melodien und Einzelschläge auf Knopfdruck, dazu eigene Boards mit Klängen vom Handy.
-import { openMic, micProblem } from '../recorder.js';
-import { OwnBoards, toMono } from '../own-boards.js';
+import { OwnBoards } from '../own-boards.js';
 import { CLIPS } from '../samples.js';
 import { PHRASES } from '../theory.js';
-import { measureTake } from '../voice.js';
 import { $, chips, escape, quickTaps } from './dom.js';
-import { initCutter } from './cutter.js';
+import { initTake, readSound, titleOf } from './sound-input.js';
 
 const WOOL = [['#8f1a26'], ['#22306b'], ['#0c5a5c'], ['#fdf1dc', '#241009'], ['#a8431c'], ['#5b2417']];
 const SINGLE_HITS = [['clap', 'Klatschen', 'تصفيق'], ['tabl', 'Tabl', 'طبل'], ['sagatOpen', 'Sagat', 'صاجات'], ['riqJingle', 'Riq', 'رق']];
@@ -20,7 +18,7 @@ const COMMON = [
 const ALL = 'alle';
 const NEW = 'neu';
 const MAX_TAKE = 20; // Sekunden
-const MAX_FILE = 40e6; // Byte
+const LONGEST_CLIP = 10; // Sekunden je Klang
 const NAME_LENGTH = 28;
 
 export function initBoard(app) {
@@ -29,7 +27,6 @@ export function initBoard(app) {
   let board; // geöffnetes eigenes Board, sonst das allgemeine
   let pads = [];
   let editing = false;
-  let take; // laufende Aufnahme: { mic, timer }, solange das Mikrofon öffnet: {}
 
   const padHtml = (pad, i) => {
     const [yarn, ink] = WOOL[i % WOOL.length];
@@ -50,14 +47,14 @@ export function initBoard(app) {
     $('board-hint').innerHTML = !board ? `Melodien folgen der Tonleiter vom Keyboard: <b>${app.maqam.name}</b>`
       : editing ? (pads.length ? 'Tippe auf einen Klang, um ihn zu löschen.' : '')
         : 'Nimm dich selbst auf oder öffne eine Tondatei. Alles bleibt nur auf deinem Handy.';
-    $('board-record').textContent = take ? 'Stopp' : 'Aufnehmen';
-    $('board-record').setAttribute('aria-pressed', Boolean(take));
+    $('board-record').textContent = take.running() ? 'Stopp' : 'Aufnehmen';
+    $('board-record').setAttribute('aria-pressed', take.running());
   }
 
   function showChips() {
     const items = [{ id: ALL, name: 'Allgemein', ar: 'عام' }, ...own.list, { id: NEW, name: '+ Eigenes Board' }];
     chips($('board-chips'), items, board?.id ?? ALL, (id) => {
-      stopTake({ discard: true });
+      take.cancel();
       editing = false;
       if (id === NEW) {
         const name = ask('Wie soll dein Board heißen?', '');
@@ -72,64 +69,37 @@ export function initBoard(app) {
 
   // ---------- Klänge hinzufügen ----------
 
-  const openCutter = initCutter(app, async (name, samples, rate) => {
+  async function save(name, samples, rate) {
     const target = board;
     const saving = own.addClip(target, name, samples, rate);
     render();
     if (!await saving) app.toast('Der Speicher ist voll oder gesperrt. Der Klang bleibt nur bis zum Schließen.');
+  }
+
+  const take = initTake(app, {
+    longest: MAX_TAKE,
+    headphones: false,
+    onChange: render,
+    onSound: (samples, rate) => app.cut(`Klang ${board.clips.length + 1}`, samples, rate, { longest: LONGEST_CLIP, onSave: save }),
   });
-
-  async function record() {
-    if (take) { stopTake(); return; }
-    app.beat.stop();
-    app.studio.stop();
-    const mine = take = {};
-    render();
-    try {
-      const mic = await openMic(app.ctx, { headphones: false, onLost: () => stopTake() });
-      if (take !== mine) { mic.release(); return; } // inzwischen weggetippt
-      mine.mic = mic;
-      mine.timer = setTimeout(stopTake, MAX_TAKE * 1000);
-    } catch (error) {
-      console.warn('Mikrofon:', error);
-      if (take !== mine) return;
-      take = undefined;
-      render();
-      app.toast(micProblem(error));
-    }
-  }
-
-  async function stopTake({ discard = false } = {}) {
-    if (!take) return;
-    const { mic, timer } = take;
-    clearTimeout(timer);
-    take = undefined;
-    render();
-    if (!mic || discard) { mic?.release(); return; }
-    const { samples, rate } = await mic.stop();
-    const heard = measureTake(samples, rate);
-    if (!heard) { app.toast('Es war nichts zu hören. Geh näher ans Mikrofon.'); return; }
-    openCutter(`Klang ${board.clips.length + 1}`, samples.slice(heard.start, heard.end), rate);
-  }
 
   $('board-file').addEventListener('change', async (e) => {
     const [file] = e.target.files;
     e.target.value = ''; // dieselbe Datei darf nochmal gewählt werden
     if (!file) return;
-    if (file.size > MAX_FILE) { app.toast('Die Datei ist zu groß. Höchstens 40 MB.'); return; }
     try {
-      const buffer = await app.ctx.decodeAudioData(await file.arrayBuffer());
-      openCutter(file.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, NAME_LENGTH), toMono(buffer), buffer.sampleRate);
+      const { samples, rate } = await readSound(app.ctx, file);
+      app.cut(titleOf(file, NAME_LENGTH), samples, rate, { longest: LONGEST_CLIP, onSave: save });
     } catch (error) {
       console.warn('Tondatei nicht lesbar:', error);
-      app.toast('Diese Datei kann dein Browser nicht abspielen. Nimm MP3, M4A oder WAV.');
+      app.toast(error.message);
     }
   });
 
-  $('board-record').addEventListener('click', record);
+  $('board-record').addEventListener('click', take.toggle);
   $('board-edit').addEventListener('click', () => {
     editing = !editing;
-    stopTake({ discard: true });
+    take.cancel();
     render();
   });
   $('board-rename').addEventListener('click', () => {
@@ -188,5 +158,5 @@ export function initBoard(app) {
 
   showChips();
   own.restore();
-  return { show: render, hide: () => stopTake({ discard: true }), busy: () => Boolean(take) };
+  return { show: render, hide: take.cancel, busy: take.running };
 }
