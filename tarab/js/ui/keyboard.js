@@ -86,7 +86,12 @@ export function initKeyboard(app) {
   });
 
   /* Auswahl */
-  chips($('inst-chips'), Object.entries(INSTRUMENTS).map(([id, i]) => ({ id, name: i.name, ar: i.ar })), inst, (id) => { inst = id; octave = 0; render(); });
+  chips($('inst-chips'), Object.entries(INSTRUMENTS).map(([id, i]) => ({ id, name: i.name, ar: i.ar })), inst, (id) => {
+    inst = id;
+    octave = 0;
+    render();
+    app.engine.prefer([{ type: 'note', inst }])?.catch(() => { /* gemeldet beim Laden */ });
+  });
   const selectMaqam = chips($('maqam-chips'), MAQAMAT, app.maqam.id, (id) => { app.maqam = MAQAMAT.find((m) => m.id === id); render(); });
   $('mode-easy').addEventListener('click', () => { mode = 'easy'; render(); });
   $('mode-piano').addEventListener('click', () => { mode = 'piano'; render(); });
