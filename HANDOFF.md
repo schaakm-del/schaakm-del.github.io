@@ -14,6 +14,9 @@
 - Stimme und eigene Soundboard-Klänge bleiben auf dem Gerät: Töne in IndexedDB `tarab` (`stimmen`, `klaenge`), Namen in `localStorage`; Aufnahme per AudioWorklet, damit sie im Takt liegt
 - Laden: Trommeln, Bass und Party-Keyboard zuerst, der Rest im Hintergrund (`sounds.complete`)
 - GitHub Pages lässt Dateien 10 Minuten zwischenspeichern: `notfall.js` holt bei Startfehlern einmal alles aus der `modulepreload`-Liste frisch, deshalb gehört jedes neue Modul dort hinein (Test prüft das)
+- `sw.js` (Service Worker): Startseite, Skripte und Stile liegen als ein „Stand“ in einem einzigen Speichereintrag, jeder Tab bleibt bei seinem Stand; so mischt sich nie etwas. Jedes Öffnen fragt den Server, wartet aber höchstens 4 Sekunden. Klänge und Bilder kommen aus dem Speicher; ändert sich `samples.js`, werden sie zuerst frisch geholt. Filme laufen am Worker vorbei
+- Der Worker findet die Dateien selbst über Startseite und Importe. Er wird erst angemeldet, wenn alle Klänge da sind (`offline.js`). Startet die App nicht, meldet `notfall.js` ihn ab
+- `sw.js` nie löschen, sonst behalten Handys den alten: zum Abschalten den Inhalt wie oben in der Datei beschrieben ersetzen und den Aufruf in `app.js` entfernen
 - CSP in `index.html`: nur eigene Skripte, keine fremden Adressen
 - Der Bass im Beat spielt die gewählte Tonleiter mit (`Beat.event`)
 - Tonhöhe je Aufnahme gemessen, Vierteltöne über die Abspielgeschwindigkeit exakt gestimmt
@@ -30,10 +33,12 @@
 - `tarab/js/lesson.js` Lernlogik, `midi.js` MIDI lesen, `songs.js` Lieder mit Quelle
 - `tarab/js/recorder.js` Mikrofon, `voice.js` Stimmeffekte, `voice-store.js` Ablage, `own-boards.js` eigene Boards; `tests/stimme.test.js`, `tests/eigene.test.js`
 - `tarab/js/samples.js` + `tarab/klang/` Klänge; `tarab/bilder/` Fotos, Freisteller, Filme; `tarab/schrift/` Schriften (OFL)
+- `tarab/sw.js` und `tarab/js/offline.js` Start ohne Netz; `tests/offline.test.js`
 - `tests/tarab.test.js` Logiktests; `geschenk/index.html` komplettes Geschenkspiel
 
 **Risiken**
 - Sperre gegen Doppeltipp-Zoom, Lautstärken und Klang nur in Chromium bzw. gemessen geprüft, nicht am iPhone gehört
+- Service Worker nur in Chromium geprüft; auf dem iPhone Update, Start ohne Netz und Filme ansehen
 - iPhone: ältere iOS-Versionen bleiben bei stummgeschaltetem Klingelschalter still
 - Rhythmus „Khaliji“ und die Tonleitern sind nicht durch eine Fachquelle gegengeprüft
 

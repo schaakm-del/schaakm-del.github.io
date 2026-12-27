@@ -1,6 +1,6 @@
 // Eigene Soundboards: selbst aufgenommene oder vom Handy geladene Klänge. Namen liegen in localStorage, Töne in IndexedDB;
 // nichts davon verlässt das Gerät.
-import { loadJson, saveJson } from './storage.js';
+import { keepData, loadJson, saveJson } from './storage.js';
 import { VoiceStore, toFloat, toInt16 } from './voice-store.js';
 import { measureTake } from './voice.js';
 
@@ -87,6 +87,7 @@ export class OwnBoards {
     board.clips.push({ id: entry.id, name });
     try {
       await this.#store.put(entry);
+      keepData();
       return saveJson(KEY, this.list);
     } catch (error) {
       console.warn('Klang nicht gespeichert:', error);

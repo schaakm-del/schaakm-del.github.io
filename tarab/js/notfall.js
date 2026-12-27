@@ -8,6 +8,8 @@
     try {
       const files = [...document.querySelectorAll('link[rel=modulepreload], link[rel=stylesheet]')].map((link) => link.href);
       await Promise.all(files.map((file) => fetch(file, { cache: 'reload' })));
+      const worker = await navigator.serviceWorker?.getRegistration();
+      await worker?.unregister(); // falls er schuld ist; erst jetzt, denn ohne Netz startet die App nur mit ihm
     } catch { /* ohne Netz hilft nur die Meldung nach dem Neuladen */ }
     location.reload();
   }
