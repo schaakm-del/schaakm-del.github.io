@@ -1,6 +1,13 @@
 // Kleine Daten im Browser-Speicher; gesperrter oder voller Speicher darf die App nicht aufhalten.
 
-/** valid prüft gelesene Daten, denn sie können beschädigt oder von einer älteren Fassung sein. */
+/* Bausteine zum Prüfen gespeicherter Daten. */
+export const within = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
+/** Nachschlagename. Was jedes Objekt von Haus aus kennt (constructor, toString), fände im Klangverzeichnis falsche Einträge. */
+export const isName = (s) => typeof s === 'string' && !(s in {});
+/** Kennung eigener Töne. Dateinamen passen nicht, sonst könnte ein Eintrag mitgelieferte Klänge überschreiben. */
+export const isOwnId = (s) => isName(s) && /^[\w-]+$/.test(s);
+
+/** valid prüft gelesene Daten: Sie können beschädigt, von einer älteren Fassung oder von einer anderen Seite derselben Adresse sein. */
 export function loadJson(key, fallback, valid) {
   try {
     const data = JSON.parse(localStorage.getItem(key));

@@ -1,6 +1,6 @@
 // Studio: nimmt gespielte Ereignisse (kein Audio) spurweise auf, spielt sie ab, speichert sie und rechnet daraus eine WAV-Datei.
 
-import { keepData } from './storage.js';
+import { isName, keepData, within } from './storage.js';
 import { isVoiceEvent } from './voice.js';
 
 const STORAGE_KEY = 'tarab.song.v1';
@@ -47,7 +47,12 @@ export class Studio extends EventTarget {
   // Jede Änderung an den Spuren ersetzt die Liste, deshalb wird die Songlänge nur hier berechnet
   set tracks(list) {
     this.#tracks = list;
-    this.length = this.#endOf(list.flatMap((track) => track.events));
+    this.measure();
+  }
+
+  /** Songlänge neu bestimmen: Wie lange ein Klang dauert, steht erst fest, wenn er geladen ist. */
+  measure() {
+    this.length = this.#endOf(this.#tracks.flatMap((track) => track.events));
   }
 
   position() {
@@ -140,6 +145,7 @@ export class Studio extends EventTarget {
   play() {
     this.stop();
     if (!this.tracks.length) return;
+    this.measure();
     this.#beat.stop();
     this.playing = true;
     this.#run();
@@ -375,16 +381,15 @@ export class Studio extends EventTarget {
 
 /* Gespeichertes prüfen: Andere Seiten derselben Adresse können den Speicher auch beschreiben */
 const isNumber = Number.isFinite;
-const within = (n, min, max) => isNumber(n) && n >= min && n <= max;
-const isGlide = (g) => Array.isArray(g) && within(g[0], -1, MAX_TIME) && within(g[1], 0, 127) && (g[2] === undefined || within(g[2], 0, 1));
 const MAX_TIME = MAX_SECONDS + 60; // etwas Luft über der Aufnahmegrenze, falls das Handy beim Stoppen hängt
+const isGlide = (g) => Array.isArray(g) && within(g[0], -1, MAX_TIME) && within(g[1], 0, 127) && (g[2] === undefined || within(g[2], 0, 1));
 
 function isEvent(e) {
   if (!e || !within(e.t, 0, MAX_TIME)) return false;
-  if (e.type === 'note') return typeof e.inst === 'string' && within(e.midi, 0, 127) && within(e.dur, 0, MAX_TIME) && within(e.vel, 0, 2) && Array.isArray(e.glides) && e.glides.every(isGlide);
-  if (e.type === 'hit') return typeof e.id === 'string' && within(e.vel, 0, 2);
-  if (e.type === 'voice') return isVoiceEvent(e);
-  return e.type === 'clip' && typeof e.id === 'string' && (e.dur == null || within(e.dur, 0, MAX_TIME));
+  if (e.type === 'note') return isName(e.inst) && within(e.midi, 0, 127) && within(e.dur, 0, MAX_TIME) && within(e.vel, 0, 2) && Array.isArray(e.glides) && e.glides.every(isGlide);
+  if (e.type === 'hit') return isName(e.id) && within(e.vel, 0, 2);
+  if (e.type === 'voice') return isVoiceEvent(e, MAX_TIME);
+  return e.type === 'clip' && isName(e.id) && (e.dur == null || within(e.dur, 0, MAX_TIME));
 }
 
 export function isTrack(t) {

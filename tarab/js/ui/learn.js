@@ -1,6 +1,6 @@
 // Lernen: Songs auswählen, eigene aus Tondatei, Mikrofon oder MIDI dazuholen, beste Ergebnisse merken.
 import { SONGS } from '../songs.js';
-import { fromSequence, pieceFromMidi, pieceFromTrack } from '../lesson.js';
+import { fromSequence, isPiece, isResult, pieceFromMidi, pieceFromTrack } from '../lesson.js';
 import { findMelody } from '../melody.js';
 import { parseMidi } from '../midi.js';
 import { loadJson, saveJson } from '../storage.js';
@@ -17,13 +17,8 @@ const LEVELS = ['', 'leicht', 'mittel', 'schwer'];
 
 const BUILT_IN = SONGS.map((song) => ({ ...song, parts: [{ name: song.name, notes: fromSequence(song.notes, song.upbeat) }], part: 0 }));
 
-const isNote = (n) => n && [n.beat, n.midi, n.beats].every(Number.isFinite) && n.beats > 0;
-const isPiece = (p) => p && typeof p.id === 'string' && typeof p.name === 'string' && p.bpm > 0
-  && Array.isArray(p.parts) && p.parts.every((part) => typeof part?.name === 'string' && part.notes?.length && part.notes.every(isNote))
-  && Boolean(p.parts[p.part]);
-
 export function initLearn(app) {
-  const results = loadJson(RESULTS_KEY, {}, (data) => data && typeof data === 'object');
+  const results = Object.fromEntries(Object.entries(loadJson(RESULTS_KEY, {}, Boolean)).filter(([, result]) => isResult(result)));
   let imports = loadJson(IMPORTS_KEY, [], Array.isArray).filter(isPiece);
   let recordings = [];
 

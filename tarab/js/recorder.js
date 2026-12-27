@@ -16,6 +16,7 @@ const PROBLEMS = {
     : 'Das Mikrofon ist gesperrt. Tippe neben der Adresse auf das Symbol, dann Berechtigungen, Mikrofon, Zulassen. Danach nochmal tippen.',
   missing: 'Kein Mikrofon gefunden. Stecke Kopfhörer mit Mikrofon an und tippe nochmal.',
   busy: 'Das Mikrofon ist gerade belegt, zum Beispiel durch einen Anruf. Beende ihn und tippe nochmal.',
+  hidden: 'Die App war im Hintergrund, deshalb blieb das Mikrofon aus. Tippe nochmal.',
   unknown: 'Das Mikrofon hat nicht geantwortet. Lade die Seite neu und versuch es nochmal.',
 };
 const BY_NAME = {
@@ -69,24 +70,34 @@ export async function openMic(ctx, { headphones, onLevel = () => {}, onLost = ()
   let source;
   let node;
   let closed = false;
+  let timer;
   const watch = new AbortController();
   function release() {
     if (closed) return;
     closed = true;
+    clearTimeout(timer);
     watch.abort();
     stream?.getTracks().forEach((track) => track.stop());
     source?.disconnect();
     node?.disconnect();
     setSession('playback');
-    if (ctx.state !== 'running') ctx.resume().catch(() => { /* gelingt beim nächsten Tippen */ });
+    if (ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => { /* gelingt beim nächsten Tippen */ });
   }
 
   try {
-    const loaded = ctx.audioWorklet.addModule(new URL('./recorder-worklet.js', import.meta.url));
+    const loaded = ctx.audioWorklet.addModule(new URL('./recorder-worklet.js', import.meta.url)).catch(() => { throw problem('unknown'); });
     loaded.catch(() => { /* wird unten abgewartet */ });
     stream = await navigator.mediaDevices.getUserMedia(micConstraints(headphones));
-    await loaded;
-    await ctx.resume();
+    // Ab hier ist das Mikrofon offen. Hängt etwas (kein Netz, Anruf) oder ist die App nicht zu sehen, muss es wieder zugehen
+    const giveUp = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(problem('unknown')), READY_TIMEOUT);
+      const check = () => { if (document.hidden) reject(problem('hidden')); };
+      document.addEventListener('visibilitychange', check, watch);
+      check();
+    });
+    giveUp.catch(() => { /* zählt nur, solange unten gewartet wird */ });
+    await Promise.race([giveUp, loaded]);
+    await Promise.race([giveUp, ctx.resume()]);
     const [track] = stream.getAudioTracks();
     source = ctx.createMediaStreamSource(stream);
     node = new AudioWorkletNode(ctx, 'tarab-recorder', { outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit' });
@@ -94,8 +105,7 @@ export async function openMic(ctx, { headphones, onLevel = () => {}, onLost = ()
     const latencies = [];
     let finished;
     const done = new Promise((resolve) => { finished = resolve; });
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(problem('unknown')), READY_TIMEOUT);
+    await Promise.race([giveUp, new Promise((resolve) => {
       node.port.onmessage = ({ data }) => {
         if (data.done) { finished(); return; }
         clearTimeout(timer);
@@ -106,12 +116,13 @@ export async function openMic(ctx, { headphones, onLevel = () => {}, onLost = ()
       };
       source.connect(node);
       node.connect(ctx.destination); // gibt nur Stille aus; ohne Ausgang rechnen manche Browser den Knoten nicht
-    });
+    })]);
 
-    // Anruf, andere App oder abgezogene Kopfhörer
+    // Anruf, andere App, abgezogene Kopfhörer oder App im Hintergrund
     const lost = () => { if (!closed) onLost(); };
     track.addEventListener('ended', lost, watch);
     track.addEventListener('mute', () => setTimeout(() => { if (track.muted) lost(); }, 600), watch);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) lost(); }, watch);
     ctx.addEventListener('statechange', () => { if (ctx.state !== 'running') lost(); }, watch);
 
     return {

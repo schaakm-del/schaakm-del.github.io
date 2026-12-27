@@ -1,4 +1,5 @@
 // Ablage eigener Aufnahmen: IndexedDB auf diesem Gerät, 16 Bit mono. Nichts davon verlässt das Handy.
+import { isOwnId } from './storage.js';
 
 const DB = 'tarab';
 const STORES = ['stimmen', 'klaenge']; // Gesang im Song, eigene Klänge fürs Soundboard
@@ -71,6 +72,20 @@ export class VoiceStore {
   }
 }
 
+/** Macht einen abgelegten Ton unter id spielbar. Ergebnis: false, wenn der Eintrag fehlt oder beschädigt ist. */
+export function provide({ ctx, sounds }, id, entry) {
+  try {
+    const samples = toFloat(entry.pcm);
+    const buffer = ctx.createBuffer(1, samples.length, entry.rate);
+    buffer.copyToChannel(samples, 0);
+    sounds.set(id, { buffer, onset: 0 });
+    return true;
+  } catch (error) {
+    console.warn('Eigener Ton nicht lesbar:', error);
+    return false;
+  }
+}
+
 /** Verbindet Ablage, Klang-Engine und Studio: lädt Stimmen beim Start und löscht, was in keinem Song mehr vorkommt. */
 export class VoiceLibrary {
   #engine;
@@ -85,18 +100,17 @@ export class VoiceLibrary {
     studio.addEventListener('change', () => this.#tidy());
   }
 
-  /** Lädt die Stimmen des gespeicherten Songs. lost = Spuren ohne Tondaten (entfernt), locked = Speicher nicht lesbar. */
+  /** Lädt die Stimmen des gespeicherten Songs. lost = Spuren ohne lesbare Tondaten (entfernt), locked = Speicher nicht lesbar. */
   async restore() {
     const tracks = this.#studio.tracks.filter((t) => t.events[0].type === 'voice');
     let lost = 0;
     try {
-      const ids = await this.#store.ids();
+      const ids = (await this.#store.ids()).filter(isOwnId);
       for (const id of ids) this.#known.add(id);
       for (const track of tracks) {
-        const event = track.events[0];
-        const entry = ids.includes(event.id) ? await this.#store.get(event.id) : null;
-        if (entry?.pcm?.length) this.#provide(entry);
-        else if (this.#studio.tracks.includes(track)) {
+        const { id } = track.events[0];
+        if (ids.includes(id) && provide(this.#engine, id, await this.#store.get(id))) continue;
+        if (this.#studio.tracks.includes(track)) {
           this.#studio.remove(track.id);
           lost++;
         }
@@ -112,7 +126,7 @@ export class VoiceLibrary {
   /** Macht eine neue Aufnahme spielbar und legt sie ab. Ergebnis: false, wenn der Browser das Speichern verweigert. */
   async add(id, samples, rate) {
     const entry = { id, rate, pcm: toInt16(samples) };
-    this.#provide(entry);
+    provide(this.#engine, id, entry);
     this.#known.add(id);
     try {
       await this.#store.put(entry);
@@ -121,13 +135,6 @@ export class VoiceLibrary {
       console.warn('Stimme nicht gespeichert:', error); // bleibt bis zum Schließen der App spielbar
       return false;
     }
-  }
-
-  #provide({ id, rate, pcm }) {
-    const samples = toFloat(pcm);
-    const buffer = this.#engine.ctx.createBuffer(1, samples.length, rate);
-    buffer.copyToChannel(samples, 0);
-    this.#engine.sounds.set(id, { buffer, onset: 0 });
   }
 
   #tidy() {

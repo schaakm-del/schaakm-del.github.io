@@ -137,5 +137,5 @@ export function initMixer(app) {
   studio.addEventListener('change', () => { if (!$('mixer').hidden) render(); });
 
   progress(0);
-  return { show: render, progress, open, playWhenLoaded };
+  return { show() { studio.measure(); render(); }, progress, open, playWhenLoaded };
 }

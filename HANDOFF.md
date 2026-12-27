@@ -21,6 +21,9 @@
 - Der Worker findet die Dateien selbst über Startseite und Importe. Er wird erst angemeldet, wenn alle Klänge da sind (`offline.js`). Startet die App nicht, meldet `notfall.js` ihn ab
 - `sw.js` nie löschen, sonst behalten Handys den alten: zum Abschalten den Inhalt wie oben in der Datei beschrieben ersetzen und den Aufruf in `app.js` entfernen
 - CSP in `index.html`: nur eigene Skripte, keine fremden Adressen
+- Gespeichertes wird beim Laden streng geprüft (`storage.js`, `isTrack`, `isPiece`, `isVoiceEvent`): Beschädigtes fällt einzeln weg, der Rest bleibt; neue Felder dort mit aufnehmen
+- Mikrofon nur, solange die App zu sehen ist; nach jedem Fehler beim Öffnen geht es wieder zu
+- Zwei Fenster: Hat das andere gespeichert, lädt dieses neu, sobald es den Fokus bekommt
 - Bass (`Beat.event`) und Begleitung (`Beat.backing`) folgen der Tonleiter, nicht der gespielten Taste
 - Tasten: seitlich wischen gleitet, hoch oder runter ziehen beugt bis zu einem Ganzton. Triller sind `glides` mit Übergangszeit als drittem Wert
 - Tonhöhe je Aufnahme gemessen, Vierteltöne über die Abspielgeschwindigkeit exakt gestimmt
@@ -37,7 +40,7 @@
 - `tarab/js/app.js` Laden, Seitenwechsel, Leiste; `tarab/js/ui/` die Seiten
 - `tarab/js/lesson.js` Lernlogik, `midi.js` MIDI lesen, `melody.js` Noten aus Ton, `songs.js` Lieder mit Quelle
 - `tarab/js/share.js` Song-Links (Format), `ui/share.js` das Fenster dazu, `templates.js` Vorlagen; `tests/teilen.test.js`
-- `tarab/js/recorder.js` Mikrofon, `voice.js` Stimmeffekte, `voice-store.js` Ablage, `own-boards.js` eigene Boards; `tests/stimme.test.js`, `tests/eigene.test.js`, `tests/melodie.test.js`
+- `tarab/js/recorder.js` Mikrofon, `voice.js` Stimmeffekte, `voice-store.js` Ablage, `own-boards.js` eigene Boards; `tests/stimme.test.js`, `tests/eigene.test.js`, `tests/melodie.test.js`; `tests/sicherheit.test.js` beschädigte Daten und Mikrofon
 - `tarab/js/samples.js` + `tarab/klang/` Klänge; `tarab/bilder/` Fotos, Freisteller, Filme; `tarab/schrift/` Schriften (OFL)
 - `tarab/sw.js` und `tarab/js/offline.js` Start ohne Netz; `tests/offline.test.js`
 - `tests/tarab.test.js` Logiktests, `tests/spielhilfen.test.js` Triller, Beugen, Begleitung; `geschenk/index.html` komplettes Geschenkspiel
