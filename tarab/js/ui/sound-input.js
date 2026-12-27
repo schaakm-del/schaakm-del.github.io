@@ -4,13 +4,32 @@ import { toMono } from '../own-boards.js';
 import { measureTake } from '../voice.js';
 
 const MAX_FILE = 40e6; // Byte
+const MAX_LENGTH = 20 * 60; // Sekunden; entpackt belegt Ton ein Vielfaches der Datei, 20 Minuten in Stereo sind schon rund 460 MB
+const HEAD_TIMEOUT = 3000;
 
 /** Lesbarer Name aus einem Dateinamen. */
 export const titleOf = (file, longest) => file.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, longest);
 
+/** Spieldauer in Sekunden, ohne die Datei zu entpacken; NaN, wenn der Browser sie nicht nennt. */
+async function lengthOf(file) {
+  const audio = new Audio();
+  const link = URL.createObjectURL(file);
+  await new Promise((resolve) => {
+    audio.onloadedmetadata = audio.onerror = resolve;
+    setTimeout(resolve, HEAD_TIMEOUT); // manche iPhones laden ohne Antippen nichts vor
+    Object.assign(audio, { preload: 'metadata', src: link });
+  });
+  const { duration } = audio;
+  audio.removeAttribute('src');
+  URL.revokeObjectURL(link);
+  return duration;
+}
+
 /** Tondatei als eine Spur: { samples, rate }. Fehler tragen eine Meldung für den Nutzer. */
 export async function readSound(ctx, file) {
   if (file.size > MAX_FILE) throw new Error('Die Datei ist zu groß. Höchstens 40 MB.');
+  const length = await lengthOf(file);
+  if (length > MAX_LENGTH && length < Infinity) throw new Error('Die Aufnahme ist zu lang. Höchstens 20 Minuten.');
   try {
     const buffer = await ctx.decodeAudioData(await file.arrayBuffer());
     return { samples: toMono(buffer), rate: buffer.sampleRate };
@@ -25,6 +44,7 @@ export async function readSound(ctx, file) {
  */
 export function initTake(app, { longest, headphones, onChange, onSound }) {
   let take; // laufende Aufnahme: { mic, timer }, solange das Mikrofon öffnet: {}
+  let ending; // gestoppte Aufnahme, deren letzte Töne noch kommen
 
   async function start() {
     app.beat.stop();
@@ -46,13 +66,16 @@ export function initTake(app, { longest, headphones, onChange, onSound }) {
   }
 
   async function stop({ discard = false } = {}) {
+    if (discard) ending = undefined;
     if (!take) return;
     const { mic, timer } = take;
     clearTimeout(timer);
     take = undefined;
     onChange();
     if (!mic || discard) { mic?.release(); return; }
+    ending = mic;
     const { samples, rate } = await mic.stop();
+    if (ending !== mic) return; // inzwischen weggetippt
     const heard = measureTake(samples, rate);
     if (!heard) { app.toast('Es war nichts zu hören. Geh näher ans Mikrofon.'); return; }
     onSound(samples.slice(heard.start, heard.end), rate);
