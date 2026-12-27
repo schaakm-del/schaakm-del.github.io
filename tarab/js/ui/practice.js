@@ -58,9 +58,9 @@ export function initPractice(app, onResult) {
     const height = Math.round(seen * eye / (eye * Math.cos(LEAN) - seen * Math.sin(LEAN))); // so lang, dass er schräg gelegt bis oben reicht
     const scale = Math.min(SHARPNESS, devicePixelRatio || 1);
     canvas.width = (width + 2 * BRAID) * scale;
-    canvas.height = height * scale;
+    canvas.height = seen * scale; // schräg gesehen ist die Bahn so viel kürzer, mehr Bildpunkte sähe man nicht
     Object.assign(canvas.style, { width: `${width + 2 * BRAID}px`, height: `${height}px`, transform: `perspective(${eye}px) rotateX(${LEAN}rad)` });
-    paint.setTransform(scale, 0, 0, scale, BRAID * scale, 0);
+    paint.setTransform(scale, 0, 0, canvas.height / height, BRAID * scale, 0);
     paint.imageSmoothingEnabled = false; // die Borte hat harte Stufen
     weave(height);
 
