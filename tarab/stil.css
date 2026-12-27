@@ -6,7 +6,7 @@
 
 /* Farben: gefärbte Teppichwolle, dazu Tee und Abendhimmel */
 :root {
-  color-scheme: dark;
+  color-scheme: only dark; /* Safari darf die Farben nicht selbst umrechnen */
   --night: #1b1226;
   --indigo: #22306b;
   --madder: #8f1a26;
@@ -18,7 +18,11 @@
   --tea: #e07a2a;
   --ink: #241009;
   --bar: 68px;
+  /* Freizuhalten: oben und unten Dynamic Island und Home-Balken, im Querformat links und rechts die Insel */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
   --display: Lalezar, "Arial Black", system-ui, sans-serif;
   /* Kelim-Borte: gestufte Dreiecke */
   --kilim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='16' shape-rendering='crispEdges'%3E%3Cpath fill='%23fdf1dc' d='M0 16h32v-4h-4V8h-4V4h-4V0h-8v4H8v4H4v4H0z'/%3E%3Cpath fill='%238f1a26' d='M8 16h16v-4h-4V8h-8v4H8z'/%3E%3Cpath fill='%23eda43a' d='M14 16h4v-4h-4z'/%3E%3C/svg%3E");
@@ -26,6 +30,7 @@
 
 * { box-sizing: border-box; margin: 0; min-width: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
+html { background: var(--night); }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; }
 body { background: var(--night); color: var(--cloth); font: 16px/1.4 Readex, system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #app { position: relative; width: min(100%, 480px); height: 100%; height: 100dvh; margin: 0 auto; overflow: hidden; background: var(--night); }
@@ -40,7 +45,7 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 .link { min-height: 44px; padding: 0 8px; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
 .hint { font-size: 14px; padding: 0 16px; }
 
-.screen { position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; padding: var(--safe-t) var(--safe-r) 0 var(--safe-l); }
 
 /* ---------- Fotos und Filme ---------- */
 .photo { position: relative; overflow: hidden; }
@@ -73,7 +78,7 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 @keyframes pulse { 50% { scale: 1.04; } }
 
 /* ---------- Menü ---------- */
-#menu { background: var(--walnut); overflow-y: auto; padding: calc(env(safe-area-inset-top, 0px) + 18px) 14px calc(var(--bar) + var(--safe-b) + 14px); gap: 14px; }
+#menu { background: var(--walnut); overflow-y: auto; padding: calc(var(--safe-t) + 18px) calc(var(--safe-r) + 14px) calc(var(--bar) + var(--safe-b) + 14px) calc(var(--safe-l) + 14px); gap: 14px; }
 .menu-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 14px; }
 .menu-head h2 { font-size: 40px; display: flex; gap: .3em; }
 .menu-head h2 span { color: var(--saffron); }
@@ -129,8 +134,12 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 
 .stage { flex: 1 1 0; min-height: 0; position: relative; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
 .puppet { height: 104%; max-height: 330px; margin-bottom: -7%; width: auto; object-fit: contain; object-position: 50% 100%; transform-origin: 50% 100%; will-change: transform; }
-#keyboard .stage { justify-content: flex-end; }
-#maqam-mood { position: absolute; left: 18px; bottom: 14px; max-width: 40%; font: 400 24px/1.1 var(--display); }
+#keyboard .stage { justify-content: flex-end; min-height: 46px; }
+#maqam-mood { position: absolute; left: 18px; bottom: 58px; max-width: 40%; font: 400 24px/1.1 var(--display); }
+/* Triller und Begleitung stehen unten auf der Bühne */
+#keyboard .tools { position: relative; }
+#keyboard .options { position: absolute; left: 0; bottom: calc(100% + 8px); }
+#keyboard .options button { flex: none; min-height: 46px; padding: 4px 16px; font-size: 16px; }
 
 .tools { display: flex; gap: 10px; justify-content: space-between; padding: 0 14px; }
 .switch, .stepper { display: flex; align-items: center; background: #0003; border-radius: 6px; padding: 3px; }
@@ -141,7 +150,7 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 .touch { touch-action: none; }
 
 /* ---------- Tasten ---------- */
-#keys { flex: none; height: clamp(230px, 42dvh, 380px); padding: 0 6px 10px; display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
+#keys { flex: 0 1 auto; height: clamp(230px, 42dvh, 380px); padding: 0 6px 10px; display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
 .row { position: relative; display: flex; gap: 3px; }
 .key { position: relative; flex: 1; border-radius: 0 0 7px 7px; background: linear-gradient(#e9d8ba, var(--cloth) 30%); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 9px; gap: 1px; border-bottom: 7px solid #c9ab7c; }
 .key b { font: 400 19px/1 var(--display); }
@@ -154,7 +163,7 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 .key.black.quarter { background: linear-gradient(#a9641a, #d58a2c); color: var(--ink); }
 .key.black b { font-size: 13px; }
 .key.black small { display: none; }
-.key.down { translate: 0 4px; border-bottom-width: 3px; background: var(--tea); color: var(--ink); filter: none; }
+.key.down { translate: 0 calc(4px - var(--bend, 0) * 5px); border-bottom-width: 3px; background: var(--tea); color: var(--ink); filter: none; }
 
 /* ---------- Lernen ---------- */
 .songs { --focus: var(--cloth); flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 20px; display: grid; align-content: start; gap: 10px; }
@@ -312,7 +321,7 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 .big.quiet { background: #fff2; color: var(--cloth); }
 
 /* ---------- Beat und Aufnahme ---------- */
-#transport { position: absolute; inset: auto 0 0; z-index: 5; height: calc(var(--bar) + var(--safe-b)); padding: 0 6px var(--safe-b); background: var(--cloth); color: var(--ink); display: grid; grid-template-columns: 1.1fr 1.2fr 1fr; }
+#transport { position: absolute; inset: auto 0 0; z-index: 5; height: calc(var(--bar) + var(--safe-b)); padding: 0 calc(var(--safe-r) + 6px) var(--safe-b) calc(var(--safe-l) + 6px); background: var(--cloth); color: var(--ink); display: grid; grid-template-columns: 1.1fr 1.2fr 1fr; }
 #transport::before { content: ""; position: absolute; inset: -8px 0 auto; height: 8px; background: var(--kilim) 50% 0 / 16px 8px repeat-x; }
 #transport > * { display: flex; align-items: center; gap: 9px; padding: 0 8px; text-align: left; }
 #transport b { display: block; font: 400 19px/1.1 var(--display); }
@@ -332,8 +341,11 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 @media (max-width: 350px) {
   #lesson .switch button, #lesson-speed { padding-inline: 7px; font-size: 13px; }
 }
+@media (max-height: 700px) {
+  #maqam-mood { bottom: 50px; max-width: 70%; font-size: 18px; white-space: nowrap; }
+}
 @media (max-width: 385px) {
-  #transport { padding-inline: 2px; }
+  #transport { padding-inline: calc(var(--safe-l) + 2px) calc(var(--safe-r) + 2px); }
   #transport > * { gap: 6px; padding: 0 5px; }
   #transport b { font-size: 17px; }
   #transport i { width: 32px; height: 32px; }
@@ -375,17 +387,26 @@ dialog li { margin-bottom: 6px; overflow-wrap: anywhere; }
 dialog li a { text-decoration: underline; }
 progress { width: 100%; height: 14px; accent-color: var(--saffron); }
 .busy-actions { display: grid; gap: 10px; margin-top: 12px; }
-#toast { pointer-events: none; position: absolute; z-index: 30; left: 16px; right: 16px; bottom: calc(var(--bar) + var(--safe-b) + 22px); padding: 12px 16px; background: var(--ink); color: var(--cloth); border-radius: 6px; text-align: center; animation: pop .2s; }
+#toast { pointer-events: none; position: absolute; z-index: 30; left: calc(var(--safe-l) + 16px); right: calc(var(--safe-r) + 16px); bottom: calc(var(--bar) + var(--safe-b) + 22px); padding: 12px 16px; background: var(--ink); color: var(--cloth); border-radius: 6px; text-align: center; animation: pop .2s; }
 
 /* Querformat auf dem Handy: volle Breite, Tasten nebeneinander */
+/* Aufgeklapptes iPhone und kleine Tablets: ganze Breite nutzen, Menü dreispaltig */
+@media (min-width: 560px) and (max-width: 860px) and (min-height: 521px) {
+  #app { width: 100%; }
+  .tiles { grid-template-columns: repeat(3, 1fr); }
+  #start .photo { height: 56dvh; }
+  #pads { grid-template-columns: repeat(4, 1fr); }
+}
+
 @media (orientation: landscape) and (max-height: 520px) {
   #app { width: 100%; }
-  #start { flex-direction: row; }
+  #start { flex-direction: row; padding-left: 0; }
   #start .photo { width: 50%; height: 100%; -webkit-mask-image: linear-gradient(90deg, #000 78%, transparent); mask-image: linear-gradient(90deg, #000 78%, transparent); }
   .start-body { margin: 0; }
   .glass { height: 22dvh; }
   :root { --bar: 54px; }
   #keyboard .stage { display: none; }
+  #keyboard .options { position: static; }
   #keyboard { gap: 5px; }
   #keyboard .bar { position: absolute; z-index: 2; padding: 0; }
   #keyboard .bar h2 { display: none; }
@@ -395,7 +416,14 @@ progress { width: 100%; height: 14px; accent-color: var(--saffron); }
   #keys .row:first-child { order: 1; } /* hohe Oktave nach rechts */
   #lesson { gap: 5px; }
   #lesson-keys { height: 36dvh; }
+  /* Trommel: Titel und Auswahl teilen sich eine Zeile, der Rest gehört dem Fell */
   #drums .stage { display: none; }
+  #drums { gap: 2px; }
+  #drums .bar { position: absolute; z-index: 2; padding: 0; }
+  #drums .bar h2 { display: none; }
+  #drums .chips { margin-left: 48px; }
+  #drums .chips button { min-height: 38px; }
+  #skin { margin-block: 0 14px; }
   /* Teppich: feste Reihenhöhe und Scrollen, sonst wären die Reihen nur wenige Pixel hoch */
   #rug { overflow-y: auto; }
   #rug > * { flex: none; }

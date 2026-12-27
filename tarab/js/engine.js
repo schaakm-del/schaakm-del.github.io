@@ -10,7 +10,15 @@ const OWN_LEVEL = 1;
 const NOTE_LEVEL = 1.6; // Melodie trägt über den Trommeln
 const PAN = { riqJingle: 0.28, riqTek: 0.22, riqDum: 0.15, sagatOpen: -0.32, sagatClosed: -0.3, clap: 0.18, ka: -0.08, tek: 0.06 };
 const CHOKES = { sagatClosed: 'sagatOpen' }; // geschlossene Zimbel dämpft die offene
-const VIBRATO = { ney: { cents: 7, hz: 5.1 } }; // die Ney-Aufnahmen sind gerade geblasen
+// Für Klänge ohne eigenes Vibrato: die Ney ist gerade geblasen, die Keyboards sind gerechnet. Es beginnt nach from und ist
+// bei full Sekunden voll da; beim Keyboard früh, weil Haltetöne in der Dabke kaum länger als eine halbe Sekunde sind.
+const VIBRATO = {
+  ney: { cents: 7, hz: 5.1, from: 0.3, full: 0.9 },
+  orgMijwiz: { cents: 14, hz: 6.3, from: 0.16, full: 0.42 },
+  orgZamr: { cents: 20, hz: 6, from: 0.16, full: 0.42 },
+  orgStreicher: { cents: 13, hz: 5.6, from: 0.2, full: 0.5 },
+  orgSynth: { cents: 17, hz: 5.8, from: 0.18, full: 0.45 },
+};
 const SILENT_NOTE = { glide() {}, stop() {}, cut() {} };
 
 const jitter = (range) => (Math.random() * 2 - 1) * range;
@@ -170,19 +178,20 @@ export class Engine extends EventTarget {
     const start = when;
     let stopped = false;
     return {
-      glide: (target, at = this.ctx.currentTime) => {
+      /** ease = eigene Zeitkonstante für schnelle Wechsel (Triller), die nicht dauernd zwischen Aufnahmen springen sollen */
+      glide: (target, at = this.ctx.currentTime, ease) => {
         if (stopped) return;
         at = Math.max(at, this.ctx.currentTime, start);
         const next = this.#zone(def, inst, target);
         const far = Math.abs(target - voice.zone.midi);
-        if (!pluck && far > 4 && far - Math.abs(target - next.midi) > 2) {
+        if (!pluck && far > (ease ? 7 : 4) && far - Math.abs(target - next.midi) > 2) {
           // weite Wege: unhörbar in die passendere Aufnahme überblenden
           const from = voice;
           voice = this.#note(def, inst, target, at, vel, level, from.midi);
           from.fade(at, 0.28);
           parts.push(voice);
         } else {
-          voice.bend(target, at);
+          voice.bend(target, at, ease);
         }
       },
       stop: (at = this.ctx.currentTime) => {
@@ -249,7 +258,7 @@ export class Engine extends EventTarget {
       return clip;
     }
     const note = this.noteOn(event.inst, event.midi, when, event.vel, level);
-    for (const [dt, midi] of event.glides ?? []) note.glide(midi, when + dt);
+    for (const [dt, midi, ease] of event.glides ?? []) note.glide(midi, when + dt, ease);
     note.stop(when + event.dur);
     return note;
   }
@@ -320,10 +329,10 @@ export class Engine extends EventTarget {
     });
     voice.midi = legato ? legatoFrom : midi;
     voice.zone = zone;
-    voice.bend = (target, at) => {
+    voice.bend = (target, at, ease = 0.022) => {
       voice.midi = target;
       // kurze, gleichmäßige Rampe: hörbares Gleiten ohne Stufen
-      voice.source.playbackRate.setTargetAtTime(ratio(target - zone.midi + detune), at, 0.022);
+      voice.source.playbackRate.setTargetAtTime(ratio(target - zone.midi + detune), at, ease);
     };
     if (legato) voice.bend(midi, when);
     return voice;
@@ -363,8 +372,8 @@ export class Engine extends EventTarget {
     let lfo;
     if (vibrato && source.detune) {
       const depth = node(ctx, 'Gain', { gain: 0 }, source.detune);
-      depth.gain.setValueAtTime(0, when + 0.3);
-      depth.gain.linearRampToValueAtTime(vibrato.cents, when + 0.9);
+      depth.gain.setValueAtTime(0, when + vibrato.from);
+      depth.gain.linearRampToValueAtTime(vibrato.cents, when + vibrato.full);
       lfo = node(ctx, 'Oscillator', { frequency: vibrato.hz * (1 + jitter(0.06)) }, depth);
       lfo.start(when);
     }

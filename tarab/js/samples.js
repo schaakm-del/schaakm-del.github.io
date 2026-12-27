@@ -13,6 +13,51 @@ export const INSTRUMENTS = {
     { file: 'orgel-g5.mp3', midi: 79.01, loop: [0.21920635, 1.21920635] },
     { file: 'orgel-b5.mp3', midi: 83.01, loop: [0.21934240, 1.21934240] },
   ] },
+  // gerechnet: vier Bühnen-Keyboards zur Auswahl; alle Bewegung (Schwebung, Zittern, Rauschen) wiederholt sich genau mit der Schleife
+  // zwei verstimmte Rohre mit schlagendem Blatt, rau und schwebend
+  orgMijwiz: { name: "Keyboard Mijwiz", ar: "أورغ مجوز", kind: 'sustain', gain: 1.18, reverb: 0.24, release: 0.09, zones: [
+    { file: 'keyboard-mijwiz-g3.mp3', midi: 54.97, loop: [0.27, 1.47] },
+    { file: 'keyboard-mijwiz-b3.mp3', midi: 58.97, loop: [0.27, 1.47] },
+    { file: 'keyboard-mijwiz-ds4.mp3', midi: 63.00, loop: [0.27, 1.47] },
+    { file: 'keyboard-mijwiz-g4.mp3', midi: 66.99, loop: [0.27, 1.47] },
+    { file: 'keyboard-mijwiz-b4.mp3', midi: 70.97, loop: [0.27, 1.47] },
+    { file: 'keyboard-mijwiz-ds5.mp3', midi: 74.99, loop: [0.27, 1.47] },
+    { file: 'keyboard-mijwiz-g5.mp3', midi: 78.98, loop: [0.27, 1.47] },
+    { file: 'keyboard-mijwiz-b5.mp3', midi: 82.98, loop: [0.27, 1.47] },
+  ] },
+  // ein scharfes Doppelrohrblatt, Obertöne blühen auf wie bei einer Trompete
+  orgZamr: { name: "Keyboard Zamr", ar: "أورغ زمر", kind: 'sustain', gain: 1.26, reverb: 0.26, release: 0.09, zones: [
+    { file: 'keyboard-zamr-g3.mp3', midi: 54.99, loop: [0.27, 1.47] },
+    { file: 'keyboard-zamr-b3.mp3', midi: 58.98, loop: [0.27, 1.47] },
+    { file: 'keyboard-zamr-ds4.mp3', midi: 62.99, loop: [0.27, 1.47] },
+    { file: 'keyboard-zamr-g4.mp3', midi: 66.99, loop: [0.27, 1.47] },
+    { file: 'keyboard-zamr-b4.mp3', midi: 71.01, loop: [0.27, 1.47] },
+    { file: 'keyboard-zamr-ds5.mp3', midi: 75.01, loop: [0.27, 1.47] },
+    { file: 'keyboard-zamr-g5.mp3', midi: 79.01, loop: [0.27, 1.47] },
+    { file: 'keyboard-zamr-b5.mp3', midi: 82.99, loop: [0.27, 1.47] },
+  ] },
+  // Rohrblatt vorn, dahinter Synthie-Streicher und Orgel
+  orgStreicher: { name: "Keyboard Streicher", ar: "أورغ كمنجات", kind: 'sustain', gain: 1.43, reverb: 0.3, release: 0.16, zones: [
+    { file: 'keyboard-streicher-g3.mp3', midi: 54.99, loop: [0.34, 1.74] },
+    { file: 'keyboard-streicher-b3.mp3', midi: 58.99, loop: [0.34, 1.74] },
+    { file: 'keyboard-streicher-ds4.mp3', midi: 63.00, loop: [0.34, 1.74] },
+    { file: 'keyboard-streicher-g4.mp3', midi: 67.00, loop: [0.34, 1.74] },
+    { file: 'keyboard-streicher-b4.mp3', midi: 70.99, loop: [0.34, 1.74] },
+    { file: 'keyboard-streicher-ds5.mp3', midi: 74.99, loop: [0.34, 1.74] },
+    { file: 'keyboard-streicher-g5.mp3', midi: 79.00, loop: [0.34, 1.74] },
+    { file: 'keyboard-streicher-b5.mp3', midi: 82.98, loop: [0.34, 1.74] },
+  ] },
+  // drei verstimmte Säge- und Pulsstimmen, Tiefpass schnappt beim Anschlag zu
+  orgSynth: { name: "Keyboard Synth", ar: "أورغ سينث", kind: 'sustain', gain: 1.28, reverb: 0.24, release: 0.08, zones: [
+    { file: 'keyboard-synth-g3.mp3', midi: 54.99, loop: [0.27, 1.47] },
+    { file: 'keyboard-synth-b3.mp3', midi: 58.99, loop: [0.27, 1.47] },
+    { file: 'keyboard-synth-ds4.mp3', midi: 62.99, loop: [0.27, 1.47] },
+    { file: 'keyboard-synth-g4.mp3', midi: 66.99, loop: [0.27, 1.47] },
+    { file: 'keyboard-synth-b4.mp3', midi: 71.01, loop: [0.27, 1.47] },
+    { file: 'keyboard-synth-ds5.mp3', midi: 75.00, loop: [0.27, 1.47] },
+    { file: 'keyboard-synth-g5.mp3', midi: 79.01, loop: [0.27, 1.47] },
+    { file: 'keyboard-synth-b5.mp3', midi: 82.99, loop: [0.27, 1.47] },
+  ] },
   // aus einer Zurna-Aufnahme in Teiltöne zerlegt und neu gestimmt, zwei Takes leicht verstimmt wie im Rohrpaar
   mijwiz: { name: "Zurna", ar: "زرنا", kind: 'sustain', gain: 1.25, reverb: 0.24, release: 0.09, zones: [
     { file: 'zurna-gs3.mp3', midi: 56.06, loop: [0.26780045, 1.38780045] },

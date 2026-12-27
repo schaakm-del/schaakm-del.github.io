@@ -41,6 +41,7 @@ const toHz = (midi) => 440 * 2 ** ((midi - 69) / 12);
  * onProgress meldet den Anteil (0..1); zwischendurch bekommt die Oberfläche Zeit zum Zeichnen.
  */
 export async function findMelody(samples, rate, onProgress = () => {}) {
+  await breathe();
   const sound = resample(samples, rate);
   const strength = await listen(sound, (share) => onProgress(share * 0.95));
   if (!strength) return [];
@@ -48,7 +49,9 @@ export async function findMelody(samples, rate, onProgress = () => {}) {
   // Erst grob folgen, dann in der gefundenen Lage: Das hält einzelne Ausflüge in Obertöne und Begleitung fern
   const heard = follow(strength, offset).filter((state) => state >= 0).sort();
   if (!heard.length) return [];
+  await breathe();
   const path = follow(strength, offset, heard[heard.length >> 1]);
+  await breathe();
   const notes = inScale(strokes(sound, segments(path), offset));
   onProgress(1);
   return notes.map(({ t, midi, dur }) => ({ t: round(t), midi, dur: round(dur) }));
@@ -217,9 +220,11 @@ function segments(path) {
 /** Teilt liegende Töne dort, wo dieselbe Taste neu angeschlagen wird. Vibrato schwankt überall gleich und zählt nicht. */
 function strokes(sound, tones, offset) {
   const step = Math.round(STROKE * RATE);
+  const meters = new Map(); // je Tonhöhe einmal angelegt
   const rises = tones.map(({ t, end, midi }) => {
+    if (!meters.has(midi)) meters.set(midi, levelMeter(sound, toHz(midi + offset)));
     const points = Math.floor(((end - t) * RATE) / step);
-    const level = Array.from({ length: points }, (_, i) => harmonicLevel(sound, Math.round(t * RATE) + i * step, toHz(midi + offset)));
+    const level = Array.from({ length: points }, (_, i) => meters.get(midi)(Math.round(t * RATE) + i * step));
     return level.map((v, i) => (i < 3 || i > points - 3 ? 0 : Math.max(v, level[i + 1]) - Math.min(level[i - 1], level[i - 2])));
   });
   const opening = WINDOW / RATE / STROKE; // Messpunkte am Tonanfang: Dort schwillt jeder Ton an
@@ -244,24 +249,28 @@ function strokes(sound, tones, offset) {
   return notes;
 }
 
-/** Lautstärke (natürlicher Logarithmus) der ersten Teiltöne in einem kurzen Fenster um die Probe at. */
-function harmonicLevel(sound, at, hz) {
+/** Messfunktion: Lautstärke (natürlicher Logarithmus) der ersten Teiltöne von hz in einem kurzen Fenster um eine Probe. */
+function levelMeter(sound, hz) {
   const half = Math.round(0.022 * RATE);
-  let sum = 0;
-  let count = 0;
+  const waves = [];
   for (let h = 1; h <= 4 && hz * h < RATE * 0.42; h++) {
-    let re = 0;
-    let im = 0;
     const turn = (2 * Math.PI * hz * h) / RATE;
-    for (let i = -half; i <= half; i++) {
-      const v = (sound[at + i] ?? 0) * (0.5 + 0.5 * Math.cos((Math.PI * i) / half));
-      re += v * Math.cos(turn * i);
-      im += v * Math.sin(turn * i);
+    for (const wave of [Math.cos, Math.sin]) {
+      waves.push(Float32Array.from({ length: 2 * half + 1 }, (_, i) => (0.5 + 0.5 * Math.cos((Math.PI * (i - half)) / half)) * wave(turn * (i - half))));
     }
-    sum += Math.log(Math.hypot(re, im) + 1e-3);
-    count++;
   }
-  return sum / count;
+  return (at) => {
+    const from = Math.max(0, half - at);
+    const to = Math.min(2 * half + 1, sound.length + half - at);
+    const match = (wave) => {
+      let sum = 0;
+      for (let i = from; i < to; i++) sum += sound[at + i - half] * wave[i];
+      return sum;
+    };
+    let sum = 0;
+    for (let i = 0; i < waves.length; i += 2) sum += Math.log(Math.hypot(match(waves[i]), match(waves[i + 1])) + 1e-3);
+    return sum / (waves.length / 2);
+  };
 }
 
 /** Sucht die Tonleiter, in die die meisten Töne passen, und holt Nachbarn im Viertelton-Abstand hinein. */
