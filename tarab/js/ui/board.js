@@ -30,12 +30,12 @@ export function initBoard(app) {
 
   const padHtml = (pad, i) => {
     const [yarn, ink] = WOOL[i % WOOL.length];
-    return `<button class="pad" data-i="${i}" style="--yarn:${yarn}${ink ? `;--on-yarn:${ink}` : ''}">${pad.ar ? `<span lang="ar">${pad.ar}</span>` : ''}${escape(pad.name)}</button>`;
+    return `<button class="pad" data-i="${i}" style="--yarn:${yarn}${ink ? `;--on-yarn:${ink}` : ''}">${pad.ar ? `<span lang="ar">${escape(pad.ar)}</span>` : ''}${escape(pad.name)}</button>`;
   };
 
   function render() {
     for (const button of [...playing.keys()]) { playing.get(button).handle.stop(); finish(button); }
-    pads = board ? board.clips.map((c) => ({ type: 'clip', ...c })) : COMMON;
+    pads = board ? board.clips.map((c) => ({ ...c, type: 'clip' })) : COMMON;
     $('board').classList.toggle('editing', editing);
     $('pads').innerHTML = pads.map(padHtml).join('');
     $('pads').scrollTop = 0;
@@ -69,8 +69,10 @@ export function initBoard(app) {
 
   // ---------- Klänge hinzufügen ----------
 
-  async function save(name, samples, rate) {
-    const target = board;
+  // Das Lesen einer Datei dauert, inzwischen kann ein anderes Board offen sein: target ist das, für das sie gewählt wurde
+  const cut = (target, name, samples, rate) => app.cut(name, samples, rate, { longest: LONGEST_CLIP, onSave: (...clip) => save(target, ...clip) });
+
+  async function save(target, name, samples, rate) {
     const saving = own.addClip(target, name, samples, rate);
     render();
     if (!await saving) app.toast('Der Speicher ist voll oder gesperrt. Der Klang bleibt nur bis zum Schließen.');
@@ -80,16 +82,17 @@ export function initBoard(app) {
     longest: MAX_TAKE,
     headphones: false,
     onChange: render,
-    onSound: (samples, rate) => app.cut(`Klang ${board.clips.length + 1}`, samples, rate, { longest: LONGEST_CLIP, onSave: save }),
+    onSound: (samples, rate) => cut(board, `Klang ${board.clips.length + 1}`, samples, rate),
   });
 
   $('board-file').addEventListener('change', async (e) => {
     const [file] = e.target.files;
     e.target.value = ''; // dieselbe Datei darf nochmal gewählt werden
     if (!file) return;
+    const target = board;
     try {
       const { samples, rate } = await readSound(app.ctx, file);
-      app.cut(titleOf(file, NAME_LENGTH), samples, rate, { longest: LONGEST_CLIP, onSave: save });
+      cut(target, titleOf(file, NAME_LENGTH), samples, rate);
     } catch (error) {
       console.warn('Tondatei nicht lesbar:', error);
       app.toast(error.message);

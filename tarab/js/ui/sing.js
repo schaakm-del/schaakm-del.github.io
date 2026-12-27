@@ -1,5 +1,6 @@
 // Singen: über Beat und Spuren singen. Die Stimme wird trocken aufgenommen, Echo und Hall kommen beim Abspielen dazu.
 import { openMic, micProblem } from '../recorder.js';
+import { isName, loadJson, saveJson, within } from '../storage.js';
 import { VOICE_FX, measureTake, placeVoice, voiceShape } from '../voice.js';
 import { VoiceLibrary } from '../voice-store.js';
 import { $, chips } from './dom.js';
@@ -7,26 +8,20 @@ import { $, chips } from './dom.js';
 const SETTINGS_KEY = 'tarab.stimme.v1';
 const MONITOR_GAIN = 4; // solange noch keine Aufnahme die Lautstärke verraten hat
 const TOO_LOUD = 0.97;
+const isSettings = (s) => Boolean(s) && isName(s.fx) && Boolean(VOICE_FX[s.fx]) && within(s.echo, 0, 1) && within(s.shift, -1, 1) && typeof s.headphones === 'boolean' && within(s.gain, 0, 99);
 const percent = (v) => `${Math.round(v * 100)} %`;
 
 export function initSing(app) {
   const { engine, studio, beat, toast } = app;
   const library = new VoiceLibrary(engine, studio);
-  const settings = { fx: 'stage', echo: VOICE_FX.stage.echo, shift: 0, headphones: false, gain: MONITOR_GAIN, ...load() };
-  if (!VOICE_FX[settings.fx]) settings.fx = 'stage';
+  const settings = loadJson(SETTINGS_KEY, { fx: 'stage', echo: VOICE_FX.stage.echo, shift: 0, headphones: false, gain: MONITOR_GAIN }, isSettings);
+  const remember = () => saveJson(SETTINGS_KEY, settings); // gesperrter Speicher: gilt bis zum Schließen
   let state = 'idle'; // idle -> asking -> recording -> saving -> idle
   let session = null; // laufende Aufnahme: { mic, origin, lost }
   let left = false; // Seite verlassen, während noch nach dem Mikrofon gefragt wurde
   let monitor = null; // Kanalzug zum Mithören
   let listening = false; // Mithören gewünscht; nie gespeichert, weil es ohne Kopfhörer pfeift
   let editing = null; // Spur, deren Klang gerade eingestellt wird
-
-  function load() {
-    try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)); } catch { return null; }
-  }
-  function remember() {
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* gesperrter Speicher: gilt bis zum Schließen */ }
-  }
 
   /* ---------- Anzeige ---------- */
   function say(text, problem = false) {
@@ -119,7 +114,7 @@ export function initSing(app) {
       say(micProblem(error), true);
       return;
     }
-    if (left || document.hidden) { // inzwischen woanders: nichts heimlich aufnehmen
+    if (left) { // inzwischen woanders: nichts heimlich aufnehmen
       mic.release();
       setState('idle');
       say(idleHint());

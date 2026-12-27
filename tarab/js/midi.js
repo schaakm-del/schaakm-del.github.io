@@ -2,6 +2,7 @@
 
 const DRUM_CHANNEL = 9;
 const MAX_BYTES = 2e6;
+const MAX_NOTES = 50000; // mehr passt weder in den Browser-Speicher noch in eine Übung
 
 /** -> { bpm, quarters (Taktlänge in Vierteln), tracks: [{ name, notes: [{ beat, midi, beats }] }] }; wirft bei ungültigen Dateien einen verständlichen Fehler. */
 export function parseMidi(buffer) {
@@ -27,6 +28,7 @@ export function parseMidi(buffer) {
     at += 8 + length;
   }
   if (!tracks.length) throw new Error('In der Datei sind keine Noten.');
+  if (tracks.reduce((sum, t) => sum + t.notes.length, 0) > MAX_NOTES) throw new Error('Die Datei hat zu viele Noten zum Üben.');
   return { bpm: Math.min(200, Math.max(40, Math.round(bpm || 120))), quarters: quarters || 4, tracks };
 }
 
@@ -75,12 +77,12 @@ function readTrack(bytes, division) {
     if (!status) throw new Error('Die MIDI-Datei ist beschädigt.');
     const command = status & 0xf0;
     const ch = channel(status & 0x0f);
-    const key = bytes[at++];
-    const value = command === 0xc0 || command === 0xd0 ? 0 : bytes[at++];
+    const key = bytes[at++] & 0x7f; // in beschädigten Dateien stehen hier auch größere Werte
+    const value = command === 0xc0 || command === 0xd0 ? 0 : bytes[at++] & 0x7f;
     if (command === 0x90 && value) {
       close(ch, key);
       // Arabische Keyboards stimmen Vierteltöne über das Tonhöhenrad (üblicher Umfang: zwei Halbtöne)
-      const note = { beat: tick / division, midi: key + Math.round(ch.bend * 2) / 2, beats: 0.05 };
+      const note = { beat: tick / division, midi: Math.min(127, Math.max(0, key + Math.round(ch.bend * 2) / 2)), beats: 0.05 };
       ch.notes.push(note);
       ch.open.set(key, note);
     } else if (command === 0x80 || command === 0x90) {

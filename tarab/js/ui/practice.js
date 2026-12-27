@@ -37,6 +37,7 @@ export function initPractice(app, onResult) {
   let lesson = null; // laufende Übung
   let frame = 0;
   let sparks = [];
+  let drawn = NaN; // Songposition des gezeichneten Bildes
 
   /* Uhr: was gerade zu hören ist. Zwischen den groben Sprüngen der Audio-Uhr (Android) läuft die Bilduhr weiter. */
   const heard = { time: 0, at: 0 };
@@ -126,6 +127,7 @@ export function initPractice(app, onResult) {
 
   function draw(position, notes) {
     const { width, height, perBeat, columns, cycle } = board;
+    drawn = position;
     paint.clearRect(-BRAID, 0, width + 2 * BRAID, height);
     const rolled = (position * perBeat % REPEAT + REPEAT) % REPEAT - REPEAT;
     paint.drawImage(braid, -BRAID, rolled);
@@ -197,7 +199,7 @@ export function initPractice(app, onResult) {
     } else {
       light('next', lesson.next ? [lesson.next.key] : []);
     }
-    draw(position, notes);
+    if (position !== drawn || sparks.length) draw(position, notes); // wartet die Übung auf eine Taste, steht das Bild
     if (lesson.done) finish();
   }
 

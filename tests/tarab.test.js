@@ -370,6 +370,21 @@ test('Lieder: gültige Töne, volle Takte und eine Quelle', () => {
   }
 });
 
+// Töne außerhalb des Maqam stehen so in den Noten, begründet in songs.js
+const OUTSIDE = { salma: [68.5, 70], uskudar: [70], lamma: [58], fog: [58.5] };
+
+test('Lieder: Töne aus dem Maqam, eindeutige Kennung, lang genug zum Üben', () => {
+  assert.equal(new Set(SONGS.map((s) => s.id)).size, SONGS.length);
+  for (const song of SONGS) {
+    const { tonic, steps } = maqam(song.maqam);
+    const scale = new Set(steps.map((step) => (tonic * 2 + step) % 24));
+    const pitches = song.notes.map(([midi]) => midi).filter((midi) => midi !== null);
+    const outside = [...new Set(pitches.filter((midi) => !scale.has((midi * 2) % 24)))].sort();
+    assert.deepEqual(outside, OUTSIDE[song.id] ?? [], song.id);
+    assert.ok(pitches.length >= 40, `${song.id}: ${pitches.length} Töne`);
+  }
+});
+
 test('Noten: Vierteltöne liegen auf der Taste darüber und heißen nach ihr', () => {
   assert.equal(keyOf(63.5), 64);
   assert.equal(keyOf(63.52), 64);

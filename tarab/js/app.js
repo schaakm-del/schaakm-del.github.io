@@ -109,6 +109,16 @@ async function show(id) {
   if (calm || id === 'menu' || inside) { swap(id); return; }
 
   wiping = true;
+  try {
+    await wipeTo(id);
+  } finally { // auch wenn eine Seite nicht aufgeht, darf der Vorhang nicht zubleiben
+    $('wipe').hidden = true;
+    wiping = false;
+  }
+  route(); // falls währenddessen weitergetippt wurde
+}
+
+async function wipeTo(id) {
   const wipe = $('wipe');
   const [left, figure, right] = wipe.children;
   const style = getComputedStyle($(id));
@@ -117,7 +127,7 @@ async function show(id) {
   const puppet = $(id).querySelector('.puppet');
   wipe.classList.toggle('full', !puppet);
   figure.children[0].src = puppet?.src ?? STREET;
-  figure.children[1].textContent = $(id).querySelector('h2 span').textContent;
+  figure.children[1].textContent = $(id === 'lesson' ? 'learn' : id).querySelector('h2 span').textContent; // die Übung gehört zu Lernen
   wipe.hidden = false;
 
   const ease = 'cubic-bezier(.6, 0, .2, 1)';
@@ -134,9 +144,6 @@ async function show(id) {
   swing(left, 0, 90, 260);
   await swing(right, 0, -90, 260).finished;
   for (const el of [left, figure, right]) el.getAnimations().forEach((a) => a.cancel());
-  wipe.hidden = true;
-  wiping = false;
-  route(); // falls währenddessen weitergetippt wurde
 }
 
 // Jeder Verlaufseintrag merkt sich, von welcher Seite er kam. Nur wenn das die höhere Ebene ist, darf der Zurück-Pfeil
@@ -266,6 +273,19 @@ function stayAwake() {
 function wake() {
   if (started && ctx.state !== 'running') ctx.resume().catch(() => { /* noch gesperrt: die nächste Berührung versucht es wieder */ });
 }
+
+/* Ein zweites Fenster hat gespeichert: Mit dem alten Stand hier ginge das beim nächsten Speichern verloren, also neu laden. */
+const SAVED = ['tarab.song.v1', 'tarab.boards.v1', 'tarab.lieder.v1', 'tarab.lernen.v1'];
+let outdated = false;
+function catchUp() {
+  if (outdated && !document.hidden && document.hasFocus()) location.reload();
+}
+addEventListener('storage', ({ key }) => {
+  outdated ||= SAVED.includes(key);
+  catchUp();
+});
+addEventListener('focus', catchUp);
+document.addEventListener('visibilitychange', catchUp);
 
 function start() {
   started = true;

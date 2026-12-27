@@ -187,6 +187,8 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 .songs ul { list-style: none; padding: 0; display: grid; gap: 8px; }
 .songs li { display: flex; align-items: stretch; background: #0003; border-radius: 6px; }
 .songs .big { cursor: pointer; }
+.song-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.song-ways .big { padding-inline: 8px; font-size: 20px; text-align: center; }
 .song { flex: 1; min-height: 64px; padding: 10px 14px; text-align: left; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; }
 .song b { font: 400 21px/1.2 var(--display); overflow-wrap: anywhere; }
 .song > span { font: 400 20px/1.2 var(--display); opacity: .85; }
@@ -412,6 +414,11 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 dialog { margin: auto; width: min(calc(100% - 28px), 440px); max-height: 88dvh; overflow-y: auto; border: 0; padding: 34px 18px 18px; background: var(--kilim) 0 0 / 32px 16px repeat-x, var(--walnut); color: var(--cloth); }
 dialog::backdrop { background: #0a0410cc; }
 dialog h2 { font-size: 30px; margin-bottom: 10px; }
+#inst-families h3 { font: 400 20px/1.1 var(--display); margin: 14px 0 8px; }
+#inst-families .chips { flex-wrap: wrap; overflow: visible; padding: 0; }
+#inst-families button { background: #fff2; }
+#inst-families button[aria-checked=true] { background: var(--cloth); }
+#inst-done { position: sticky; bottom: 0; width: 100%; margin-top: 18px; }
 dialog .photo { height: min(52dvh, 440px); aspect-ratio: 3 / 4; max-width: 100%; margin: 0 auto 14px; }
 dialog p { margin-bottom: 10px; }
 dialog ul { padding-left: 18px; font-size: 14px; margin-bottom: 12px; }
@@ -441,7 +448,7 @@ progress { width: 100%; height: 14px; accent-color: var(--saffron); }
   #keyboard .options { position: static; }
   #keyboard { gap: 5px; }
   #keyboard .bar { position: absolute; z-index: 2; padding: 0; }
-  #keyboard .bar h2 { display: none; }
+  #keyboard .bar :is(h2, .link) { display: none; }
   #keyboard .chips { margin-left: 48px; }
   #keyboard .chips button { min-height: 38px; }
   #keys { flex: 1; height: auto; grid-template: 1fr / 1fr 1fr; padding-bottom: 14px; }
