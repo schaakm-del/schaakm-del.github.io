@@ -204,8 +204,9 @@ export class Engine {
     const { inst, notes, octave = 0 } = PHRASES.find((p) => p.id === phraseId);
     const beat = 60 / bpm;
     when = Math.max(when, this.ctx.currentTime);
-    const events = notes.map(([at, degree, length, vel]) => ({
-      t: at * beat, type: 'note', inst, midi: scaleNote(maqam, degree) + octave * 12, dur: length * beat, vel, glides: [],
+    const pitch = (degree) => scaleNote(maqam, degree) + octave * 12;
+    const events = notes.map(([at, degree, length, vel, from = degree]) => ({
+      t: at * beat, type: 'note', inst, midi: pitch(from), dur: length * beat, vel, glides: from === degree ? [] : [[0.04, pitch(degree)]],
     }));
     const handles = events.map((event) => this.play(event, when + event.t));
     return {

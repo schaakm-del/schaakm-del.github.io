@@ -4,12 +4,15 @@
 
 **Stand**
 - `geschenk/`: fertig und live
-- `tarab/`: gebaut und in Chromium geprüft; live nach dem Zusammenführen mit `main`
+- `tarab/`: live; der Nutzer testet am iPhone und will jeden neuen Stand gleich online sehen
+- In Arbeit: Seite „Singen“ (Mikrofon) und eigene Soundboards mit Aufnahmen vom Handy
 - Offen: Test auf echtem iPhone und Android-Gerät
 
 **Entscheidungen Tarab**
 - Statische Seite, ES-Module, kein Build, keine Abhängigkeiten
-- Klänge sind echte Aufnahmen (CC0 und CC BY, Nachweis in `samples.js` und in der App unter „Klänge und Lizenzen“)
+- Klänge sind echte Aufnahmen (CC0 und CC BY, Nachweis in `samples.js` und in der App); Party-Keyboard, Bass und Kick sind eigene Synthese
+- Keine Melodien, Texte oder Ausschnitte der Vorbild-Songs: geschützt. Lernen geht mit gemeinfreien Liedern, eigenen Aufnahmen und MIDI-Dateien vom Handy
+- Der Bass im Beat spielt die gewählte Tonleiter mit (`Beat.event`)
 - Tonhöhe je Aufnahme gemessen, Vierteltöne über die Abspielgeschwindigkeit exakt gestimmt
 - Aufnahme speichert Ereignisse statt Audio: klein, liegt in `localStorage`, Export rechnet mit derselben Engine eine WAV
 - Fotos ohne EXIF/GPS; Abgebildete haben laut Nutzer zugestimmt
@@ -20,14 +23,16 @@
 
 **Dateien**
 - `tarab/js/theory.js` Tonleitern, Rhythmen, Läufe; `engine.js` Klang; `beat.js` Beat; `studio.js` Aufnahme und Export
-- `tarab/js/app.js` Laden, Seitenwechsel, Leiste; `tarab/js/ui/` die fünf Seiten
+- `tarab/js/app.js` Laden, Seitenwechsel, Leiste; `tarab/js/ui/` die Seiten
+- `tarab/js/lesson.js` Lernlogik, `midi.js` MIDI lesen, `songs.js` Lieder mit Quelle
 - `tarab/js/samples.js` + `tarab/klang/` Klänge; `tarab/bilder/` Fotos, Freisteller, Filme; `tarab/schrift/` Schriften (OFL)
 - `tests/tarab.test.js` Logiktests; `geschenk/index.html` komplettes Geschenkspiel
 
 **Risiken**
+- Sperre gegen Doppeltipp-Zoom, Lautstärken und Klang nur in Chromium bzw. gemessen geprüft, nicht am iPhone gehört
 - iPhone: ältere iOS-Versionen bleiben bei stummgeschaltetem Klingelschalter still
 - Rhythmus „Khaliji“ und die Tonleitern sind nicht durch eine Fachquelle gegengeprüft
 
 **Starten und testen:** `python3 -m http.server`, dann `http://localhost:8000/tarab/`; Tests mit `node --test`
 
-**Nächster Schritt:** `https://schaakm-del.github.io/tarab/` am Handy durchspielen
+**Nächster Schritt:** `https://schaakm-del.github.io/tarab/` am Handy durchspielen, danach „Singen“ und eigene Boards zusammenführen

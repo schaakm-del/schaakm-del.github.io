@@ -32,7 +32,7 @@ export class Studio extends EventTarget {
     this.saved = true; // false, wenn der Browser das Speichern verweigert
     this.tracks = this.#load();
     beat.addEventListener('hit', ({ detail }) => {
-      this.#take?.beatEvents?.push({ t: detail.when - this.#origin, type: 'hit', id: detail.id, vel: round(detail.vel) });
+      this.#take?.beatEvents?.push({ ...detail.event, t: detail.when - this.#origin, vel: round(detail.event.vel) });
     });
   }
 

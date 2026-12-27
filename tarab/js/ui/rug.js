@@ -1,12 +1,13 @@
 // Beat-Teppich: Jede Spalte ist ein Klang, jede Reihe ein Schritt. Jeder Knoten im Teppich ist ein Schlag.
-import { HITS } from '../samples.js';
+import { HITS, INSTRUMENTS } from '../samples.js';
 import { RHYTHMS, TRACKS } from '../theory.js';
 import { $, chips } from './dom.js';
 
-const YARN = { dum: '#fdf1dc', tek: '#eda43a', ka: '#e8763a', riqJingle: '#49b3a6', sagatClosed: '#f7d678', clap: '#f09a92', tabl: '#7f9be0' };
+const YARN = { dum: '#fdf1dc', tek: '#eda43a', ka: '#e8763a', tabl: '#7f9be0', kick: '#f09a92', snare: '#f7d678', hihat: '#b9c8f2', clap: '#e58fb1', riqJingle: '#49b3a6', bass: '#a8cf7a' };
 // Kurze Spaltenköpfe, wo der volle Name nicht in die Spalte passt
-const SHORT = { riqJingle: ['Riq', 'رق'], sagatClosed: ['Sagat', 'صاجات'], clap: ['Klatsch', 'تصفيق'] };
+const SHORT = { hihat: ['Hat', 'هات'], riqJingle: ['Riq', 'رق'], clap: ['Clap', 'صفق'] };
 const LOUDNESS = { 0: 'aus', .5: 'leise', 1: 'laut' };
+const nameOf = (id) => (id === 'bass' ? INSTRUMENTS.bass : HITS[id]);
 
 export function initRug(app) {
   const { beat } = app;
@@ -14,9 +15,11 @@ export function initRug(app) {
   let layout = '';
   let shown = null; // Rhythmus, der in der Auswahl markiert ist
 
+  document.querySelector('.carpet').style.setProperty('--tracks', TRACKS.length);
+
   $('rug-head').innerHTML = TRACKS.map((id) => {
-    const [name, ar] = SHORT[id] ?? [HITS[id].name, HITS[id].ar];
-    return `<button data-hit="${id}" aria-label="${HITS[id].name} anhören">${name}<small lang="ar">${ar}</small></button>`;
+    const [name, ar] = SHORT[id] ?? [nameOf(id).name, nameOf(id).ar];
+    return `<button data-hit="${id}" aria-label="${nameOf(id).name} anhören">${name}<small lang="ar">${ar}</small></button>`;
   }).join('');
 
   function render() {
@@ -30,7 +33,7 @@ export function initRug(app) {
       const value = beat.tracks[track][step];
       if (knot.dataset.v === String(value)) continue;
       knot.dataset.v = value;
-      knot.setAttribute('aria-label', `${HITS[track].name}, Schritt ${+step + 1}, ${LOUDNESS[value]}`);
+      knot.setAttribute('aria-label', `${nameOf(track).name}, Schritt ${+step + 1}, ${LOUDNESS[value]}`);
     }
     const rhythm = RHYTHMS.find((r) => r.id === beat.rhythmId);
     $('rhythm-info').textContent = `${rhythm ? rhythm.info : 'Dein eigener Beat'}. Tippen: laut, leise, aus.`;
@@ -45,15 +48,17 @@ export function initRug(app) {
     for (let i = 0; i < TRACKS.length; i++) grid.children[step * TRACKS.length + i]?.classList.add('now');
   }
 
+  const sound = (id, level) => app.engine.play(beat.event(id, level, level * .9));
+
   $('rug-head').addEventListener('pointerdown', (e) => {
     const button = e.target.closest('button');
-    if (button) app.studio.capture.hit(button.dataset.hit, .9);
+    if (button) sound(button.dataset.hit, 1);
   });
   grid.addEventListener('click', (e) => {
     const knot = e.target.closest('.knot');
     if (!knot) return;
     beat.toggle(knot.dataset.track, +knot.dataset.step);
-    if (!beat.playing && +knot.dataset.v) app.engine.hit(knot.dataset.track, undefined, +knot.dataset.v * .9);
+    if (!beat.playing && +knot.dataset.v) sound(knot.dataset.track, +knot.dataset.v);
   });
   $('bpm').addEventListener('input', (e) => beat.setBpm(+e.target.value));
   $('rug-clear').addEventListener('click', () => beat.clear());

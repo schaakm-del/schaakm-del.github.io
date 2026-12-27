@@ -37,7 +37,21 @@ export function pianoNote(maqam, key) {
   return { midi: key, inScale: false, quarter: false };
 }
 
-export const TRACKS = ['dum', 'tek', 'ka', 'riqJingle', 'sagatClosed', 'clap', 'tabl'];
+const NOTE_NAMES = ['C', 'Cis', 'D', 'Es', 'E', 'F', 'Fis', 'G', 'As', 'A', 'B', 'H'];
+
+export const isBlack = (key) => [1, 3, 6, 8, 10].includes(((key % 12) + 12) % 12);
+
+/** Klaviertaste, auf der eine Tonhöhe liegt: Vierteltöne gehören zur Taste darüber. */
+export const keyOf = (midi) => Math.ceil(Math.round(midi * 2) / 2);
+
+/** Vierteltöne heißen nach dem Ton darüber: E↓ liegt zwischen Es und E. */
+export function noteName(midi) {
+  const key = keyOf(midi);
+  return NOTE_NAMES[((key % 12) + 12) % 12] + (key - midi > 0.25 ? '↓' : '');
+}
+
+// Spuren des Beats: Schläge aus HITS, dazu der Bass, der die Tonleiter mitspielt (laut = Grundton, leise = Quinte)
+export const TRACKS = ['dum', 'tek', 'ka', 'tabl', 'kick', 'snare', 'hihat', 'clap', 'riqJingle', 'bass'];
 
 const LEVELS = { x: 1, o: 0.5, '.': 0 };
 
@@ -49,13 +63,52 @@ export function parseTrack(str) {
 // x = laut (Grundgerüst), o = leise (Füllung). perBeat = Schritte pro Viertel.
 export const RHYTHMS = [
   {
+    id: 'party', name: 'Dabke-Party', ar: 'حفلة', info: 'Mit Drumcomputer und Bass, wie auf der Hochzeit', steps: 16, perBeat: 4, bpm: 118,
+    tracks: {
+      dum: 'x.......x.......',
+      tek: '..x...x...x...x.',
+      ka: '...o.....o.o...o',
+      tabl: 'x.......x.......',
+      kick: 'x...x...x...x...',
+      snare: '....x.......x..o',
+      hihat: 'xoxoxoxoxoxoxoxo',
+      clap: '....x.......x...',
+      bass: 'x..x..o.x..x..o.',
+    },
+  },
+  {
+    id: 'dabke', name: 'Dabke', ar: 'دبكة', info: 'Nawari, der Reihentanz aus Syrien, Palästina und dem Libanon', steps: 16, perBeat: 4, bpm: 112,
+    tracks: {
+      dum: '..x.....x.......',
+      tek: 'x...o.x...o.x.o.',
+      ka: '.....o.....o...o',
+      tabl: '..x.....x.......',
+      kick: '..x.....x.......',
+      snare: 'x.....x.....x...',
+      clap: '....x.......x...',
+      bass: 'x.x...o.x...o...',
+    },
+  },
+  {
+    id: 'chobi', name: 'Chobi', ar: 'جوبي', info: 'Der Reihentanz aus dem Irak', steps: 16, perBeat: 4, bpm: 108,
+    tracks: {
+      dum: 'x.x...x.........',
+      tek: '....o...x...x...',
+      ka: '...o.o.o........',
+      tabl: 'x.x...x.........',
+      kick: 'x.x...x.........',
+      snare: '........x...x...',
+      clap: '........x...x...',
+      bass: 'x.x...x...o.o...',
+    },
+  },
+  {
     id: 'maqsum', name: 'Maqsum', ar: 'مقسوم', info: 'Der Klassiker im arabischen Pop', steps: 16, perBeat: 4, bpm: 100,
     tracks: {
       dum: 'x.......x.......',
       tek: '..x.o.x...o.x.o.',
       ka: '.....o.....o...o',
       riqJingle: 'o.oox.oxo.oox.oo',
-      sagatClosed: '..o...o.....o...',
     },
   },
   {
@@ -74,7 +127,7 @@ export const RHYTHMS = [
       dum: 'x.....x.x.......',
       tek: '..x.o.....o.x.o.',
       ka: '.....o.....o...o',
-      sagatClosed: 'o.o.o.o.o.o.o.o.',
+      riqJingle: 'o.o.o.o.o.o.o.o.',
       clap: '..o.........x...',
       tabl: 'x.....o.x.......',
     },
@@ -86,6 +139,31 @@ export const RHYTHMS = [
       tek: '...x..x....x..x.',
       ka: '..o..o....o..o.o',
       riqJingle: 'o..x..x.o..x..x.',
+    },
+  },
+  {
+    id: 'karachi', name: 'Karachi', ar: 'كراتشي', info: 'Wie Ayyub, nur umgedreht', steps: 16, perBeat: 4, bpm: 116,
+    tracks: {
+      dum: '......x.......x.',
+      tek: 'x...x...x.o.x...',
+      ka: '...o.....o.o....',
+      tabl: '......x.......x.',
+      kick: '......x.......x.',
+      snare: 'x...x...x...x...',
+      clap: '....x.......x...',
+      bass: 'x.....o.x.....o.',
+    },
+  },
+  {
+    id: 'laff', name: 'Laff', ar: 'لف', info: 'Rollt ohne Pause, für das schnelle Ende', steps: 16, perBeat: 4, bpm: 132,
+    tracks: {
+      dum: 'x.......x.......',
+      tek: '...x..x....x..x.',
+      ka: '.oo.oo.o.oo.oo.o',
+      tabl: 'x.......x.......',
+      kick: 'x.......x.......',
+      riqJingle: 'o..x..x.o..x..x.',
+      bass: 'x..o..o.x..o..o.',
     },
   },
   {
@@ -127,6 +205,16 @@ export const RHYTHMS = [
     },
   },
   {
+    id: 'wahdanuss', name: 'Wahda wa nuss', ar: 'وحدة ونص', info: 'Breit und langsam, 8/4', steps: 16, perBeat: 2, bpm: 88,
+    tracks: {
+      dum: 'x.......x.x.....',
+      tek: '..ox.ox.....x...',
+      ka: '....o..o......oo',
+      tabl: 'x.......x.x.....',
+      riqJingle: 'o..x..x.o.o.x.o.',
+    },
+  },
+  {
     id: 'samai', name: 'Samai Thaqil', ar: 'سماعي ثقيل', info: 'Klassischer Zehner, 10/8', steps: 10, perBeat: 2, bpm: 72,
     tracks: {
       dum: 'x....xx...',
@@ -137,9 +225,52 @@ export const RHYTHMS = [
   },
 ];
 
-// Eigene Läufe in Stufen des gewählten Maqams: [Schlag, Stufe, Länge in Schlägen, Stärke].
-// octave verschiebt in die natürliche Lage des Instruments.
+// Eigene Läufe in Stufen des gewählten Maqams: [Schlag, Stufe, Länge in Schlägen, Stärke, von].
+// von = Stufe, von der aus der Ton angeschleift wird. octave verschiebt in die natürliche Lage des Instruments.
+const run = (start, step, degrees, vel = 0.75) => degrees.map((degree, i) => [start + i * step, degree, step, i % 4 ? vel - 0.12 : vel]);
+
 export const PHRASES = [
+  {
+    id: 'partyLauf', name: 'Party-Lauf', ar: 'زمر', inst: 'org',
+    notes: [
+      ...run(0, 0.25, [0, 1, 2, 1, 2, 3, 2, 1]), ...run(2, 0.25, [0, 1, 2, 1, 2, 3, 2, 1]), ...run(4, 0.25, [0, 1, 2, 1, 2, 3, 4, 3]),
+      [6, 4, 0.5, 0.85, 3], [6.5, 3, 0.25, 0.7], [6.75, 2, 0.25, 0.7], [7, 1, 0.25, 0.75], [7.25, -1, 0.25, 0.7], [7.5, 0, 1.2, 0.9, 1],
+    ],
+  },
+  {
+    id: 'partyAntwort', name: 'Antwort', ar: 'جواب', inst: 'org',
+    notes: [
+      [0, 4, 0.5, 0.85, 3], [0.5, 3, 0.25, 0.7], [0.75, 4, 0.25, 0.7], ...run(1, 0.25, [3, 2, 3, 2, 1, 2, 1, 0]), [3, 0, 0.9, 0.9, 1],
+    ],
+  },
+  {
+    id: 'partyTriller', name: 'Triller', ar: 'زغردة الأورغ', inst: 'org',
+    notes: [
+      ...run(0, 0.125, Array.from({ length: 16 }, (_, i) => i % 2)), ...run(2, 0.25, [2, 3, 4, 3, 2, 1]), [3.5, 0, 1, 0.9, 1],
+    ],
+  },
+  {
+    id: 'mijwizTanz', name: 'Zurna-Tanz', ar: 'زرنا', inst: 'mijwiz',
+    // Zirkularatmung: ohne Pause, enge Schritte um den Grundton
+    notes: [
+      ...run(0, 0.25, [2, 1, 2, 3, 2, 1, 0, 1]), ...run(2, 0.25, [2, 1, 2, 3, 2, 1, 0, 0]), ...run(4, 0.25, [2, 1, 2, 3, 4, 3, 2, 3]),
+      ...run(6, 0.25, [2, 1, 0, -1]), [7, 0, 1.6, 0.85, 1],
+    ],
+  },
+  {
+    id: 'akkordeonGruss', name: 'Akkordeon', ar: 'أكورديون', inst: 'akkordeon',
+    notes: [
+      [0, 0, 0.5, 0.8], [0.5, 2, 0.25, 0.7], [0.75, 3, 0.25, 0.7], [1, 4, 0.75, 0.85, 3], [1.75, 5, 0.25, 0.7], ...run(2, 0.25, [4, 3, 2, 3, 2, 1]),
+      [3.5, 0, 1.1, 0.85, 1],
+    ],
+  },
+  {
+    id: 'bassLauf', name: 'Bass-Lauf', ar: 'باص', inst: 'bass', octave: -2,
+    notes: [
+      [0, 0, 0.6, 0.9], [0.75, 0, 0.3, 0.7], [1.5, -3, 0.4, 0.8], [2, 0, 0.6, 0.9], [2.75, 1, 0.3, 0.7], [3.5, -1, 0.4, 0.8],
+      [4, 0, 0.6, 0.9], [4.75, 0, 0.3, 0.7], [5.5, 2, 0.4, 0.8], [6, 1, 0.6, 0.85], [6.75, -1, 0.3, 0.75], [7, 0, 0.9, 0.95],
+    ],
+  },
   {
     id: 'oudLauf', name: 'Oud-Lauf', ar: 'عود', inst: 'oud', octave: -1,
     notes: [
