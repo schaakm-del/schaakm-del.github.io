@@ -4,6 +4,7 @@ import { Beat } from './beat.js';
 import { Studio } from './studio.js';
 import { RHYTHMS } from './theory.js';
 import { CREDITS } from './samples.js';
+import { keepOffline } from './offline.js';
 import { $ } from './ui/dom.js';
 import { initKeyboard } from './ui/keyboard.js';
 import { initDrums } from './ui/drums.js';
@@ -315,7 +316,10 @@ async function boot() {
   document.addEventListener('contextmenu', (e) => { if (!e.target.closest('a')) e.preventDefault(); });
 
   // Filme erst danach, damit sie den Klängen beim Laden nicht die Leitung nehmen
-  sounds.complete.then(watchFilms, (error) => {
+  sounds.complete.then(() => {
+    watchFilms();
+    keepOffline([STREET, ...SLEEPERS.map(([name]) => `bilder/${name}.webp`)]);
+  }, (error) => {
     console.error('Einige Klänge fehlen:', error);
     toast('Einige Klänge sind nicht angekommen. Lade die Seite nochmal.');
   });
