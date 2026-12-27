@@ -11,7 +11,8 @@ const at = (r, deg) => {
 };
 // Ringstück von Winkel a bis b (0 Grad = oben, im Uhrzeigersinn)
 const ring = (r0, r1, a, b) => `M${at(r1, a)} A${r1} ${r1} 0 ${b - a > 180 ? 1 : 0} 1 ${at(r1, b)} L${at(r0, b)} A${r0} ${r0} 0 ${b - a > 180 ? 1 : 0} 0 ${at(r0, a)} Z`;
-const disc = (r, x = C, y = C) => `M${x - r} ${y} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0`;
+const disc = (r, x = C, y = C, turn = 0) => `M${x - r} ${y} a${r} ${r} 0 1 ${turn} ${2 * r} 0 a${r} ${r} 0 1 ${turn} ${-2 * r} 0`;
+const hoop = (r0, r1) => disc(r1) + disc(r0, C, C, 1); // gegenläufig gezeichnet, deshalb bleibt die Mitte frei
 
 // Perlmutt-Einlegearbeit am Rand der Darbuka
 const inlay = Array.from({ length: 36 }, (_, i) => `<path d="M${at(172, i * 10)} L${at(194, i * 10 + 5)} L${at(172, i * 10 + 10)} Z" fill="${i % 2 ? '#fdf1dc' : '#eda43a'}"/>`).join('');
@@ -34,7 +35,7 @@ const DRUMS = {
     name: 'Riq', ar: 'رق', depth: 24, side: '#a65f28',
     back: `<circle cx="200" cy="200" r="199" fill="#8a4a1c"/>`,
     zones: [
-      ['riqJingle', ring(150, 197, 0, 359.9), '#c98d3a', 200, 376], ['riqTek', ring(76, 146, 0, 359.9), '#f3e3c4', 200, 92],
+      ['riqJingle', hoop(150, 197), '#c98d3a', 200, 376], ['riqTek', hoop(76, 146), '#f3e3c4', 200, 92],
       ['riqDum', disc(72), '#fff6e2', 200, 200],
     ],
     front: jingles,
@@ -48,12 +49,12 @@ const DRUMS = {
   tabl: {
     name: 'Tabl', ar: 'طبل', depth: 48, side: '#7a3a1c',
     back: '<circle cx="200" cy="200" r="199" fill="#2c130f"/>',
-    zones: [['tablTek', ring(112, 192, 0, 359.9), '#eda43a', 200, 52], ['tabl', disc(108), '#fff6e2', 200, 200]],
+    zones: [['tablTek', hoop(112, 192), '#eda43a', 200, 52], ['tabl', disc(108), '#fff6e2', 200, 200]],
   },
   daf: {
     name: 'Daf', ar: 'دف', depth: 20, side: '#a65f28',
     back: `<circle cx="200" cy="200" r="199" fill="#7a3f1a"/>${studs}`,
-    zones: [['dafTek', ring(100, 180, 180, 539.9), '#ead4ac', 200, 56], ['dafDum', disc(96), '#fff6e2', 200, 200]],
+    zones: [['dafTek', hoop(100, 180), '#ead4ac', 200, 56], ['dafDum', disc(96), '#fff6e2', 200, 200]],
   },
   kit: {
     name: 'Schlagzeug', ar: 'درامز', depth: 30, side: '#1d5a74',
