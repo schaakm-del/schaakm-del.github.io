@@ -1,28 +1,33 @@
-# Handoff: Geschenkspiel
+# Handoff
 
-**Ziel:** Kleine Web-App ohne Backend. Zwei Geschenkwerte werden gezeigt, gemischt und verdeckt; nach der Wahl von Karte A oder B wird eines enthüllt.
+**Ziel:** Kleine Web-Apps ohne Backend auf GitHub Pages: `geschenk/` (Geschenkspiel) und `tarab/` (arabische Musik auf dem Handy machen, ein Link, keine Anmeldung).
 
 **Stand**
-- Erledigt: kompletter Ablauf, Bilder, Handy/Tablet/Desktop, Browserprüfung in Chromium
-- Offen: Test auf echtem iPhone
+- `geschenk/`: fertig und live
+- `tarab/`: gebaut und in Chromium geprüft; live nach dem Zusammenführen mit `main`
+- Offen: Test auf echtem iPhone und Android-Gerät
 
-**Entscheidungen**
-- Startbild zeigt nur Geschenkwert und Fragezeichen; Name und Bild erscheinen erst beim Enthüllen
-- Eine HTML-Datei ohne Build: am schnellsten zu ändern, keine Abhängigkeiten
-- Auslosung per `crypto.getRandomValues`, unabhängig von der Animation: Mitverfolgen verrät nichts
-- Vor dem Klick steht kein Geschenk im Seiteninhalt oder Browserspeicher
-- Ergebnis wird beim Klick in `localStorage` gemerkt: Neuladen gibt keinen zweiten Versuch
-- Neustart nur über eigenen Knopf mit Rückfrage
+**Entscheidungen Tarab**
+- Statische Seite, ES-Module, kein Build, keine Abhängigkeiten
+- Klänge sind echte Aufnahmen (CC0 und CC BY, Nachweis in `samples.js` und in der App unter „Klänge und Lizenzen“)
+- Tonhöhe je Aufnahme gemessen, Vierteltöne über die Abspielgeschwindigkeit exakt gestimmt
+- Aufnahme speichert Ereignisse statt Audio: klein, liegt in `localStorage`, Export rechnet mit derselben Engine eine WAV
+- Fotos ohne EXIF/GPS; Abgebildete haben laut Nutzer zugestimmt
+
+**Entscheidungen Geschenkspiel**
+- Auslosung per `crypto.getRandomValues`; Geschenk steht vor dem Klick nirgends im Seiteninhalt
+- Ergebnis bleibt pro Gerät in `localStorage`; Neustart nur mit Rückfrage
 
 **Dateien**
-- `geschenk/index.html`: Seite, Stil und Logik; Geschenke stehen im Block `GIFTS`
-- `geschenk/bilder/`: die beiden Gutscheinbilder (3:4)
-- `geschenk/gloock.woff2`: Schrift (SIL OFL 1.1)
+- `tarab/js/theory.js` Tonleitern, Rhythmen, Läufe; `engine.js` Klang; `beat.js` Beat; `studio.js` Aufnahme und Export
+- `tarab/js/app.js` Laden, Seitenwechsel, Leiste; `tarab/js/ui/` die fünf Seiten
+- `tarab/js/samples.js` + `tarab/klang/` Klänge; `tarab/bilder/` Fotos, Freisteller, Filme; `tarab/schrift/` Schriften (OFL)
+- `tests/tarab.test.js` Logiktests; `geschenk/index.html` komplettes Geschenkspiel
 
 **Risiken**
-- „500 €“ und die Texte sind Teil der Bilder: Wert ändern heißt auch Bild tauschen
-- Ergebnis gilt pro Gerät und Browser; privates Fenster oder anderes Gerät erlaubt ein neues Spiel
+- iPhone: ältere iOS-Versionen bleiben bei stummgeschaltetem Klingelschalter still
+- Rhythmus „Khaliji“ und die Tonleitern sind nicht durch eine Fachquelle gegengeprüft
 
-**Starten und testen:** `python3 -m http.server` im Projekt-Root, dann `http://localhost:8000/geschenk/` (nicht als Datei öffnen: dort merkt sich Chromium das Ergebnis unzuverlässig)
+**Starten und testen:** `python3 -m http.server`, dann `http://localhost:8000/tarab/`; Tests mit `node --test`
 
-**Nächster Schritt:** `https://schaakm-del.github.io/geschenk/` am Handy durchspielen, danach „Neustart“ drücken
+**Nächster Schritt:** `https://schaakm-del.github.io/tarab/` am Handy durchspielen

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tarab – Arabische Musik selber machen</title>
+<meta name="description" content="Oud, Kanun, Darbuka und mehr direkt auf dem Handy spielen, eigene Beats weben und als Audiodatei teilen.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1b1226">
+<meta property="og:title" content="Tarab – Arabische Musik selber machen">
+<meta property="og:description" content="Antippen und losspielen. Ohne Anmeldung.">
+<meta property="og:image" content="https://schaakm-del.github.io/tarab/bilder/icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="bilder/icon-192.png">
+<link rel="apple-touch-icon" href="bilder/icon-192.png">
+<link rel="preload" as="image" href="bilder/tee.webp">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<div id="app" data-screen="start">
+
+  <!-- Laden und Start -->
+  <section id="start" class="screen">
+    <div class="photo" data-film="tee"><img src="bilder/tee.webp" alt="Zwei Freunde in weißen Gewändern trinken Tee vor einer nächtlichen Skyline"></div>
+    <div class="start-body">
+      <h1>Tarab <span lang="ar" dir="rtl">طرب</span></h1>
+      <p>Arabische Musik zum Selbermachen</p>
+      <svg class="glass" viewBox="0 0 120 150" role="img" aria-label="Teeglas füllt sich beim Laden">
+        <defs>
+          <clipPath id="glass-in"><path d="M27 22 C27 52 42 62 42 80 C42 98 26 104 26 122 C26 132 34 136 60 136 C86 136 94 132 94 122 C94 104 78 98 78 80 C78 62 93 52 93 22 Z"/></clipPath>
+          <linearGradient id="tea" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#e8852b"/><stop offset="1" stop-color="#9c2414"/></linearGradient>
+        </defs>
+        <g class="steam" fill="none" stroke="#fff4e2" stroke-width="4" stroke-linecap="round"><path d="M46 14 c-7 -9 7 -12 0 -22"/><path d="M62 12 c-7 -9 7 -12 0 -22"/><path d="M78 14 c-7 -9 7 -12 0 -22"/></g>
+        <g clip-path="url(#glass-in)"><rect x="20" y="16" width="80" height="124" fill="#fff4e2" opacity=".16"/><g id="tea-level"><path d="M10 26 q12.5 -7 25 0 t25 0 t25 0 t25 0 t25 0 t25 0 V150 H10 Z" fill="url(#tea)"/></g></g>
+        <path d="M25 18 C25 52 40 62 40 80 C40 98 24 104 24 122 C24 134 34 139 60 139 C86 139 96 134 96 122 C96 104 80 98 80 80 C80 62 95 52 95 18" fill="none" stroke="#fff4e2" stroke-width="4" stroke-linecap="round"/>
+        <path d="M25 28 H95 M27 38 H93" stroke="#f3b24a" stroke-width="3"/>
+        <path d="M12 145 H108" stroke="#f3b24a" stroke-width="6" stroke-linecap="round"/>
+      </svg>
+      <p id="load-text" role="status" aria-live="polite">Tee wird aufgesetzt …</p>
+      <button id="go" class="big" disabled>Yalla, los! <span lang="ar">يلا</span></button>
+    </div>
+  </section>
+
+  <!-- Menü -->
+  <section id="menu" class="screen" hidden>
+    <header class="menu-head">
+      <h2>Ahlan! <span lang="ar" dir="rtl">أهلاً</span></h2>
+      <p>Was spielst du heute?</p>
+    </header>
+    <nav class="tiles" aria-label="Bereiche">
+      <a class="tile keyboard" href="#keyboard"><img src="bilder/lachend.webp" alt=""><b>Keyboard</b><span lang="ar">مفاتيح</span><small>Oud, Kanun, Saz, Ney, Geige</small></a>
+      <a class="tile drums" href="#drums"><img src="bilder/ernst.webp" alt=""><b>Trommeln</b><span lang="ar">إيقاع</span><small>Darbuka, Riq, Sagat</small></a>
+      <a class="tile rug" href="#rug"><i class="weave" aria-hidden="true"></i><b>Beat-Teppich</b><span lang="ar">سجادة</span><small>Rhythmen weben</small></a>
+      <a class="tile board" href="#board"><img src="bilder/muetze.webp" alt=""><b>Soundboard</b><span lang="ar">أصوات</span><small>Rufe, Melodien</small></a>
+      <a class="tile mixer" href="#mixer"><img src="bilder/trio.webp" alt=""><b>Studio</b><span lang="ar">استوديو</span><small>Song teilen</small></a>
+    </nav>
+    <button id="show-credits" class="link">Klänge und Lizenzen</button>
+  </section>
+
+  <!-- Keyboard -->
+  <section id="keyboard" class="screen play" hidden>
+    <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Keyboard <span lang="ar">مفاتيح</span></h2></header>
+    <div class="chips" id="inst-chips" role="radiogroup" aria-label="Instrument"></div>
+    <div class="chips" id="maqam-chips" role="radiogroup" aria-label="Tonleiter (Maqam)"></div>
+    <div class="stage"><img class="puppet" src="bilder/lachend.webp" alt=""><p id="maqam-mood"></p></div>
+    <div class="tools">
+      <div class="switch" role="radiogroup" aria-label="Tastenart"><button id="mode-easy" role="radio">Leicht</button><button id="mode-piano" role="radio">Klavier</button></div>
+      <div class="stepper"><button id="oct-down" aria-label="Oktave tiefer">−</button><output id="oct">Oktave 0</output><button id="oct-up" aria-label="Oktave höher">+</button></div>
+    </div>
+    <div id="keys" class="touch"></div>
+  </section>
+
+  <!-- Trommeln -->
+  <section id="drums" class="screen play" hidden>
+    <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Trommeln <span lang="ar">إيقاع</span></h2></header>
+    <div class="chips" id="drum-chips" role="radiogroup" aria-label="Trommel"></div>
+    <div class="stage"><img class="puppet" src="bilder/ernst.webp" alt=""></div>
+    <div id="skin" class="touch"></div>
+  </section>
+
+  <!-- Beat-Teppich -->
+  <section id="rug" class="screen play" hidden>
+    <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Beat-Teppich <span lang="ar">سجادة</span></h2><button id="rug-clear" class="link">Leeren</button></header>
+    <div class="chips" id="rhythm-chips" role="radiogroup" aria-label="Rhythmus"></div>
+    <p id="rhythm-info" class="hint"></p>
+    <div class="carpet"><div id="rug-head"></div><div id="rug-grid" role="grid" aria-label="Beat-Raster, Zeit läuft von oben nach unten"></div></div>
+    <label class="tempo"><span>Tempo</span><input id="bpm" type="range" min="60" max="180" step="1"><output id="bpm-out"></output></label>
+  </section>
+
+  <!-- Soundboard -->
+  <section id="board" class="screen play" hidden>
+    <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Soundboard <span lang="ar">أصوات</span></h2></header>
+    <div class="stage"><img class="puppet" src="bilder/muetze.webp" alt=""><p class="bubble" id="bubble" lang="ar" dir="rtl" hidden></p></div>
+    <p class="hint">Melodien folgen der Tonleiter vom Keyboard: <b id="board-maqam"></b></p>
+    <div id="pads"></div>
+  </section>
+
+  <!-- Studio -->
+  <section id="mixer" class="screen play" hidden>
+    <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Studio <span lang="ar">استوديو</span></h2><button id="song-clear" class="link">Neu</button></header>
+    <div class="stage"><img class="puppet" src="bilder/trio.webp" alt=""></div>
+    <div class="deck"><button id="song-play" class="round" aria-label="Song abspielen"></button><div class="time"><b id="song-time">0:00</b><div class="track-line"><i id="song-pos"></i></div></div><button id="song-export" class="big">Song teilen</button></div>
+    <ul id="song-tracks"></ul>
+    <div id="song-empty"><p><b>Noch nichts aufgenommen.</b> Tippe unten auf Aufnahme, wechsle zu einem Instrument und spiel los. Jede Aufnahme wird eine eigene Spur.</p><div class="photo" data-film="bett"><img src="bilder/bett.webp" alt="Ein Freund ist mit dem Handy in der Hand eingeschlafen" loading="lazy"></div></div>
+  </section>
+
+  <!-- Immer sichtbar: Beat und Aufnahme -->
+  <footer id="transport" hidden>
+    <button id="beat-toggle" aria-pressed="false"><i></i><span><b>Beat</b><small id="beat-name"></small></span></button>
+    <button id="record" aria-pressed="false"><i></i><span><b id="record-label">Aufnahme</b><small id="record-time">0:00</small></span></button>
+    <a id="to-mixer" href="#mixer"><i></i><span><b>Studio</b><small id="track-count">0 Spuren</small></span></a>
+  </footer>
+
+  <!-- Zwischenbild beim Wechsel -->
+  <div id="wipe" aria-hidden="true" hidden><i></i><figure><img alt=""><figcaption lang="ar"></figcaption></figure><i></i></div>
+
+  <!-- Eingeschlafen -->
+  <button id="sleep" hidden><span class="photo" data-film="sofa"><img alt=""></span><span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span><strong>Eingeschlafen?</strong><small>Tippen und weiterspielen</small></button>
+
+  <dialog id="busy"><div class="photo" data-film="bett"><img src="bilder/bett.webp" alt="" loading="lazy"></div><p id="busy-text">Dein Song wird gemischt …</p><progress id="busy-bar" max="1" value="0"></progress><div class="busy-actions"><button id="busy-share" class="big" hidden>Jetzt teilen</button><a id="busy-save" class="big" hidden>Auf dem Handy speichern</a><button id="busy-close" class="link" hidden>Schließen</button></div></dialog>
+
+  <dialog id="credits"><h2>Klänge und Lizenzen</h2><p>Alle Klänge beruhen auf echten Aufnahmen. Für die App sind sie zugeschnitten, gestimmt und bearbeitet. Danke an:</p><ul id="credit-list"></ul><p>Schriften: Lalezar und Readex Pro, SIL Open Font License 1.1.</p><form method="dialog"><button class="big">Schließen</button></form></dialog>
+
+  <p id="toast" role="status" hidden></p>
+</div>
+<noscript>Diese App braucht JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

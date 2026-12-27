@@ -1,0 +1,371 @@
+// Studio: nimmt gespielte Ereignisse (kein Audio) spurweise auf, spielt sie ab, speichert sie und rechnet daraus eine WAV-Datei.
+
+const STORAGE_KEY = 'tarab.song.v1';
+const MAX_SECONDS = 180;
+const LOOKAHEAD = 0.4; // Sekunden
+const TICK = 80; // Millisekunden
+const LEAD_IN = 0.12; // Sekunden Vorlauf vor dem ersten Ton
+const TAIL = 2; // Nachhall am Ende der Datei
+const EXPORT_RATE = 44100;
+const EXPORT_CHUNK = 1; // Sekunden
+
+const round = (n) => Math.round(n * 1e4) / 1e4;
+const byTime = (a, b) => a.event.t - b.event.t;
+
+export class Studio extends EventTarget {
+  #engine;
+  #beat;
+  #tracks = [];
+  #timer = null;
+  #origin = 0; // Audio-Zeit von Songsekunde 0
+  #queue = []; // beim Abspielen: alle Ereignisse nach Zeit sortiert
+  #cursor = 0;
+  #take = null; // laufende Aufnahme: { events, beatEvents, open }
+  #saveTimer = null;
+
+  constructor(engine, beat) {
+    super();
+    this.#engine = engine;
+    this.#beat = beat;
+    this.recording = false;
+    this.playing = false;
+    this.saved = true; // false, wenn der Browser das Speichern verweigert
+    this.tracks = this.#load();
+    beat.addEventListener('hit', ({ detail }) => {
+      this.#take?.beatEvents?.push({ t: detail.when - this.#origin, type: 'hit', id: detail.id, vel: round(detail.vel) });
+    });
+  }
+
+  get tracks() {
+    return this.#tracks;
+  }
+
+  // Jede Änderung an den Spuren ersetzt die Liste, deshalb wird die Songlänge nur hier berechnet
+  set tracks(list) {
+    this.#tracks = list;
+    this.length = this.#endOf(list.flatMap((track) => track.events));
+  }
+
+  position() {
+    return this.playing || this.recording ? Math.max(0, this.#now - this.#origin) : 0;
+  }
+
+  // ---------- Live-Spiel ----------
+
+  capture = {
+    noteOn: (inst, midi, vel = 0.8) => {
+      const note = this.#engine.noteOn(inst, midi, this.#now, vel);
+      const take = this.#take;
+      if (!take) return note;
+      const event = { t: this.#playedAt(), type: 'note', inst, midi: round(midi), dur: null, vel: round(vel), glides: [] };
+      take.events.push(event);
+      return {
+        glide: (target) => {
+          note.glide(target);
+          if (event.dur === null) event.glides.push([round(this.#playedAt() - event.t), round(target)]);
+        },
+        stop: () => {
+          note.stop();
+          this.#close(event);
+        },
+      };
+    },
+    hit: (id, vel = 0.9) => {
+      this.#engine.hit(id, this.#now, vel);
+      this.#take?.events.push({ t: this.#playedAt(), type: 'hit', id, vel: round(vel) });
+    },
+    clip: (id) => {
+      const clip = this.#engine.clip(id, this.#now);
+      const event = { t: this.#playedAt(), type: 'clip', id, dur: null };
+      this.#take?.events.push(event);
+      return {
+        stop: () => {
+          clip.stop();
+          this.#close(event);
+        },
+      };
+    },
+    /** Läufe setzen auf dem nächsten Schlag ein, wenn ein Beat läuft. */
+    phrase: (id, maqam) => {
+      const { when, bpm } = this.#grid();
+      const phrase = this.#engine.phrase(id, maqam, when, bpm);
+      const take = this.#take;
+      const events = take ? phrase.events.map((e) => ({ ...e, t: when - this.#origin + e.t })) : [];
+      take?.events.push(...events);
+      return {
+        duration: phrase.duration,
+        stop: () => {
+          phrase.stop();
+          if (take !== this.#take || !take) return;
+          const now = this.#now - this.#origin;
+          take.events = take.events.filter((e) => !events.includes(e) || e.t < now);
+          for (const e of events) e.dur = Math.min(e.dur, Math.max(0.05, now - e.t));
+        },
+      };
+    },
+  };
+
+  // ---------- Aufnahme und Wiedergabe ----------
+
+  record() {
+    this.stop();
+    const hasBeatTrack = this.tracks.some((t) => t.inst === 'beat');
+    const beatRunning = this.#beat.playing;
+    this.#take = { events: [], beatEvents: hasBeatTrack ? null : [] };
+    this.recording = true;
+    this.#run();
+    if (beatRunning) {
+      // Song und Beat beginnen gemeinsam auf der Eins; ein schon aufgenommener Beat läuft als Spur mit
+      if (hasBeatTrack) this.#beat.stop();
+      else this.#beat.start(this.#origin);
+    }
+    this.#changed();
+  }
+
+  play() {
+    this.stop();
+    if (!this.tracks.length) return;
+    this.#beat.stop();
+    this.playing = true;
+    this.#run();
+    this.#changed();
+  }
+
+  stop() {
+    if (!this.playing && !this.recording) return;
+    clearInterval(this.#timer);
+    if (this.recording) this.#finishTake();
+    this.#engine.stopAll();
+    this.playing = false;
+    this.recording = false;
+    this.#queue = [];
+    this.#changed();
+  }
+
+  // ---------- Spuren ----------
+
+  remove(id) {
+    this.#track(id).muted = true; // eine laufende Wiedergabe überspringt den Rest der Spur
+    this.tracks = this.tracks.filter((t) => t.id !== id);
+    if (!this.tracks.length && this.playing) this.stop();
+    this.#save();
+    this.#changed();
+  }
+
+  toggleMute(id) {
+    const track = this.#track(id);
+    track.muted = !track.muted;
+    this.#save();
+    this.#changed();
+  }
+
+  setVolume(id, volume) {
+    this.#track(id).volume = Math.min(1.5, Math.max(0, volume));
+    clearTimeout(this.#saveTimer); // beim Schieben nicht bei jedem Pixel speichern
+    this.#saveTimer = setTimeout(() => this.#save(), 300);
+  }
+
+  clear() {
+    this.stop();
+    this.tracks = [];
+    this.#save();
+    this.#changed();
+  }
+
+  /** Rechnet den Song mit derselben Klang-Engine in eine WAV-Datei (44,1 kHz, Stereo, 16 Bit). */
+  async exportWav(onProgress = () => {}) {
+    const entries = this.#entries().filter(({ track }) => !track.muted);
+    if (!entries.length) throw new Error('Es gibt noch nichts zum Speichern. Nimm zuerst etwas auf.');
+    const seconds = this.#endOf(entries.map(({ event }) => event)) + TAIL;
+    const lead = Math.round(LEAD_IN * EXPORT_RATE); // Vorlauf: Kompressoren schwingen erst ein, sonst wäre der erste Schlag zu leise
+    const ctx = new OfflineAudioContext(2, Math.ceil(lead + seconds * EXPORT_RATE), EXPORT_RATE);
+    const engine = new this.#engine.constructor(ctx, this.#engine.sounds);
+    // Häppchenweise einplanen: Tausende wartende Stimmen auf einmal würden das Rechnen am Handy stark bremsen
+    let next = 0;
+    const scheduleUntil = (time) => {
+      for (; next < entries.length && entries[next].event.t < time; next++) {
+        const { track, event } = entries[next];
+        engine.play(event, LEAD_IN + event.t, track.volume);
+      }
+    };
+    if (ctx.suspend) {
+      scheduleUntil(EXPORT_CHUNK + 0.05);
+      for (let t = EXPORT_CHUNK; t < seconds; t += EXPORT_CHUNK) {
+        ctx.suspend(t).then(() => {
+          scheduleUntil(t + EXPORT_CHUNK + 0.05);
+          onProgress((t / seconds) * 0.95);
+          ctx.resume();
+        });
+      }
+    } else {
+      scheduleUntil(Infinity); // Firefox kann das Rechnen nicht anhalten
+    }
+    const buffer = await ctx.startRendering();
+    const channels = [0, 1].map((c) => buffer.getChannelData(c).subarray(lead));
+    let peak = 0;
+    for (const data of channels) for (const v of data) peak = Math.max(peak, Math.abs(v));
+    const gain = peak ? Math.min(2, 0.92 / peak) : 1; // auf gut hörbare Lautstärke bringen
+    const wav = encodeWav(channels, EXPORT_RATE, gain);
+    onProgress(1);
+    return new Blob([wav], { type: 'audio/wav' });
+  }
+
+  // ---------- intern ----------
+
+  get #now() {
+    return this.#engine.ctx.currentTime;
+  }
+
+  /** Songzeit eines Tastendrucks. Wer zu Gehörtem spielt, hört es um die Ausgabeverzögerung später; das wird abgezogen. */
+  #playedAt() {
+    const { outputLatency, baseLatency } = this.#engine.ctx;
+    return round(Math.max(0, this.#now - this.#origin - (outputLatency || baseLatency || 0)));
+  }
+
+  #track(id) {
+    return this.tracks.find((t) => t.id === id);
+  }
+
+  /** Hält fest, wie lange ein losgelassener Klang gedauert hat. */
+  #close(event) {
+    event.dur ??= round(Math.max(0.05, this.#playedAt() - event.t));
+  }
+
+  /** Wann das letzte Ereignis ausgeklungen ist. */
+  #endOf(events) {
+    return events.reduce((end, e) => Math.max(end, e.t + this.#engine.describe(e).seconds), 0);
+  }
+
+  #entries() {
+    return this.tracks.flatMap((track) => track.events.map((event) => ({ track, event }))).sort(byTime);
+  }
+
+  #grid() {
+    if (this.#beat.playing) return { when: this.#beat.nextGrid(), bpm: this.#beat.bpm };
+    const grid = (this.playing || this.recording) && this.tracks.find((t) => t.grid)?.grid;
+    if (!grid) return { when: this.#now, bpm: this.#beat.bpm };
+    const beat = 60 / grid.bpm;
+    const start = this.#origin + grid.start;
+    return { when: start + Math.max(0, Math.ceil((this.#now + 0.005 - start) / beat)) * beat, bpm: grid.bpm };
+  }
+
+  #run() {
+    this.#origin = this.#now + LEAD_IN;
+    this.#queue = this.#entries();
+    this.#cursor = 0;
+    this.#timer = setInterval(() => this.#tick(), TICK);
+    this.#tick();
+  }
+
+  #tick() {
+    const position = this.#now - this.#origin;
+    while (this.#cursor < this.#queue.length && this.#queue[this.#cursor].event.t < position + LOOKAHEAD) {
+      const { track, event } = this.#queue[this.#cursor++];
+      // Verpasstes (z. B. nach gesperrtem Handy) überspringen statt gestaut abzuspielen
+      if (!track.muted && event.t > position - 0.1) this.#engine.play(event, this.#origin + event.t, track.volume);
+    }
+    if (this.recording ? position >= MAX_SECONDS : position > this.length + 0.3) this.stop();
+  }
+
+  #finishTake() {
+    const { events, beatEvents } = this.#take;
+    const end = this.#playedAt();
+    this.#take = null;
+    const played = events.filter((e) => e.t <= end).sort((a, b) => a.t - b.t); // noch nicht erklungene Teile eines Laufs entfallen
+    for (const e of played) if (e.type === 'note') e.dur = round(Math.min(e.dur ?? Infinity, Math.max(0.05, end - e.t)));
+
+    const heardBeat = (beatEvents ?? []).filter((e) => e.t <= end).map((e) => ({ ...e, t: round(Math.max(0, e.t)) }));
+    if (heardBeat.length) {
+      const { bpm, playing } = this.#beat;
+      const onBeat = playing ? this.#beat.nextGrid() - this.#origin : heardBeat[0].t;
+      this.#addTrack('Beat', 'beat', heardBeat).grid = { start: round(onBeat % (60 / bpm)), bpm };
+    }
+    this.#beat.stop();
+    if (played.length) {
+      const silence = this.tracks.length ? 0 : played[0].t; // allein gespielt: die Pause vor dem ersten Ton entfällt
+      const main = mostCommon(played.map((e) => e.inst ?? e.type));
+      const { name } = this.#engine.describe(played.find((e) => (e.inst ?? e.type) === main));
+      this.#addTrack(name ?? 'Spur', main, played.map((e) => ({ ...e, t: round(e.t - silence) })));
+    }
+    this.#save();
+  }
+
+  #addTrack(name, inst, events) {
+    const same = this.tracks.filter((t) => t.inst === inst).length;
+    const id = this.tracks.reduce((max, t) => Math.max(max, t.id), 0) + 1;
+    const track = { id, name: same ? `${name} ${same + 1}` : name, inst, events, muted: false, volume: 1 };
+    this.tracks = [...this.tracks, track];
+    return track;
+  }
+
+  #save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.tracks));
+      this.saved = true;
+    } catch {
+      this.saved = false; // Speicher voll oder privater Modus: Die Oberfläche weist darauf hin
+    }
+  }
+
+  #load() {
+    try {
+      const tracks = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      return Array.isArray(tracks) ? tracks.filter(isTrack) : [];
+    } catch {
+      return []; // kein Zugriff oder beschädigte Daten: mit leerem Song beginnen
+    }
+  }
+
+  #changed() {
+    this.dispatchEvent(new Event('change'));
+  }
+}
+
+const isNumber = Number.isFinite;
+
+function isEvent(e) {
+  if (!e || !isNumber(e.t) || e.t < 0) return false;
+  if (e.type === 'note') return typeof e.inst === 'string' && [e.midi, e.dur, e.vel].every(isNumber) && Array.isArray(e.glides);
+  if (e.type === 'hit') return typeof e.id === 'string' && isNumber(e.vel);
+  return e.type === 'clip' && typeof e.id === 'string';
+}
+
+function isTrack(t) {
+  return Boolean(t) && isNumber(t.id) && typeof t.name === 'string' && isNumber(t.volume)
+    && (t.grid === undefined || (isNumber(t.grid?.start) && t.grid.bpm > 0))
+    && Array.isArray(t.events) && t.events.length > 0 && t.events.every(isEvent);
+}
+
+function mostCommon(values) {
+  const counts = new Map();
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0][0];
+}
+
+/** 16-Bit-PCM mit Standardkopf (RIFF/WAVE). */
+export function encodeWav(channels, sampleRate, gain = 1) {
+  const frames = channels[0].length;
+  const blockAlign = channels.length * 2;
+  const view = new DataView(new ArrayBuffer(44 + frames * blockAlign));
+  const text = (at, value) => Array.from(value, (c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF');
+  view.setUint32(4, view.byteLength - 8, true);
+  text(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, channels.length, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * blockAlign, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, 16, true);
+  text(36, 'data');
+  view.setUint32(40, frames * blockAlign, true);
+  let at = 44;
+  for (let i = 0; i < frames; i++) {
+    for (const data of channels) {
+      view.setInt16(at, Math.round(Math.max(-1, Math.min(1, data[i] * gain)) * 32767), true);
+      at += 2;
+    }
+  }
+  return view.buffer;
+}
