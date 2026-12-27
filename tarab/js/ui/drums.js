@@ -1,7 +1,7 @@
 // Trommeln: Der Klang hängt davon ab, wo man das Fell trifft. Läuft der Beat, leuchten die Zonen mit.
 import { HITS } from '../samples.js';
-import { TRACKS } from '../theory.js';
 import { $, chips } from './dom.js';
+import { tilt } from './motion.js';
 
 const C = 200;
 
@@ -18,9 +18,10 @@ const inlay = Array.from({ length: 36 }, (_, i) => `<path d="M${at(172, i * 10)}
 // Schellenpaare der Riq
 const jingles = Array.from({ length: 5 }, (_, i) => `<g transform="rotate(${i * 72} 200 200)"><rect x="172" y="4" width="56" height="26" rx="4" fill="#2c130f"/><ellipse cx="200" cy="13" rx="23" ry="6" fill="#f6c063"/><ellipse cx="200" cy="22" rx="23" ry="6" fill="#d58a2c"/></g>`).join('');
 
+// depth: Höhe des Kessels in Pixeln, side: seine Farbe
 const DRUMS = {
   darbuka: {
-    name: 'Darbuka', ar: 'دربوكة',
+    name: 'Darbuka', ar: 'دربوكة', depth: 44, side: '#1d5a74',
     back: `<circle cx="200" cy="200" r="199" fill="#12384a"/>${inlay}<circle cx="200" cy="200" r="170" fill="#c98d3a"/>`,
     zones: [
       ['ka', ring(82, 164, 180, 315), '#f3e3c4', 92, 226], ['snap', ring(82, 164, -45, 45), '#ead4ac', 200, 88],
@@ -28,27 +29,27 @@ const DRUMS = {
     ],
   },
   riq: {
-    name: 'Riq', ar: 'رق',
+    name: 'Riq', ar: 'رق', depth: 24, side: '#a65f28',
     back: `<circle cx="200" cy="200" r="199" fill="#8a4a1c"/>`,
     zones: [
-      ['riqJingle', ring(150, 197, 0, 359.9), '#a65f28', 200, 376], ['riqTek', ring(76, 146, 0, 359.9), '#f3e3c4', 200, 92],
+      ['riqJingle', ring(150, 197, 0, 359.9), '#c98d3a', 200, 376], ['riqTek', ring(76, 146, 0, 359.9), '#f3e3c4', 200, 92],
       ['riqDum', disc(72), '#fff6e2', 200, 200],
     ],
     front: jingles,
   },
   sagat: {
-    name: 'Sagat', ar: 'صاجات',
+    name: 'Sagat', ar: 'صاجات', depth: 20, side: '#a9641a', body: [disc(96, 100, 200), disc(96, 300, 200)],
     back: '',
     zones: [['sagatOpen', disc(96, 100, 200), '#f6c063', 100, 200], ['sagatClosed', disc(96, 300, 200), '#d58a2c', 300, 200]],
     front: [100, 300].map((x) => `<circle cx="${x}" cy="200" r="82" fill="none" stroke="#a9641a" stroke-width="3" pointer-events="none"/><circle cx="${x}" cy="152" r="9" fill="#2c130f" pointer-events="none"/>`).join(''),
   },
   tabl: {
-    name: 'Tabl', ar: 'طبل',
+    name: 'Tabl', ar: 'طبل', depth: 48, side: '#7a3a1c',
     back: '<circle cx="200" cy="200" r="199" fill="#2c130f"/>',
     zones: [['tablTek', ring(112, 192, 0, 359.9), '#eda43a', 200, 52], ['tabl', disc(108), '#fff6e2', 200, 200]],
   },
   kit: {
-    name: 'Schlagzeug', ar: 'درامز',
+    name: 'Schlagzeug', ar: 'درامز', depth: 30, side: '#1d5a74',
     back: '<circle cx="200" cy="200" r="199" fill="#12384a"/>',
     zones: [
       ['snare', ring(84, 194, -60, 60), '#f7d678', 200, 60], ['hihat', ring(84, 194, 60, 180), '#b9c8f2', 318, 268],
@@ -57,47 +58,69 @@ const DRUMS = {
   },
 };
 
+// Licht von links oben auf dem Fell, dunkle Flanken am Kessel
+const LIGHT = `<defs><radialGradient id="drum-light" cx=".36" cy=".28" r=".8"><stop stop-color="#fff" stop-opacity=".5"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset=".6" stop-opacity="0"/><stop offset="1" stop-opacity=".3"/></radialGradient>
+<linearGradient id="drum-side"><stop stop-opacity=".55"/><stop offset=".38" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-opacity=".7"/></linearGradient></defs>`;
+
 export function initDrums(app) {
   const root = $('skin');
+  let zones; // Schlagzonen der gezeigten Trommel
+  let drum;
 
   function render(id) {
-    const { back, zones, front = '' } = DRUMS[id];
-    root.innerHTML = `<svg viewBox="0 0 400 400" role="group" aria-label="${DRUMS[id].name}"><g class="shell">${back}${zones.map(([hit, d, fill, x, y]) => `<path class="zone" data-hit="${hit}" d="${d}" fill="${fill}" stroke="#2c130f33" stroke-width="2" role="button" tabindex="0" aria-label="${HITS[hit].name}"/><text x="${x}" y="${y}" font-size="30" fill="#241009">${HITS[hit].name}</text><text x="${x}" y="${y + 24}" font-size="21" fill="#8f1a26" lang="ar">${HITS[hit].ar}</text>`).join('')}${front}</g><g class="ripples"></g></svg>`;
+    const { name, back, front = '', depth, side, body = [disc(199)] } = DRUMS[id];
+    zones = DRUMS[id].zones;
+    root.innerHTML = `<div class="drum" style="--depth:${depth}px">
+      <svg class="body" viewBox="0 0 400 400" aria-hidden="true">${LIGHT}${body.map((d) => `<path d="${d}" fill="${side}"/><path d="${d}" fill="url(#drum-side)"/>`).join('')}</svg>
+      <svg viewBox="0 0 400 400" role="group" aria-label="${name}">${back}${zones.map(([hit, d, fill]) => `<path class="zone" data-hit="${hit}" d="${d}" fill="${fill}" stroke="#2c130f33" stroke-width="2" role="button" tabindex="0" aria-label="${HITS[hit].name}"/>`).join('')}
+      ${body.map((d) => `<path d="${d}" fill="url(#drum-light)" pointer-events="none"/>`).join('')}
+      ${zones.map(([hit, , , x, y]) => `<text x="${x}" y="${y}" font-size="30" fill="#241009">${HITS[hit].name}</text><text x="${x}" y="${y + 24}" font-size="21" fill="#8f1a26" lang="ar">${HITS[hit].ar}</text>`).join('')}${front}</svg></div>`;
+    drum = root.firstElementChild;
   }
 
   function flash(hit) {
     const zone = root.querySelector(`[data-hit="${hit}"]`);
-    if (!zone) return;
     zone.classList.add('hit');
     setTimeout(() => zone.classList.remove('hit'), 90);
   }
 
-  function ripple(svg, e) {
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
-    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    for (const [k, v] of Object.entries({ class: 'ripple', cx: p.x, cy: p.y, r: 34 })) dot.setAttribute(k, v);
+  /** Ein Schlag ohne Finger trifft die Zone dort, wo ihr Name steht. */
+  function strike([hit, , , x, y], deg) {
+    flash(hit);
+    tilt(drum, x / C - 1, y / C - 1, deg);
+  }
+
+  function ripple(x, y) {
+    const dot = document.createElement('i');
+    dot.className = 'ripple';
+    dot.style.translate = `${x}px ${y}px`;
     dot.addEventListener('animationend', () => dot.remove());
-    svg.querySelector('.ripples').append(dot);
-    svg.querySelector('.shell').animate({ transform: [`translate(${(200 - p.x) / 40}px, ${(200 - p.y) / 40}px) scale(.985)`, 'none'] }, { duration: 140, easing: 'ease-out' });
+    root.append(dot);
   }
 
   root.addEventListener('pointerdown', (e) => {
-    const zone = e.target.closest('[data-hit]');
-    if (!zone) return;
-    app.studio.capture.hit(zone.dataset.hit, .95);
-    flash(zone.dataset.hit);
-    ripple(zone.ownerSVGElement, e);
+    const { hit } = e.target.dataset;
+    if (!hit) return;
+    app.studio.capture.hit(hit, .95);
+    // Gemessen an der ruhenden Fläche, nicht an der gerade gekippten Trommel
+    const box = root.getBoundingClientRect();
+    const x = e.clientX - box.left - box.width / 2;
+    const y = e.clientY - box.top - box.height / 2;
+    const radius = Math.min(box.width, box.height) / 2;
+    flash(hit);
+    ripple(x, y);
+    tilt(drum, x / radius, y / radius, 12);
   });
   root.addEventListener('keydown', (e) => {
     const { hit } = e.target.dataset;
     if (!hit || e.repeat || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();
     app.studio.capture.hit(hit, .95);
-    flash(hit);
+    strike(zones.find(([id]) => id === hit), 12);
   });
   app.beat.addEventListener('step', ({ detail }) => {
     if ($('drums').hidden) return;
-    for (const id of TRACKS) if (app.beat.tracks[id][detail.step]) flash(id); // der Bass hat keine Zone
+    for (const zone of zones) if (app.beat.tracks[zone[0]]?.[detail.step]) strike(zone, 5); // nicht jeder Schlag hat hier eine Zone
   });
 
   chips($('drum-chips'), Object.entries(DRUMS).map(([id, d]) => ({ id, name: d.name, ar: d.ar })), 'darbuka', render);

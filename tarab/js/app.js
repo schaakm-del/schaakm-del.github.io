@@ -5,6 +5,7 @@ import { Studio } from './studio.js';
 import { RHYTHMS } from './theory.js';
 import { CREDITS } from './samples.js';
 import { $ } from './ui/dom.js';
+import { calm, danceSteps, pose, tilt } from './ui/motion.js';
 import { initKeyboard } from './ui/keyboard.js';
 import { initDrums } from './ui/drums.js';
 import { initRug } from './ui/rug.js';
@@ -13,7 +14,6 @@ import { initMixer } from './ui/mixer.js';
 import { initLearn } from './ui/learn.js';
 import { initSing } from './ui/sing.js';
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SCREENS = ['menu', 'keyboard', 'learn', 'lesson', 'drums', 'rug', 'board', 'sing', 'mixer'];
 const STREET = 'bilder/strasse.webp'; // Zwischenbild für Seiten ohne eigene Figur
 const SLEEPERS = [['sofa', 'Ein Freund schläft auf dem Sofa'], ['bett', 'Ein Freund ist mit dem Handy in der Hand eingeschlafen']];
@@ -90,10 +90,12 @@ function swap(id) {
   app.pages[screen]?.hide?.();
   $(screen).hidden = true;
   $(id).hidden = false;
+  $('menu').classList.remove('dance'); // beim Zurückkommen auf der nächsten Eins neu einsetzen
   $('app').dataset.screen = id;
   $('transport').hidden = id === 'lesson'; // die Übung hat ihren eigenen Beat
   screen = id;
   app.pages[id]?.show?.();
+  runStage();
 }
 
 let wiping = false;
@@ -115,16 +117,18 @@ async function show(id) {
   wipe.hidden = false;
 
   const ease = 'cubic-bezier(.6, 0, .2, 1)';
-  const slide = (el, from, to, ms) => el.animate({ transform: [`translateX(${from})`, `translateX(${to})`] }, { duration: ms, easing: ease, fill: 'both' });
-  const pop = figure.animate({ transform: ['scale(.4) rotate(-14deg)', 'scale(1.06) rotate(3deg)', 'none'], opacity: [0, 1, 1] }, { duration: 340, delay: 90, easing: 'ease-out', fill: 'both' });
-  slide(left, '-100%', '0', 240);
-  await slide(right, '100%', '0', 240).finished;
+  // Die Hälften schwingen wie Zelttüren um ihre äußere Kante; 90 Grad: offen und unsichtbar
+  const swing = (el, from, to, ms) => el.animate({ transform: [from, to].map((deg) => `perspective(1100px) rotateY(${deg}deg)`) }, { duration: ms, easing: ease, fill: 'both' });
+  const front = 'translateZ(500px) perspective(900px)'; // siehe .puppet: Safari stellt sonst die Hälften vor die Figur
+  const pop = figure.animate({ transform: [`${front} translateZ(-900px) rotateY(-70deg)`, `${front} translateZ(50px) rotateY(12deg)`, front], opacity: [0, 1, 1] }, { duration: 340, delay: 90, easing: 'ease-out', fill: 'both' });
+  swing(left, 90, 0, 240);
+  await swing(right, -90, 0, 240).finished;
   swap(id);
   await pop.finished;
-  figure.animate({ opacity: [1, 0], transform: ['none', 'scale(1.3)'] }, { duration: 180, delay: 130, fill: 'both' });
+  figure.animate({ opacity: [1, 0], transform: [front, `${front} translateZ(300px)`] }, { duration: 180, delay: 130, fill: 'both' });
   await new Promise((done) => setTimeout(done, 150));
-  slide(left, '0', '-100%', 260);
-  await slide(right, '0', '100%', 260).finished;
+  swing(left, 0, 90, 260);
+  await swing(right, 0, -90, 260).finished;
   for (const el of [left, figure, right]) el.getAnimations().forEach((a) => a.cancel());
   wipe.hidden = true;
   wiping = false;
@@ -143,27 +147,53 @@ function route() {
   show(SCREENS.includes(id) ? id : 'menu');
 }
 
-/* ---------- Bühne: Freunde wippen zur Musik ---------- */
-const stage = { energy: 0, angle: 0, side: 1 };
+/* ---------- Bühne: Freunde tanzen im Takt ---------- */
+const stage = { running: false, energy: 0, angle: 0, beat: 0, dancer: null };
 const wave = new Float32Array(1024);
-function animateStage(now) {
+const puppetNow = () => (calm ? null : $(screen).querySelector('.puppet'));
+
+// Läuft nur, solange es etwas zu zeigen gibt, das vom Klang oder von der Aufnahme abhängt
+function runStage() {
+  if (stage.running) return;
+  stage.running = true;
   requestAnimationFrame(animateStage);
-  const puppet = !calm && $('sleep').hidden && $(screen).querySelector('.puppet');
-  if (puppet) {
+}
+function animateStage(now) {
+  const { beat, studio } = app;
+  const puppet = !beat.playing && !stage.dancer && puppetNow(); // ohne Beat wippt die Figur leicht und hüpft bei jedem Ton
+  if (puppet && $('sleep').hidden) {
     app.engine.analyser.getFloatTimeDomainData(wave);
     let sum = 0;
     for (const v of wave) sum += v * v;
     const level = Math.min(1, Math.sqrt(sum / wave.length) * 5);
     stage.energy = Math.max(level, stage.energy * .88);
-    const target = app.beat.playing ? stage.side * 7 : Math.sin(now / 900) * 2;
-    stage.angle += (target - stage.angle) * .16;
-    puppet.style.transform = `translateY(${-stage.energy * 5}%) rotate(${stage.angle}deg) scale(${1 + stage.energy * .05}, ${1 - stage.energy * .04})`;
+    stage.angle += (Math.sin(now / 900) * 2 - stage.angle) * .16;
+    puppet.style.transform = pose({ y: -10 * stage.energy, lean: stage.angle, grow: .05 * stage.energy });
   }
-  if (app.studio.recording || app.studio.playing) {
-    const s = app.studio.position();
-    if (app.studio.recording) $('record-time').textContent = clock(s);
+  if (studio.recording || studio.playing) {
+    const s = studio.position();
+    if (studio.recording) $('record-time').textContent = clock(s);
     app.pages.mixer.progress(s);
   }
+  stage.running = Boolean(puppet || studio.recording || studio.playing);
+  if (stage.running) requestAnimationFrame(animateStage);
+}
+
+// Je Schlag eine fertige Bewegung: Sie läuft auf der Grafikkarte und stockt auch dann nicht, wenn gerade viel zu tun ist
+function danceBeat(ms) {
+  leaveStage();
+  stage.dancer = puppetNow();
+  stage.dancer?.animate({ transform: danceSteps(stage.beat++) }, { duration: ms, fill: 'forwards' });
+}
+function leaveStage() {
+  for (const move of stage.dancer?.getAnimations() ?? []) move.cancel();
+  stage.dancer = null;
+  runStage();
+}
+function endDance() {
+  Object.assign(stage, { beat: 0, angle: 0 });
+  const rest = stage.dancer?.animate({ transform: pose({}) }, { duration: 300, easing: 'ease-out' }); // aus der jetzigen Haltung
+  if (rest) rest.onfinish = leaveStage;
 }
 
 /* ---------- Leiste unten ---------- */
@@ -191,7 +221,18 @@ function initTransport() {
   studio.addEventListener('limit', () => toast('Drei Minuten sind voll, die Aufnahme ist beendet.'));
   beat.addEventListener('change', sync);
   studio.addEventListener('change', sync);
-  beat.addEventListener('step', (e) => { if (e.detail.step % beat.perBeat === 0) stage.side = -stage.side; });
+  beat.addEventListener('step', ({ detail: { step } }) => {
+    if (step % beat.perBeat) return;
+    danceBeat(beat.stepDuration * beat.perBeat * 1000);
+    if (!step && !$('menu').hidden) $('menu').classList.add('dance'); // setzt genau auf der Eins ein
+  });
+  beat.addEventListener('change', () => {
+    $('menu').classList.remove('dance');
+    $('menu').style.setProperty('--beat', `${beat.stepDuration * beat.perBeat}s`);
+    if (!beat.playing) endDance();
+    runStage();
+  });
+  studio.addEventListener('change', runStage);
   sync();
 }
 
@@ -224,7 +265,6 @@ function start() {
   markEntry();
   route();
   stayAwake();
-  animateStage(0);
   new Image().src = STREET; // vorladen
   const apple = /iPhone|iPad|iPod/.test(navigator.userAgent);
   if (apple && !navigator.audioSession) toast('Kein Ton? Schau nach dem Stummschalter am iPhone.');
@@ -302,6 +342,12 @@ async function boot() {
     setTimeout(() => { if (document.hidden) ctx.suspend(); }, 2500); // Nachhall verklingen lassen, dann Akku sparen
   });
   stopZoom();
+  $('menu').addEventListener('pointerdown', (e) => { // die Kachel gibt unter dem Finger nach
+    const tile = e.target.closest('.tile');
+    if (!tile) return;
+    const box = tile.getBoundingClientRect();
+    tilt(tile, (e.clientX - box.left) / box.width * 2 - 1, (e.clientY - box.top) / box.height * 2 - 1, 10);
+  });
   document.addEventListener('contextmenu', (e) => { if (!e.target.closest('a')) e.preventDefault(); });
 
   // Filme erst danach, damit sie den Klängen beim Laden nicht die Leitung nehmen

@@ -4,11 +4,17 @@ import { Lesson, fit } from '../lesson.js';
 import { MAQAMAT, RHYTHMS, isBlack, noteName, pianoNote } from '../theory.js';
 import { $, chips } from './dom.js';
 import { octaveShift, pianoRow, touchKeys } from './keys.js';
+import { calm, celebrate } from './motion.js';
 
 const SPEEDS = [1, .75, .5];
 const RUN_UP = 2; // Schläge Anlauf vor dem ersten Ton
 const LOOKAHEAD = .25; // Sekunden, die beim Vorspielen vorausgeplant wird
 const KEY_WIDTH = 36; // schmalste gut treffbare Taste in Pixeln
+const SHARPNESS = 2; // Bildpunkte je Pixel; die dreifache Auflösung mancher Handys kostet doppelt so viel und fällt nicht auf
+// Die Bahn ist ein flach liegender Teppich, der auf einen zurollt. Drehachse ist die Unterkante: dort trifft jede Note genau ihre Taste.
+const LEAN = calm ? 0 : 20 * Math.PI / 180;
+const EYE = 490; // Abstand des Auges in Pixeln, bei hohen Bahnen mehr
+const BRAID = 16; // Breite der Borte, unten liegt sie außerhalb des Bilds
 const HINTS = {
   listen: 'Hör dir den Song an und schau, welche Tasten leuchten.',
   wait: 'Die Noten warten auf dich. Drück die Taste, auf die sie fallen.',
@@ -46,12 +52,16 @@ export function initPractice(app, onResult) {
   /* ---------- Aufbau ---------- */
   function layout() {
     fingers.releaseAll();
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
-    const scale = devicePixelRatio || 1;
-    canvas.width = width * scale;
+    const { clientWidth: width, clientHeight: seen } = canvas.parentElement;
+    const eye = Math.max(EYE, seen * 1.1);
+    const height = Math.round(seen * eye / (eye * Math.cos(LEAN) - seen * Math.sin(LEAN))); // so lang, dass er schräg gelegt bis oben reicht
+    const scale = Math.min(SHARPNESS, devicePixelRatio || 1);
+    canvas.width = (width + 2 * BRAID) * scale;
     canvas.height = height * scale;
-    paint.scale(scale, scale);
+    Object.assign(canvas.style, { width: `${width + 2 * BRAID}px`, height: `${height}px`, transform: `perspective(${eye}px) rotateX(${LEAN}rad)` });
+    paint.setTransform(scale, 0, 0, scale, BRAID * scale, 0);
+    paint.imageSmoothingEnabled = false; // die Borte hat harte Stufen
+    weave(height);
 
     const { notes, from, to } = fit(piece.parts[piece.part].notes, Math.min(22, Math.max(8, Math.floor(width / KEY_WIDTH))));
     const maqam = MAQAMAT.find((m) => m.id === piece.maqam);
@@ -66,9 +76,14 @@ export function initPractice(app, onResult) {
     for (let key = from; key <= to; key++) if (!isBlack(key)) whites++;
     const w = width / whites;
     let at = 0;
+    const stripes = []; // dunkle Streifen unter den schwarzen Tasten: sie stehen still, deshalb zeichnet sie das CSS
     for (let key = from; key <= to; key++) {
       columns.set(key, isBlack(key) ? { x: (at - .345) * w, w: .69 * w } : { x: at++ * w, w });
+      if (!isBlack(key)) continue;
+      const left = columns.get(key).x + BRAID;
+      stripes.push(`#0000 ${left}px, #0003 ${left}px ${left + .69 * w}px, #0000 ${left + .69 * w}px`);
     }
+    canvas.style.backgroundImage = `linear-gradient(90deg, ${stripes})`;
     const middle = notes.reduce((sum, n) => sum + n.midi, 0) / notes.length;
     const rhythm = RHYTHMS.find((r) => r.id === piece.rhythm);
     const shortest = Math.min(...notes.map((n) => n.beats));
@@ -83,10 +98,11 @@ export function initPractice(app, onResult) {
 
   /* ---------- Bild ---------- */
   const INK = '#241009';
-  const wool = (note) => {
-    if (note.state === 'hit') return ['#49b3a6', INK];
-    if (noteName(note.midi).endsWith('↓')) return ['#f6c063', INK];
-    return isBlack(note.key) ? ['#b02a35', '#fdf1dc'] : ['#fdf1dc', INK];
+  const THICK = 5; // sichtbare Vorderkante einer Note
+  const wool = (note) => { // Farbe oben, vorn und der Schrift
+    if (note.state === 'hit') return ['#49b3a6', '#23776d', INK];
+    if (noteName(note.midi).endsWith('↓')) return ['#f6c063', '#a9641a', INK];
+    return isBlack(note.key) ? ['#b02a35', '#5d0f19', '#fdf1dc'] : ['#fdf1dc', '#c9ab7c', INK];
   };
 
   // Teppichknoten mit gestuften Ecken
@@ -96,11 +112,27 @@ export function initPractice(app, onResult) {
     paint.fillRect(x, y + s, w, h - 2 * s);
   }
 
+  // Kelim-Borte: gestufte Dreiecke, ihre breite Seite liegt außen. Ein Rapport länger als die Bahn, damit sie endlos rollen kann.
+  const REPEAT = 2 * BRAID;
+  const braid = document.createElement('canvas');
+  function weave(height) {
+    [braid.width, braid.height] = [BRAID, height + REPEAT];
+    const stitch = braid.getContext('2d');
+    for (const [color, steps] of [['#fdf1dc', [32, 24, 16, 8]], ['#8f1a26', [16, 8]], ['#eda43a', [4]]]) {
+      stitch.fillStyle = color;
+      for (let y = BRAID; y < height + REPEAT; y += REPEAT) steps.forEach((size, i) => stitch.fillRect(i * 4, y - size / 2, 4, size));
+    }
+  }
+
   function draw(position, notes) {
     const { width, height, perBeat, columns, cycle } = board;
-    paint.clearRect(0, 0, width, height);
-    paint.fillStyle = '#0000002e';
-    for (const [key, { x, w }] of columns) if (isBlack(key)) paint.fillRect(x, 0, w, height);
+    paint.clearRect(-BRAID, 0, width + 2 * BRAID, height);
+    const rolled = (position * perBeat % REPEAT + REPEAT) % REPEAT - REPEAT;
+    paint.drawImage(braid, -BRAID, rolled);
+    paint.save();
+    paint.scale(-1, 1);
+    paint.drawImage(braid, -width - BRAID, rolled);
+    paint.restore();
     for (let b = Math.ceil(position); b < position + height / perBeat; b++) {
       paint.fillStyle = b % cycle ? '#ffffff14' : '#ffffff40';
       paint.fillRect(0, height - (b - position) * perBeat, width, b % cycle ? 1 : 2);
@@ -109,16 +141,18 @@ export function initPractice(app, onResult) {
     for (const note of notes) {
       const bottom = height - (note.beat - position) * perBeat;
       if (bottom < 0) break;
-      const h = Math.max(20, note.beats * perBeat - 4);
+      const h = Math.max(24, note.beats * perBeat - 4);
       if (bottom - h > height) continue;
       const { x, w } = columns.get(note.key);
-      const [fill, ink] = wool(note);
+      const [fill, side, ink] = wool(note);
       paint.globalAlpha = note.state === 'missed' ? .3 : 1;
-      paint.fillStyle = fill;
+      paint.fillStyle = side;
       knot(x + 2, bottom - h, w - 4, h);
+      paint.fillStyle = fill;
+      knot(x + 2, bottom - h, w - 4, h - THICK);
       paint.fillStyle = ink;
-      paint.font = `400 ${w < 30 ? 13 : 17}px Lalezar, sans-serif`;
-      paint.fillText(noteName(note.midi), x + w / 2, bottom - 5);
+      paint.font = `400 ${w < 30 ? 15 : 20}px Lalezar, sans-serif`;
+      paint.fillText(noteName(note.midi), x + w / 2, bottom - THICK - 4);
     }
     paint.globalAlpha = 1;
     // Funken, wenn eine Note getroffen wurde
@@ -217,6 +251,7 @@ export function initPractice(app, onResult) {
     const [image, title] = PRAISE[result.stars];
     const percent = Math.round(result.share * 100);
     card({ image, title, stars: result.stars, text: `${percent} % getroffen${best ? ', dein bestes Ergebnis' : ''}.`, button: 'Nochmal', done: true });
+    if (result.stars === 3) celebrate($('lesson-card'));
   }
 
   /* ---------- Bedienung ---------- */
@@ -264,7 +299,7 @@ export function initPractice(app, onResult) {
   const visible = () => piece && !$('lesson').hidden;
   document.addEventListener('visibilitychange', () => { if (document.hidden && lesson) ready(); });
   addEventListener('resize', () => {
-    if (!visible() || canvas.clientWidth === board.width) return;
+    if (!visible() || canvas.parentElement.clientWidth === board.width) return;
     halt();
     layout();
     ready();
