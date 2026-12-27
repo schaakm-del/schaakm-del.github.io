@@ -30,7 +30,7 @@ export function initKeyboard(app) {
     const name = noteName(midi);
     const quarter = name.endsWith('↓');
     const tonic = Math.abs((midi - app.maqam.tonic) % 12) < .01;
-    return `<div class="key${quarter ? ' quarter' : ''}${tonic ? ' tonic' : ''}${extra}" data-midi="${midi}"${style}><b>${name}</b>${quarter ? '<small>¼</small>' : ''}</div>`;
+    return `<div class="key${quarter ? ' quarter' : ''}${tonic ? ' tonic' : ''}${extra}" data-midi="${midi}" role="button" tabindex="0"${style}><b>${name}</b>${quarter ? '<small>¼</small>' : ''}</div>`;
   };
 
   function easyRow(from) {
@@ -80,6 +80,7 @@ export function initKeyboard(app) {
   root.addEventListener('pointerdown', (e) => {
     const key = keyAt(e);
     if (!key) return;
+    release(e.pointerId); // falls ein Loslassen verloren ging, sonst klänge der alte Ton endlos
     root.setPointerCapture(e.pointerId);
     key.classList.add('down');
     fingers.set(e.pointerId, { key, voice: app.studio.capture.noteOn(inst, +key.dataset.midi, strength(key, e)) });
@@ -98,6 +99,16 @@ export function initKeyboard(app) {
     }
   });
   for (const type of ['pointerup', 'pointercancel']) root.addEventListener(type, (e) => release(e.pointerId));
+
+  // Tastatur: Eingabe oder Leertaste spielt die angewählte Taste, solange sie gedrückt ist
+  root.addEventListener('keydown', (e) => {
+    if (e.repeat || !e.target.dataset.midi || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    release('keyboard');
+    e.target.classList.add('down');
+    fingers.set('keyboard', { key: e.target, voice: app.studio.capture.noteOn(inst, +e.target.dataset.midi, .8) });
+  });
+  for (const type of ['keyup', 'focusout']) root.addEventListener(type, () => release('keyboard'));
 
   /* Auswahl */
   chips($('inst-chips'), Object.entries(INSTRUMENTS).map(([id, i]) => ({ id, name: i.name, ar: i.ar })), inst, (id) => { inst = id; octave = 0; render(); });

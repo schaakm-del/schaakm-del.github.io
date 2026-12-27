@@ -54,7 +54,7 @@ export function initDrums(app) {
 
   function render(id) {
     const { back, zones, front = '' } = DRUMS[id];
-    root.innerHTML = `<svg viewBox="0 0 400 400" role="group" aria-label="${DRUMS[id].name}"><g class="shell">${back}${zones.map(([hit, d, fill, x, y]) => `<path class="zone" data-hit="${hit}" d="${d}" fill="${fill}" stroke="#2c130f33" stroke-width="2" role="button" aria-label="${HITS[hit].name}"/><text x="${x}" y="${y}" font-size="30" fill="#241009">${HITS[hit].name}</text><text x="${x}" y="${y + 24}" font-size="21" fill="#8f1a26" lang="ar">${HITS[hit].ar}</text>`).join('')}${front}</g><g class="ripples"></g></svg>`;
+    root.innerHTML = `<svg viewBox="0 0 400 400" role="group" aria-label="${DRUMS[id].name}"><g class="shell">${back}${zones.map(([hit, d, fill, x, y]) => `<path class="zone" data-hit="${hit}" d="${d}" fill="${fill}" stroke="#2c130f33" stroke-width="2" role="button" tabindex="0" aria-label="${HITS[hit].name}"/><text x="${x}" y="${y}" font-size="30" fill="#241009">${HITS[hit].name}</text><text x="${x}" y="${y + 24}" font-size="21" fill="#8f1a26" lang="ar">${HITS[hit].ar}</text>`).join('')}${front}</g><g class="ripples"></g></svg>`;
   }
 
   function flash(hit) {
@@ -79,6 +79,13 @@ export function initDrums(app) {
     app.studio.capture.hit(zone.dataset.hit, .95);
     flash(zone.dataset.hit);
     ripple(zone.ownerSVGElement, e);
+  });
+  root.addEventListener('keydown', (e) => {
+    const { hit } = e.target.dataset;
+    if (!hit || e.repeat || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    app.studio.capture.hit(hit, .95);
+    flash(hit);
   });
   app.beat.addEventListener('step', ({ detail }) => {
     if ($('drums').hidden) return;
