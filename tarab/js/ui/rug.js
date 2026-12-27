@@ -1,9 +1,8 @@
 // Beat-Teppich: Jede Spalte ist ein Klang, jede Reihe ein Schritt. Jeder Knoten im Teppich ist ein Schlag.
 import { HITS } from '../samples.js';
 import { RHYTHMS, TRACKS } from '../theory.js';
-import { chips } from './chips.js';
+import { $, chips } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const YARN = { dum: '#fdf1dc', tek: '#eda43a', ka: '#e8763a', riqJingle: '#49b3a6', sagatClosed: '#f7d678', clap: '#f09a92', tabl: '#7f9be0' };
 // Kurze Spaltenköpfe, wo der volle Name nicht in die Spalte passt
 const SHORT = { riqJingle: ['Riq', 'رق'], sagatClosed: ['Sagat', 'صاجات'], clap: ['Klatsch', 'تصفيق'] };
@@ -12,7 +11,7 @@ const LOUDNESS = { 0: 'aus', .5: 'leise', 1: 'laut' };
 export function initRug(app) {
   const { beat } = app;
   const grid = $('rug-grid');
-  let rows = 0;
+  let layout = '';
 
   $('rug-head').innerHTML = TRACKS.map((id) => {
     const [name, ar] = SHORT[id] ?? [HITS[id].name, HITS[id].ar];
@@ -20,9 +19,10 @@ export function initRug(app) {
   }).join('');
 
   function render() {
-    if (rows !== beat.steps) {
-      rows = beat.steps;
-      grid.innerHTML = Array.from({ length: rows }, (_, step) => TRACKS.map((id) => `<button class="knot${Math.floor(step / 4) % 2 ? '' : ' beat'}" data-track="${id}" data-step="${step}" style="--yarn:${YARN[id]}"></button>`).join('')).join('');
+    const { steps, perBeat } = beat;
+    if (layout !== `${steps}/${perBeat}`) {
+      layout = `${steps}/${perBeat}`;
+      grid.innerHTML = Array.from({ length: steps }, (_, step) => TRACKS.map((id) => `<button class="knot${Math.floor(step / perBeat) % 2 ? '' : ' beat'}" data-track="${id}" data-step="${step}" style="--yarn:${YARN[id]}"></button>`).join('')).join('');
     }
     for (const knot of grid.children) {
       const { track, step } = knot.dataset;

@@ -1,8 +1,8 @@
 // Trommeln: Der Klang hängt davon ab, wo man das Fell trifft. Läuft der Beat, leuchten die Zonen mit.
 import { HITS } from '../samples.js';
-import { chips } from './chips.js';
+import { TRACKS } from '../theory.js';
+import { $, chips } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const C = 200;
 
 const at = (r, deg) => {
@@ -80,9 +80,9 @@ export function initDrums(app) {
     flash(zone.dataset.hit);
     ripple(zone.ownerSVGElement, e);
   });
-  app.beat.addEventListener('hit', ({ detail }) => {
+  app.beat.addEventListener('step', ({ detail }) => {
     if ($('drums').hidden) return;
-    setTimeout(flash, Math.max(0, (detail.when - app.ctx.currentTime) * 1000), detail.id);
+    for (const id of TRACKS) if (app.beat.tracks[id][detail.step]) flash(id);
   });
 
   chips($('drum-chips'), Object.entries(DRUMS).map(([id, d]) => ({ id, name: d.name, ar: d.ar })), 'darbuka', render);

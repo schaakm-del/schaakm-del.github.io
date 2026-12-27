@@ -42,11 +42,13 @@ export class Beat extends EventTarget {
   /** aus -> laut -> leise -> aus */
   toggle(track, step) {
     this.tracks[track][step] = NEXT_LEVEL[this.tracks[track][step]];
+    this.rhythmId = null; // ab jetzt ein eigener Beat
     this.#changed();
   }
 
   clear() {
     for (const track of TRACKS) this.tracks[track].fill(0);
+    this.rhythmId = null;
     this.#changed();
   }
 
@@ -72,12 +74,11 @@ export class Beat extends EventTarget {
     this.#changed();
   }
 
-  /** Zeitpunkt des nächsten Vielfachen von `beats` Schlägen; gestoppt: sofort. */
-  nextGrid(beats = 1) {
+  /** Zeitpunkt des nächsten Schlags; gestoppt: sofort. */
+  nextGrid() {
     if (!this.playing) return this.#now;
-    const grid = beats * this.perBeat;
     const stepNow = this.#nextStep + (this.#now + 0.005 - this.#nextTime) / this.stepDuration;
-    const step = Math.max(0, Math.ceil(stepNow / grid)) * grid;
+    const step = Math.max(0, Math.ceil(stepNow / this.perBeat)) * this.perBeat;
     return this.#nextTime + (step - this.#nextStep) * this.stepDuration;
   }
 

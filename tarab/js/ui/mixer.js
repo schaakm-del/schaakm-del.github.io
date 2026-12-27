@@ -1,12 +1,11 @@
 // Studio: Spuren mischen, Song anhören und als Audiodatei teilen.
-const $ = (id) => document.getElementById(id);
+import { $ } from './dom.js';
 
 export function initMixer(app) {
   const { studio, clock } = app;
   const list = $('song-tracks');
   let file = null;
   let link = null;
-  let sliding = false; // beim Ziehen eines Reglers die Liste nicht neu aufbauen
 
   // Kleine Übersicht, wann in der Spur gespielt wird
   function sketch(canvas, track) {
@@ -56,7 +55,6 @@ export function initMixer(app) {
     $('busy-text').textContent = 'Dein Song wird gemischt …';
     $('busy-bar').value = 0;
     busy.showModal();
-    app.syncFilms();
     try {
       const blob = await studio.exportWav((share) => { $('busy-bar').value = share; });
       file = new File([blob], 'mein-tarab-song.wav', { type: 'audio/wav' });
@@ -79,11 +77,7 @@ export function initMixer(app) {
     if (act === 'mute') studio.toggleMute(id);
     if (act === 'remove') studio.remove(id);
   });
-  list.addEventListener('input', (e) => {
-    sliding = true;
-    studio.setVolume(+e.target.closest('li').dataset.id, +e.target.value);
-    sliding = false;
-  });
+  list.addEventListener('input', (e) => studio.setVolume(+e.target.closest('li').dataset.id, +e.target.value));
   $('song-play').addEventListener('click', () => (studio.playing ? studio.stop() : studio.play()));
   $('song-clear').addEventListener('click', () => { if (confirm('Alle Spuren löschen und neu anfangen?')) studio.clear(); });
   $('song-export').addEventListener('click', exportSong);
@@ -93,8 +87,7 @@ export function initMixer(app) {
     });
   });
   $('busy-close').addEventListener('click', () => $('busy').close());
-  $('busy').addEventListener('close', app.syncFilms);
-  studio.addEventListener('change', () => { if (!sliding && !$('mixer').hidden) render(); });
+  studio.addEventListener('change', () => { if (!$('mixer').hidden) render(); });
 
   progress(0);
   return { show: render, progress };

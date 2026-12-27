@@ -123,7 +123,7 @@ export class Engine {
     this.ctx = ctx;
     this.sounds = sounds;
     // Signalweg rückwärts aufgebaut: Bus -> EQ -> Kompressor -> Limiter -> Decke -> Ausgang
-    this.analyser = node(ctx, 'Analyser', { fftSize: 1024, smoothingTimeConstant: 0.75 }, ctx.destination);
+    this.analyser = node(ctx, 'Analyser', { fftSize: 1024 }, ctx.destination);
     const ceiling = createCeiling(ctx);
     ceiling.connect(this.analyser);
     const half = node(ctx, 'Gain', { gain: 0.5 }, ceiling); // Kennlinie deckt -2..2 ab

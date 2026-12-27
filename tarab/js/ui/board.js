@@ -1,8 +1,8 @@
 // Soundboard: Rufe, Melodien und Einzelschläge auf Knopfdruck.
 import { CLIPS } from '../samples.js';
 import { PHRASES } from '../theory.js';
+import { $ } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const WOOL = [['#8f1a26'], ['#22306b'], ['#0c5a5c'], ['#fdf1dc', '#241009'], ['#a8431c'], ['#5b2417']];
 const SINGLE_HITS = [['clap', 'Klatschen', 'تصفيق'], ['tabl', 'Tabl', 'طبل'], ['sagatOpen', 'Sagat', 'صاجات'], ['riqJingle', 'Riq', 'رق']];
 

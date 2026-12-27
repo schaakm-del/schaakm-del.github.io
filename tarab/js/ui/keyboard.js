@@ -1,9 +1,8 @@
 // Keyboard: „Leicht“ zeigt nur die Töne der Tonleiter, „Klavier“ alle Tasten mit umgestimmten Vierteltönen.
 import { INSTRUMENTS } from '../samples.js';
 import { MAQAMAT, scaleNote, pianoNote } from '../theory.js';
-import { chips } from './chips.js';
+import { $, chips } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const NAMES = ['C', 'Cis', 'D', 'Es', 'E', 'F', 'Fis', 'G', 'As', 'A', 'B', 'H'];
 const BLACK = [1, 3, 6, 8, 10];
 

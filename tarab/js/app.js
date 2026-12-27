@@ -4,16 +4,16 @@ import { Beat } from './beat.js';
 import { Studio } from './studio.js';
 import { MAQAMAT, RHYTHMS } from './theory.js';
 import { CREDITS } from './samples.js';
+import { $ } from './ui/dom.js';
 import { initKeyboard } from './ui/keyboard.js';
 import { initDrums } from './ui/drums.js';
 import { initRug } from './ui/rug.js';
 import { initBoard } from './ui/board.js';
 import { initMixer } from './ui/mixer.js';
 
-const $ = (id) => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SCREENS = ['menu', 'keyboard', 'drums', 'rug', 'board', 'mixer'];
-const WIPE_IMAGE = { keyboard: 'lachend', drums: 'ernst', rug: 'strasse', board: 'muetze', mixer: 'trio' };
+const STREET = 'bilder/strasse.webp'; // Zwischenbild für Seiten ohne eigene Figur
 const SLEEPERS = [['sofa', 'Ein Freund schläft auf dem Sofa'], ['bett', 'Ein Freund ist mit dem Handy in der Hand eingeschlafen']];
 const SLEEP_AFTER = 45000;
 
@@ -62,11 +62,16 @@ function playFilm(photo) {
   }
   video.play().catch(() => { /* Stromsparmodus: das Foto bleibt stehen */ });
 }
-function syncFilms() {
-  for (const photo of document.querySelectorAll('[data-film]')) {
-    if (photo.offsetParent && !document.hidden) playFilm(photo);
-    else photo.querySelector('video')?.pause();
+// Filme laufen nur, solange ihr Foto zu sehen ist
+const films = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    if (isIntersecting) playFilm(target);
+    else target.querySelector('video')?.pause();
   }
+});
+function watchFilms() {
+  films.disconnect(); // danach meldet der Beobachter jedes Foto neu
+  document.querySelectorAll('[data-film]').forEach((photo) => films.observe(photo));
 }
 
 /* ---------- Seitenwechsel ---------- */
@@ -77,14 +82,12 @@ function swap(id) {
   previous = screen;
   screen = id;
   app.pages[id]?.show?.();
-  syncFilms();
 }
 
 let wiping = false;
 async function show(id) {
   if (id === screen || wiping) return;
-  const image = WIPE_IMAGE[id];
-  if (calm || !image) { swap(id); return; }
+  if (calm || id === 'menu') { swap(id); return; }
 
   wiping = true;
   const wipe = $('wipe');
@@ -92,8 +95,9 @@ async function show(id) {
   const style = getComputedStyle($(id));
   wipe.style.setProperty('--ground', style.getPropertyValue('--ground'));
   wipe.style.setProperty('--on', style.getPropertyValue('--on') || 'var(--cloth)');
-  wipe.classList.toggle('full', image === 'strasse');
-  figure.children[0].src = `bilder/${image}.webp`;
+  const puppet = $(id).querySelector('.puppet');
+  wipe.classList.toggle('full', !puppet);
+  figure.children[0].src = puppet?.src ?? STREET;
   figure.children[1].textContent = $(id).querySelector('h2 span').textContent;
   wipe.hidden = false;
 
@@ -166,7 +170,7 @@ function initTransport() {
   });
   beat.addEventListener('change', sync);
   studio.addEventListener('change', sync);
-  beat.addEventListener('step', (e) => { if (e.detail.step % 4 === 0) stage.side = -stage.side; });
+  beat.addEventListener('step', (e) => { if (e.detail.step % beat.perBeat === 0) stage.side = -stage.side; });
   sync();
 }
 
@@ -182,7 +186,6 @@ function stayAwake() {
     photo.dataset.film = name;
     Object.assign(photo.querySelector('img'), { src: `bilder/${name}.webp`, alt });
     $('sleep').hidden = false;
-    syncFilms();
   }, SLEEP_AFTER);
 }
 
@@ -195,7 +198,7 @@ function start() {
   route();
   stayAwake();
   animateStage(0);
-  Object.values(WIPE_IMAGE).forEach((name) => { new Image().src = `bilder/${name}.webp`; });
+  new Image().src = STREET; // vorladen
   const apple = /iPhone|iPad|iPod/.test(navigator.userAgent);
   if (apple && !navigator.audioSession) toast('Kein Ton? Schau nach dem Stummschalter am iPhone.');
 }
@@ -207,7 +210,7 @@ function showProgress(share) {
 }
 
 async function boot() {
-  syncFilms();
+  watchFilms();
   let sounds;
   try {
     sounds = await loadSounds(ctx, showProgress);
@@ -221,7 +224,7 @@ async function boot() {
   }
   const engine = new Engine(ctx, sounds);
   const beat = new Beat(engine);
-  app = { ctx, engine, beat, studio: new Studio(engine, beat), maqam: MAQAMAT[0], pages: {}, toast, clock, syncFilms };
+  app = { ctx, engine, beat, studio: new Studio(engine, beat), maqam: MAQAMAT[0], pages: {}, toast, clock };
   app.pages = {
     keyboard: initKeyboard(app), drums: initDrums(app), rug: initRug(app), board: initBoard(app), mixer: initMixer(app),
   };
@@ -229,7 +232,7 @@ async function boot() {
 
   $('credit-list').innerHTML = CREDITS.map((c) => `<li><a href="${c.url}" target="_blank" rel="noopener">${c.title}</a> von ${c.author}, <a href="${LICENSE_URL[c.license]}" target="_blank" rel="noopener">${c.license}</a></li>`).join('');
   $('show-credits').addEventListener('click', () => $('credits').showModal());
-  $('sleep').addEventListener('click', () => { $('sleep').hidden = true; syncFilms(); });
+  $('sleep').addEventListener('click', () => { $('sleep').hidden = true; });
 
   // Zurück-Pfeil und Zurück-Taste des Handys führen beide ins Menü
   for (const back of document.querySelectorAll('.back')) {
@@ -245,8 +248,7 @@ async function boot() {
     if (started) stayAwake();
   }, { capture: true });
   document.addEventListener('visibilitychange', () => {
-    syncFilms();
-    if (!document.hidden) return;
+    if (!document.hidden) { watchFilms(); return; }
     app.beat.stop();
     app.studio.stop();
     engine.stopAll();

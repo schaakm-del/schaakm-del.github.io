@@ -1,4 +1,7 @@
-// Auswahlleiste: eine Option aus mehreren, seitlich wischbar.
+// Gemeinsame Helfer der Oberfläche.
+export const $ = (id) => document.getElementById(id);
+
+/** Auswahlleiste: eine Option aus mehreren, seitlich wischbar. */
 export function chips(root, items, selected, onPick) {
   root.innerHTML = items.map((item) => `<button role="radio" data-id="${item.id}">${item.name} <span lang="ar">${item.ar}</span></button>`).join('');
   const select = (id, scroll = true) => {

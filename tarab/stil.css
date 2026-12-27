@@ -89,11 +89,11 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 .tile:nth-child(4) img { animation-delay: -1.3s; }
 .tile:nth-child(5) img { animation-delay: -1.9s; }
 @keyframes bob { 0%, 100% { rotate: -2deg; } 50% { rotate: 3deg; translate: 0 -5px; } }
-.keyboard { --ground: var(--indigo); }
-.drums { --ground: var(--madder); }
+.keyboard, #keyboard { --ground: var(--indigo); }
+.drums, #drums { --ground: var(--madder); }
 .rug { --ground: #5b2417; }
-.board { --ground: var(--saffron); --on: var(--ink); }
-.mixer { --ground: var(--teal); }
+.board, #board { --ground: var(--saffron); --on: var(--ink); }
+.mixer, #mixer { --ground: var(--teal); }
 .tile.keyboard { grid-column: 1 / -1; }
 .tile.mixer img { width: 100%; right: 0; }
 .tile.keyboard img { width: 58%; height: 94%; right: 0; }
@@ -103,11 +103,7 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 
 /* ---------- Spielseiten ---------- */
 .play { background: var(--ground); color: var(--on, var(--cloth)); padding-bottom: calc(var(--bar) + var(--safe-b)); gap: 8px; }
-#keyboard { --ground: var(--indigo); }
-#drums { --ground: var(--madder); }
 #rug { --ground: var(--walnut); }
-#board { --ground: var(--saffron); --on: var(--ink); }
-#mixer { --ground: var(--teal); }
 .bar { display: flex; align-items: center; gap: 6px; padding: 6px 12px 0 4px; }
 .bar h2 { flex: 1; font-size: 27px; display: flex; gap: .4em; align-items: baseline; }
 .bar h2 span { font-size: .8em; opacity: .75; }
@@ -137,7 +133,7 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 /* ---------- Tasten ---------- */
 #keys { flex: none; height: clamp(230px, 42dvh, 380px); padding: 0 6px 10px; display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
 .row { position: relative; display: flex; gap: 3px; }
-.key { position: relative; flex: 1; border-radius: 0 0 7px 7px; background: linear-gradient(#e9d8ba, var(--cloth) 30%); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 9px; gap: 1px; border-bottom: 7px solid #c9ab7c; pointer-events: auto; }
+.key { position: relative; flex: 1; border-radius: 0 0 7px 7px; background: linear-gradient(#e9d8ba, var(--cloth) 30%); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 9px; gap: 1px; border-bottom: 7px solid #c9ab7c; }
 .key b { font: 400 19px/1 var(--display); }
 .key small { font-size: 13px; line-height: 1; }
 .key.quarter { background: linear-gradient(#e39a34, #f6c063 30%); border-bottom-color: #a9641a; }
@@ -188,7 +184,7 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 .bubble { position: absolute; right: 14px; top: 8px; padding: 8px 14px; border-radius: 16px 16px 16px 2px; background: var(--cloth); font: 400 24px/1.2 var(--display); animation: pop .25s cubic-bezier(.3, 1.6, .6, 1); }
 @keyframes pop { from { scale: 0; } }
 #pads { flex: none; max-height: 58dvh; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 12px 12px; }
-.pad { position: relative; overflow: hidden; min-height: 78px; padding: 8px 6px 20px; border-radius: 6px; background: var(--yarn); color: var(--on-yarn, var(--cloth)); display: grid; align-content: center; justify-items: center; gap: 2px; font-size: 14px; font-weight: 500; line-height: 1.15; text-align: center; touch-action: manipulation; }
+.pad { position: relative; overflow: hidden; min-height: 78px; padding: 8px 6px 20px; border-radius: 6px; background: var(--yarn); color: var(--on-yarn, var(--cloth)); display: grid; align-content: center; justify-items: center; gap: 2px; font-size: 14px; font-weight: 500; line-height: 1.15; text-align: center; }
 .pad span { font: 400 22px/1.1 var(--display); }
 .pad::after { content: ""; position: absolute; inset: auto 0 0; height: 12px; background: var(--kilim) 50% 0 / 24px 12px repeat-x; }
 .pad:active, .pad.on { scale: .96; filter: brightness(1.18); }
@@ -243,7 +239,7 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 }
 
 /* ---------- Zwischenbild: Teppichhälften schließen und öffnen sich ---------- */
-#wipe { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; color: var(--on, var(--cloth)); pointer-events: auto; }
+#wipe { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; color: var(--on, var(--cloth)); }
 #wipe > i { position: absolute; inset: 0 auto 0 0; width: 50.5%; background: linear-gradient(90deg, transparent calc(100% - 20px), #0004) , var(--ground); }
 #wipe > i::after { content: ""; position: absolute; top: 0; right: 0; width: 100dvh; height: 20px; background: var(--kilim) 0 0 / 40px 20px repeat-x; transform-origin: 100% 0; rotate: -90deg; }
 #wipe > i:last-child { inset: 0 0 0 auto; }
@@ -296,6 +292,7 @@ progress { width: 100%; height: 14px; accent-color: var(--saffron); }
   #keyboard .chips { margin-left: 48px; }
   #keyboard .chips button { min-height: 38px; }
   #keys { flex: 1; height: auto; grid-template: 1fr / 1fr 1fr; padding-bottom: 14px; }
+  .row:first-child { order: 1; } /* hohe Oktave nach rechts */
   #drums .stage { display: none; }
   #mixer .stage { flex-basis: 40dvh; }
 }

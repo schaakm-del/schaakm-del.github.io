@@ -15,6 +15,7 @@ const byTime = (a, b) => a.event.t - b.event.t;
 export class Studio extends EventTarget {
   #engine;
   #beat;
+  #tracks = [];
   #timer = null;
   #origin = 0; // Audio-Zeit von Songsekunde 0
   #queue = []; // beim Abspielen: alle Ereignisse nach Zeit sortiert
@@ -35,9 +36,14 @@ export class Studio extends EventTarget {
     });
   }
 
-  get length() {
-    const ends = this.tracks.flatMap((track) => track.events.map((e) => e.t + this.#engine.describe(e).seconds));
-    return ends.reduce((max, end) => Math.max(max, end), 0);
+  get tracks() {
+    return this.#tracks;
+  }
+
+  // Jede Änderung an den Spuren ersetzt die Liste, deshalb wird die Songlänge nur hier berechnet
+  set tracks(list) {
+    this.#tracks = list;
+    this.length = this.#endOf(list.flatMap((track) => track.events));
   }
 
   position() {
@@ -60,7 +66,7 @@ export class Studio extends EventTarget {
         },
         stop: () => {
           note.stop();
-          event.dur ??= round(Math.max(0.05, this.#playedAt() - event.t));
+          this.#close(event);
         },
       };
     },
@@ -75,7 +81,7 @@ export class Studio extends EventTarget {
       return {
         stop: () => {
           clip.stop();
-          event.dur ??= round(Math.max(0.05, this.#playedAt() - event.t));
+          this.#close(event);
         },
       };
     },
@@ -157,7 +163,6 @@ export class Studio extends EventTarget {
     this.#track(id).volume = Math.min(1.5, Math.max(0, volume));
     clearTimeout(this.#saveTimer); // beim Schieben nicht bei jedem Pixel speichern
     this.#saveTimer = setTimeout(() => this.#save(), 300);
-    this.#changed();
   }
 
   clear() {
@@ -171,7 +176,7 @@ export class Studio extends EventTarget {
   async exportWav(onProgress = () => {}) {
     const entries = this.#entries().filter(({ track }) => !track.muted);
     if (!entries.length) throw new Error('Es gibt noch nichts zum Speichern. Nimm zuerst etwas auf.');
-    const seconds = Math.max(...entries.map(({ event }) => event.t + this.#engine.describe(event).seconds)) + TAIL;
+    const seconds = this.#endOf(entries.map(({ event }) => event)) + TAIL;
     const lead = Math.round(LEAD_IN * EXPORT_RATE); // Vorlauf: Kompressoren schwingen erst ein, sonst wäre der erste Schlag zu leise
     const ctx = new OfflineAudioContext(2, Math.ceil(lead + seconds * EXPORT_RATE), EXPORT_RATE);
     const engine = new this.#engine.constructor(ctx, this.#engine.sounds);
@@ -219,6 +224,16 @@ export class Studio extends EventTarget {
 
   #track(id) {
     return this.tracks.find((t) => t.id === id);
+  }
+
+  /** Hält fest, wie lange ein losgelassener Klang gedauert hat. */
+  #close(event) {
+    event.dur ??= round(Math.max(0.05, this.#playedAt() - event.t));
+  }
+
+  /** Wann das letzte Ereignis ausgeklungen ist. */
+  #endOf(events) {
+    return events.reduce((end, e) => Math.max(end, e.t + this.#engine.describe(e).seconds), 0);
   }
 
   #entries() {
