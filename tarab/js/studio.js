@@ -1,5 +1,7 @@
 // Studio: nimmt gespielte Ereignisse (kein Audio) spurweise auf, spielt sie ab, speichert sie und rechnet daraus eine WAV-Datei.
 
+import { isVoiceEvent } from './voice.js';
+
 const STORAGE_KEY = 'tarab.song.v1';
 const MAX_SECONDS = 180;
 const LOOKAHEAD = 0.4; // Sekunden
@@ -22,6 +24,7 @@ export class Studio extends EventTarget {
   #cursor = 0;
   #take = null; // laufende Aufnahme: { events, beatEvents, open }
   #saveTimer = null;
+  #singing = new Map(); // Spur -> laufende Gesangsaufnahme, damit Regler auch mitten im Ton wirken
 
   constructor(engine, beat) {
     super();
@@ -107,11 +110,17 @@ export class Studio extends EventTarget {
 
   // ---------- Aufnahme und Wiedergabe ----------
 
-  record() {
+  /** Audio-Zeit von Songsekunde 0 */
+  get origin() {
+    return this.#origin;
+  }
+
+  /** withVoice: nebenher läuft eine Gesangsaufnahme, die am Songanfang ausgerichtet bleibt. */
+  record({ withVoice = false } = {}) {
     this.stop();
     const hasBeatTrack = this.tracks.some((t) => t.inst === 'beat');
     const beatRunning = this.#beat.playing;
-    this.#take = { events: [], beatEvents: hasBeatTrack ? null : [] };
+    this.#take = { events: [], beatEvents: hasBeatTrack ? null : [], withVoice };
     this.recording = true;
     this.#run();
     if (beatRunning) {
@@ -139,6 +148,7 @@ export class Studio extends EventTarget {
     this.playing = false;
     this.recording = false;
     this.#queue = [];
+    this.#singing.clear();
     this.#changed();
   }
 
@@ -146,6 +156,8 @@ export class Studio extends EventTarget {
 
   remove(id) {
     this.#track(id).muted = true; // eine laufende Wiedergabe überspringt den Rest der Spur
+    this.#singing.get(id)?.stop();
+    this.#singing.delete(id);
     this.tracks = this.tracks.filter((t) => t.id !== id);
     if (!this.tracks.length && this.playing) this.stop();
     this.#save();
@@ -155,14 +167,36 @@ export class Studio extends EventTarget {
   toggleMute(id) {
     const track = this.#track(id);
     track.muted = !track.muted;
+    this.#singing.get(id)?.setLevel(track.muted ? 0 : track.volume);
     this.#save();
     this.#changed();
   }
 
   setVolume(id, volume) {
-    this.#track(id).volume = Math.min(1.5, Math.max(0, volume));
+    const track = this.#track(id);
+    track.volume = Math.min(1.5, Math.max(0, volume));
+    if (!track.muted) this.#singing.get(id)?.setLevel(track.volume);
     clearTimeout(this.#saveTimer); // beim Schieben nicht bei jedem Pixel speichern
     this.#saveTimer = setTimeout(() => this.#save(), 300);
+  }
+
+  /** Eine fertige Gesangsaufnahme wird eine eigene Spur. */
+  addVoice(event) {
+    const track = this.#addTrack('Stimme', 'voice', [event]);
+    this.#save();
+    this.#changed();
+    return track;
+  }
+
+  /** Effekt, Echo oder Lage einer Gesangsspur ändern; die Aufnahme selbst bleibt unberührt. */
+  changeVoice(id, changes) {
+    const event = this.#track(id)?.events[0];
+    if (!event) return;
+    Object.assign(event, changes);
+    this.tracks = [...this.tracks]; // Songlänge neu berechnen
+    this.#singing.get(id)?.change(event);
+    this.#save();
+    this.#changed();
   }
 
   clear() {
@@ -261,14 +295,15 @@ export class Studio extends EventTarget {
     const position = this.#now - this.#origin;
     while (this.#cursor < this.#queue.length && this.#queue[this.#cursor].event.t < position + LOOKAHEAD) {
       const { track, event } = this.#queue[this.#cursor++];
-      // Verpasstes (z. B. nach gesperrtem Handy) überspringen statt gestaut abzuspielen
-      if (!track.muted && event.t > position - 0.1) this.#engine.play(event, this.#origin + event.t, track.volume);
+      if (event.t <= position - 0.1) continue; // Verpasstes (z. B. nach gesperrtem Handy) überspringen statt gestaut abzuspielen
+      if (event.type === 'voice') this.#singing.set(track.id, this.#engine.play(event, this.#origin + event.t, track.muted ? 0 : track.volume));
+      else if (!track.muted) this.#engine.play(event, this.#origin + event.t, track.volume);
     }
     if (this.recording ? position >= MAX_SECONDS : position > this.length + 0.3) this.stop();
   }
 
   #finishTake() {
-    const { events, beatEvents } = this.#take;
+    const { events, beatEvents, withVoice } = this.#take;
     const end = this.#playedAt();
     this.#take = null;
     const played = events.filter((e) => e.t <= end).sort((a, b) => a.t - b.t); // noch nicht erklungene Teile eines Laufs entfallen
@@ -282,7 +317,7 @@ export class Studio extends EventTarget {
     }
     this.#beat.stop();
     if (played.length) {
-      const silence = this.tracks.length ? 0 : played[0].t; // allein gespielt: die Pause vor dem ersten Ton entfällt
+      const silence = this.tracks.length || withVoice ? 0 : played[0].t; // allein gespielt: die Pause vor dem ersten Ton entfällt
       const main = mostCommon(played.map((e) => e.inst ?? e.type));
       const { name } = this.#engine.describe(played.find((e) => (e.inst ?? e.type) === main));
       this.#addTrack(name ?? 'Spur', main, played.map((e) => ({ ...e, t: round(e.t - silence) })));
@@ -327,6 +362,7 @@ function isEvent(e) {
   if (!e || !isNumber(e.t) || e.t < 0) return false;
   if (e.type === 'note') return typeof e.inst === 'string' && [e.midi, e.dur, e.vel].every(isNumber) && Array.isArray(e.glides);
   if (e.type === 'hit') return typeof e.id === 'string' && isNumber(e.vel);
+  if (e.type === 'voice') return isVoiceEvent(e);
   return e.type === 'clip' && typeof e.id === 'string';
 }
 
