@@ -1,6 +1,7 @@
 // Song von YouTube: Das Video läuft im Fenster der App, das Mikrofon hört mit. Heruntergeladen wird nichts, das verbietet
 // YouTube, und an den Ton des fremden Fensters lässt der Browser niemanden. Gesteuert wird es über Nachrichten statt über
 // das Skript von YouTube: So läuft in der App kein fremder Code. Erst ein eingegebener Link stellt eine Verbindung her.
+import { log } from '../online.js';
 import { $ } from './dom.js';
 
 const PLAYER = 'https://www.youtube-nocookie.com';
@@ -52,6 +53,7 @@ export function initYoutube({ onHear, onClose }) {
     $('tube-hear').hidden = false;
     $('tube-form').hidden = true; // macht Platz: Video und Knopf passen dann auch auf kleine Handys
     say('ready');
+    log(`YouTube-Link: youtu.be/${id}`);
   }
 
   addEventListener('message', ({ origin, source, data }) => {

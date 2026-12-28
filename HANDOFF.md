@@ -13,6 +13,7 @@
 - Geholte Songs: Die Aufnahme bleibt auf dem Gerät und läuft mit den Noten mit (`originals.js`), langsamer in gleicher Tonhöhe (`stretch.js`). `tune` im Stück stimmt das Keyboard auf sie ein. Vorgabe beim Zuhören: Original leiser hinter dem Instrument, nie ein eigener Beat; `originals.level` macht alle Aufnahmen gleich laut
 - Schön neben dem Original klingt es nur, wenn das Instrument der Stimme folgt: Noten tragen ihren Tonverlauf (`bend`, gespielt von `phrases`), unsichere fallen weg (`DOUBT`), Einsatz um `LEAD` früher. Gemessen am gerenderten Klang von 22 Liedern mit Gesang, Übergänge bis 50 ms nicht gezählt: 0,8 % falsche Töne, schlimmstes Lied 2,5 %, gespielt werden rund 3/4 des Gesangs. 100 % erkennt kein Verfahren, nur MIDI ist exakt. `timbre.js` wählt das Instrument (Gesang: Klarinette oder Ney), der Nutzer kann wechseln. Bessere Suche: `SEARCH` in `learn.js` erhöhen, dann bieten alte Songs neue Noten an
 - YouTube (`ui/youtube.js`): Das Video läuft im eingebetteten Player, das Mikrofon hört mit; kein Herunterladen, das verbietet YouTube. Aus Videodateien vom Handy (bis 200 MB) zieht `readSound` den Ton direkt. Hier nur mit nachgestelltem Player geprüft, YouTube sperrt Rechenzentren (Fehler 150)
+- **Server** (`server/index.js`, Cloudflare Worker mit Datenbank D1, `wrangler.jsonc`): Songs für alle und das LOG unter `/log`. GitHub kann das nicht: Zum Speichern bräuchte jeder Besucher einen Schlüssel zum GitHub, und IP-Adressen zeigt es nicht. Ohne Server bleibt beides aus (`online.js`). Bedingungen: Hinweis auf der Startseite, bevor etwas ins LOG kommt; nur Titel, Name und Noten für alle, nie die Aufnahme; Löschung nach 30 Tagen; Passwort nur als `LOG_PASSWORD` bei Cloudflare, nie im Code, mit Sperre gegen Raten
 - Safari malt `preserve-3d` neben `will-change` an der falschen Stelle, obwohl die Maße stimmen: nur ein Foto des Fensters zeigt es
 - Party-Stil: Übergänge je Rhythmus (`fills` in `theory.js`), Aufbau ganzer Lieder in `templates.js`, Echo der Keyboards im Tempo (`engine.tempo`). Vorbild sind Tempo, Klang und Aufbau der Lieder des Nutzers, die Melodien sind eigene
 - Aufnahme speichert Ereignisse statt Audio, der Export rechnet mit derselben Engine eine WAV. `studio.play(from)` startet an jeder Stelle, Klingendes setzt mittendrin ein
@@ -36,6 +37,6 @@
 
 **Risiken:** Klang ist gemessen, nicht mit dem Ohr beurteilt. Geprüft in Chromium und WebKitGTK, nicht auf echten Geräten. Rhythmus „Khaliji“ und Tonleitern nicht durch eine Fachquelle gegengeprüft
 
-**Starten und testen:** `python3 -m http.server`, dann `http://localhost:8000/tarab/`; Tests mit `node --test`
+**Starten und testen:** `python3 -m http.server`, dann `http://localhost:8000/tarab/`; Tests mit `node --test`. Mit Server: `npx wrangler dev --var LOG_PASSWORD:test`
 
-**Nächster Schritt:** `https://schaakm-del.github.io/tarab/` am Handy durchspielen, vor allem Mikrofon, eigener Song und Home-Bildschirm
+**Nächster Schritt:** Der Nutzer verbindet Cloudflare über https://deploy.workers.cloudflare.com/?url=https://github.com/schaakm-del/schaakm-del.github.io (legt eine eigene, private Kopie des Repos an, dort geht es weiter). Danach `og:image` auf die neue Adresse, altes Repo erst nach seinem Ja auf privat. Dann `https://schaakm-del.github.io/tarab/` am Handy durchspielen, vor allem Mikrofon, eigener Song und Home-Bildschirm

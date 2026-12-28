@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tarab LOG</title>
+<style>
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { max-width: 720px; margin: auto; padding: calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom)); background: #1b1226; color: #fdf3df; font: 16px/1.45 system-ui, sans-serif; }
+h1 { font-size: 26px; }
+h2 { margin: 28px 0 8px; font-size: 20px; color: #eea63c; }
+form, .bar { display: flex; gap: 8px; margin: 14px 0; }
+input { flex: 1; min-width: 0; }
+input, button { min-height: 48px; padding: 0 14px; border: 0; border-radius: 8px; font: inherit; }
+input { background: #fdf3df; color: #1b1226; }
+button { background: #eea63c; color: #1b1226; font-weight: 700; }
+button.quiet { min-height: 44px; background: #3b2b4d; color: inherit; font-weight: 400; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+article, li.song { padding: 12px; margin-bottom: 10px; border-radius: 8px; background: #2a1d39; }
+article b, .song b { display: block; overflow-wrap: anywhere; }
+small { display: block; color: #cdbfda; overflow-wrap: anywhere; }
+ul { padding: 0; list-style: none; }
+article li { display: grid; grid-template-columns: 5.2em 1fr; padding: 4px 0; border-top: 1px solid #ffffff1c; overflow-wrap: anywhere; }
+article ul { margin-top: 8px; }
+time { color: #cdbfda; font-variant-numeric: tabular-nums; }
+.song { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.song div { min-width: 0; }
+</style>
+<script type="module" src="log.js"></script>
+</head>
+<body>
+<h1>Tarab LOG</h1>
+<form id="login"><input id="password" type="password" autocomplete="current-password" aria-label="Passwort" placeholder="Passwort" required><button>Öffnen</button></form>
+<p id="note" role="status"></p>
+<main id="inside" hidden>
+  <div class="bar"><input id="filter" type="search" placeholder="Name, Gerät, IP oder Aktion suchen" aria-label="Suchen"></div>
+  <h2>Wer hat was gemacht</h2>
+  <div id="visits"></div>
+  <button id="older" class="quiet">Ältere laden</button>
+  <h2>Songs für alle</h2>
+  <ul id="songs"></ul>
+</main>
+</body>
+</html>
