@@ -41,6 +41,23 @@ export function danceSteps(n) {
   return [n ? danceStep(n - 1, 1) : {}, ...during].map(pose);
 }
 
+const RISING = 16; // mehr Töne auf einmal steigen nicht auf, sonst stockt es auf schwachen Handys
+/** Ein gespielter Ton steigt als Teppichknoten auf, x in Pixeln vom linken Rand der Bühne. */
+export function rise(stage, x, color) {
+  if (calm || stage.getElementsByClassName('tone').length >= RISING) return;
+  const knot = document.createElement('i');
+  knot.className = 'tone';
+  knot.style.background = color;
+  const drift = (Math.random() - .5) * 50;
+  const at = (share, turn, size) => `translate(${x - 9 + drift * share}px, ${-stage.clientHeight * share}px) rotate(${turn}deg) scale(${size})`;
+  knot.animate([
+    { transform: at(0, 0, .4), opacity: 1 },
+    { transform: at(.3, 25, 1.3), opacity: 1, offset: .25 },
+    { transform: at(1, 90, .8), opacity: 0 },
+  ], { duration: 1500, easing: 'ease-out' }).onfinish = () => knot.remove();
+  stage.prepend(knot); // hinter die Figur
+}
+
 const WOOL = ['#fdf1dc', '#eda43a', '#d2404c', '#49b3a6', '#7f9be0'];
 /** Bunte Wollflusen fliegen aus der Mitte von root hoch und trudeln herunter. */
 export function celebrate(root) {

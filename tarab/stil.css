@@ -131,6 +131,20 @@ h2:focus { outline: 0; } /* bekommt den Fokus nur, damit Vorlesehilfen und Tasta
 @keyframes fall { from { transform: perspective(200px) rotateX(38deg) translateY(-45px); } to { transform: perspective(200px) rotateX(38deg) translateY(110px); } }
 #menu > .link { align-self: center; }
 
+/* ---------- Lichterkette: jede zweite Birne leuchtet abwechselnd, mit Beat genau im Takt ---------- */
+.lights { flex: none; height: 34px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='34'%3E%3Cpath d='M0 3Q50 22 100 3' fill='none' stroke='%23a9641a' stroke-width='2'/%3E%3Cpath d='M10.0 6h5v5h-5z' fill='%23a9641a'/%3E%3Ccircle cx='12.5' cy='15' r='4.5' fill='%23f6c063' fill-opacity='.35'/%3E%3Cpath d='M35.0 11h5v5h-5z' fill='%23a9641a'/%3E%3Ccircle cx='37.5' cy='20' r='4.5' fill='%23e0505c' fill-opacity='.35'/%3E%3Cpath d='M60.0 11h5v5h-5z' fill='%23a9641a'/%3E%3Ccircle cx='62.5' cy='20' r='4.5' fill='%2349b3a6' fill-opacity='.35'/%3E%3Cpath d='M85.0 6h5v5h-5z' fill='%23a9641a'/%3E%3Ccircle cx='87.5' cy='15' r='4.5' fill='%237f9be0' fill-opacity='.35'/%3E%3C/svg%3E") 50% 0 repeat-x; position: relative; }
+.lights::before, .lights::after { content: ""; position: absolute; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='34'%3E%3Ccircle cx='12.5' cy='15' r='11' fill='%23f6c063' fill-opacity='.28'/%3E%3Ccircle cx='12.5' cy='15' r='5' fill='%23f6c063'/%3E%3Ccircle cx='11.0' cy='13.5' r='1.5' fill='%23fff'/%3E%3Ccircle cx='62.5' cy='20' r='11' fill='%2349b3a6' fill-opacity='.28'/%3E%3Ccircle cx='62.5' cy='20' r='5' fill='%2349b3a6'/%3E%3Ccircle cx='61.0' cy='18.5' r='1.5' fill='%23fff'/%3E%3C/svg%3E") 50% 0 repeat-x; animation: twinkle 3.2s ease-in-out infinite alternate; }
+.lights::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='34'%3E%3Ccircle cx='37.5' cy='20' r='11' fill='%23e0505c' fill-opacity='.28'/%3E%3Ccircle cx='37.5' cy='20' r='5' fill='%23e0505c'/%3E%3Ccircle cx='36.0' cy='18.5' r='1.5' fill='%23fff'/%3E%3Ccircle cx='87.5' cy='15' r='11' fill='%237f9be0' fill-opacity='.28'/%3E%3Ccircle cx='87.5' cy='15' r='5' fill='%237f9be0'/%3E%3Ccircle cx='86.0' cy='13.5' r='1.5' fill='%23fff'/%3E%3C/svg%3E"); animation-direction: alternate-reverse; }
+@keyframes twinkle { from { opacity: 1; } to { opacity: .12; } }
+.dance .lights::before { animation: blink calc(var(--beat) * 2) infinite; }
+.dance .lights::after { animation: blink calc(var(--beat) * 2) calc(var(--beat) * -1) infinite; }
+@keyframes blink { 0% { opacity: 1; } 45% { opacity: .7; } 50%, 100% { opacity: .08; } }
+#menu .lights { margin: -8px calc(-14px - var(--safe-r)) -10px calc(-14px - var(--safe-l)); }
+.stage .lights { position: absolute; inset: 0 0 auto; }
+/* Gespielte Töne steigen als Teppichknoten von ihrer Taste auf */
+.tone { position: absolute; left: 0; bottom: 0; width: 18px; height: 18px; pointer-events: none; opacity: 0; clip-path: polygon(33% 0, 67% 0, 67% 17%, 83% 17%, 83% 33%, 100% 33%, 100% 67%, 83% 67%, 83% 83%, 67% 83%, 67% 100%, 33% 100%, 33% 83%, 17% 83%, 17% 67%, 0 67%, 0 33%, 17% 33%, 17% 17%, 33% 17%); }
+@container (max-height: 120px) { .lights { display: none; } }
+
 /* ---------- Spielseiten ---------- */
 .play { background: var(--ground); color: var(--on, var(--cloth)); padding-bottom: calc(var(--bar) + var(--safe-b)); gap: 8px; }
 #rug { --ground: var(--walnut); }

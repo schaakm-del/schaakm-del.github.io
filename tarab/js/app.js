@@ -98,7 +98,7 @@ function swap(id) {
   app.pages[screen]?.hide?.();
   $(screen).hidden = true;
   $(id).hidden = false;
-  $('menu').classList.remove('dance'); // beim Zurückkommen auf der nächsten Eins neu einsetzen
+  $('app').classList.remove('dance'); // auf der neuen Seite mit der nächsten Eins neu einsetzen
   $('app').dataset.screen = id;
   $('transport').hidden = id === 'lesson'; // die Übung hat ihren eigenen Beat
   screen = id;
@@ -249,11 +249,11 @@ function initTransport() {
   beat.addEventListener('step', ({ detail: { step } }) => {
     if (step % beat.perBeat) return;
     danceBeat(beat.stepDuration * beat.perBeat * 1000);
-    if (!step && !$('menu').hidden) $('menu').classList.add('dance'); // setzt genau auf der Eins ein
+    if (!step) $('app').classList.add('dance'); // setzt genau auf der Eins ein
   });
   beat.addEventListener('change', () => {
-    $('menu').classList.remove('dance');
-    $('menu').style.setProperty('--beat', `${beat.stepDuration * beat.perBeat}s`);
+    $('app').classList.remove('dance');
+    $('app').style.setProperty('--beat', `${beat.stepDuration * beat.perBeat}s`);
     if (!beat.playing) endDance();
     runStage();
   });
