@@ -35,6 +35,39 @@ export function quickTaps(root, selector, onTap) {
   });
 }
 
+/** Ziehen auf einer Zeitleiste: drag(0..1), solange der Finger liegt, drop(0..1) beim Loslassen. cancel: Der Browser scrollt stattdessen. */
+export function scrub(root, { drag, drop, cancel = drop }) {
+  let finger;
+  const at = ({ clientX }) => {
+    const { left, width } = root.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (clientX - left) / width));
+  };
+  const lift = (then) => (e) => {
+    if (e.pointerId !== finger) return;
+    finger = undefined;
+    then(at(e));
+  };
+  root.addEventListener('pointerdown', (e) => {
+    if (finger !== undefined || e.button) return;
+    finger = e.pointerId;
+    root.setPointerCapture(finger);
+    drag(at(e));
+  });
+  root.addEventListener('pointermove', (e) => { if (e.pointerId === finger) drag(at(e)); });
+  root.addEventListener('pointerup', lift(drop));
+  root.addEventListener('pointercancel', lift(cancel));
+}
+
+const STEPS = { ArrowLeft: -.05, ArrowDown: -.05, ArrowRight: .05, ArrowUp: .05, Home: -1, End: 1 };
+/** Dasselbe mit der Tastatur: move bekommt den Schritt als Anteil der Leiste. */
+export function arrows(root, move) {
+  root.addEventListener('keydown', (e) => {
+    if (!(e.key in STEPS)) return;
+    e.preventDefault();
+    move(STEPS[e.key]);
+  });
+}
+
 /** Auswahlleiste: eine Option aus mehreren, seitlich wischbar. */
 export function chips(root, items, selected, onPick) {
   root.innerHTML = items.map((item) => `<button role="radio" data-id="${escape(item.id)}">${escape(item.name)}${item.ar ? ` <span lang="ar">${escape(item.ar)}</span>` : ''}</button>`).join('');

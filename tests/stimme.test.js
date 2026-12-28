@@ -117,6 +117,27 @@ test('Studio: Stimme ist eine normale Spur, Regler wirken auch mitten im Ton', (
   assert.equal(studio.playing, false);
 });
 
+test('Studio: springt mitten in den Song, Klingendes setzt an der richtigen Stelle ein', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  const note = (more) => ({ t: 0, type: 'note', inst: 'org', midi: 60, dur: 4, vel: 1, glides: [], ...more });
+  studio.open([
+    { name: 'Stimme', events: [voiceEvent({ t: 1, skip: 0.5 })] },
+    { name: 'Orgel', events: [note({ glides: [[1, 62], [3, 64, 0.1]] }), note({ dur: 2.05 }), note({ t: 2.1 })] },
+    { name: 'Trommeln', events: [{ t: 1.99, type: 'hit', id: 'dum', vel: 1 }, { t: 2, type: 'hit', id: 'tek', vel: 1 }] },
+  ]);
+  const before = structuredClone(studio.tracks);
+  studio.play(2);
+  const start = engine.ctx.currentTime + 0.12;
+  const played = Object.fromEntries(engine.played.map(({ event, when }) => [`${event.type} ${event.id ?? event.t}`, { ...event, in: Math.round((when - start) * 1000) }]));
+  assert.deepEqual(Object.keys(played).sort(), ['hit tek', 'note 2', 'note 2.1', 'voice a']); // nichts Verklungenes, keine winzigen Reste
+  assert.deepEqual([played['voice a'].in, played['voice a'].skip, played['voice a'].dur], [0, 1.5, 3]);
+  assert.deepEqual([played['note 2'].in, played['note 2'].midi, played['note 2'].dur, played['note 2'].glides], [0, 62, 2, [[1, 64, 0.1]]]);
+  assert.deepEqual([played['hit tek'].in, played['note 2.1'].in], [0, 100]);
+  engine.ctx.currentTime += 1.12;
+  assert.equal(Math.round(studio.position() * 1000), 3000);
+  assert.deepEqual(studio.tracks, before); // der Song selbst bleibt, wie er ist
+});
+
 test('Studio: mit Gesang bleibt die Pause vor dem ersten Ton erhalten', (t) => {
   t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
   studio.record({ withVoice: true });

@@ -1,5 +1,5 @@
 // Songleiste der Übung: das ganze Stück als kleines Notenbild. Tippen, Ziehen oder die Pfeiltasten springen an eine Stelle.
-import { $ } from './dom.js';
+import { $, arrows, scrub } from './dom.js';
 
 const EDGE = 4; // Pixel Luft über dem höchsten und unter dem tiefsten Ton
 
@@ -12,7 +12,6 @@ export function initSongMap({ drag, drop, label }) {
   let from = 0;
   let to = 1;
   let now = 0;
-  let finger;
 
   // Alles in Anteilen der Breite: Sie ändert sich, wenn der Knopf daneben anders heißt
   const share = (beat) => Math.min(1, Math.max(0, (beat - from) / (to - from)));
@@ -29,36 +28,9 @@ export function initSongMap({ drag, drop, label }) {
     root.setAttribute('aria-valuetext', label(now));
   }
 
-  function beatAt(e) {
-    const { left, width } = root.getBoundingClientRect();
-    return from + (e.clientX - left) / width * (to - from);
-  }
-  root.addEventListener('pointerdown', (e) => {
-    if (finger !== undefined) return;
-    finger = e.pointerId;
-    root.setPointerCapture(finger);
-    place(beatAt(e));
-    drag(now);
-  });
-  root.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== finger) return;
-    place(beatAt(e));
-    drag(now);
-  });
-  for (const type of ['pointerup', 'pointercancel']) {
-    root.addEventListener(type, (e) => {
-      if (e.pointerId !== finger) return;
-      finger = undefined;
-      drop(now);
-    });
-  }
-  root.addEventListener('keydown', (e) => {
-    const step = { ArrowLeft: -.05, ArrowDown: -.05, ArrowRight: .05, ArrowUp: .05, Home: -1, End: 1 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    place(now + step * (to - from));
-    drop(now);
-  });
+  const slide = (part) => { place(from + part * (to - from)); drag(now); };
+  scrub(root, { drag: slide, drop: () => drop(now) });
+  arrows(root, (step) => { place(now + step * (to - from)); drop(now); });
 
   return {
     /** Zeichnet das Stück; muss nach jeder Größenänderung neu kommen. */
