@@ -1,5 +1,5 @@
-// Rechnet das Tonhöhennetz SwiftF0 (Lars Nieradzik, MIT) mit SIMD. Übersetzt mit:
-//   zig cc -target wasm32-freestanding -O3 -msimd128 -nostdlib -Wl,--no-entry -Wl,--export-dynamic -Wl,--strip-all -Wl,-z,stack-size=65536 -o netz.wasm netz.c
+// Rechnet das Tonhöhennetz SwiftF0 (Lars Nieradzik, MIT) mit SIMD und nennt dazu die stärksten Teiltöne. Übersetzt mit:
+//   zig cc -target wasm32-freestanding -O3 -msimd128 -nostdlib -Wl,--no-entry -Wl,--export-dynamic -Wl,--strip-all -Wl,-z,stack-size=65536 -o netz-2.wasm netz.c
 #include <wasm_simd128.h>
 
 #define EXPORT __attribute__((visibility("default")))
@@ -57,6 +57,8 @@ static void fft(float *re, float *im, int size) {
 #define EDGE 54 // so weit greift die weiteste Faltung über den Rand
 #define ROW ((BANDS + 2 * EDGE) * WIDTH) // Werte je Zeitfenster
 #define STEPS 95 // Tonhöhen am Ausgang
+#define PARTIALS 24 // stärkste Teiltöne je Zeitfenster
+#define VALUES (STEPS + 1 + 2 * PARTIALS)
 #define CONTEXT 7 // Zeitfenster, die ein Ergebnis nach beiden Seiten braucht
 
 static const struct { int size, entries; } SPECTRA[3] = { { 1024, 1032 }, { 2048, 2036 }, { 512, 539 } };
@@ -111,8 +113,27 @@ static void rectify(float *x, const float *add, int frames) {
   }
 }
 
-/** Drei Spektren eines Zeitfensters auf 128 Bänder, logarithmisch. Ergebnis: Mittelwert aller Bänder. */
-static float hear(const float *sound, int length, int center, float *out) {
+/** Die stärksten Spitzen eines Spektrums der Länge LONGEST als Paare aus Lage (in Bins) und Stärke, der Rest ist 0. */
+static void partials(const float *re, const float *im, float *out) {
+  static float power[LONGEST / 2];
+  for (int i = 0; i < 2 * PARTIALS; i++) out[i] = 0;
+  for (int i = 9; i < 706; i++) power[i] = __builtin_sqrtf(re[i] * re[i] + im[i] * im[i]);
+  for (int i = 10; i < 705; i++) { // 78 bis 5500 Hz
+    if (power[i] <= power[i - 1] || power[i] < power[i + 1] || power[i] < 1e-3f) continue;
+    float level = __builtin_sqrtf(power[i]);
+    int at = PARTIALS;
+    while (at > 0 && out[2 * at - 1] < level) at--;
+    if (at == PARTIALS) continue;
+    __builtin_memmove(out + 2 * at + 2, out + 2 * at, (PARTIALS - 1 - at) * 2 * sizeof(float));
+    double a = logarithmus(power[i - 1] + 1e-9), b = logarithmus(power[i]), c = logarithmus(power[i + 1] + 1e-9);
+    double bend = a - 2 * b + c;
+    out[2 * at] = (float)(i + (bend ? 0.5 * (a - c) / bend : 0));
+    out[2 * at + 1] = level;
+  }
+}
+
+/** Drei Spektren eines Zeitfensters auf 128 Bänder, logarithmisch, dazu die Teiltöne nach tops. Ergebnis: Mittelwert aller Bänder. */
+static float hear(const float *sound, int length, int center, float *out, float *tops) {
   static float re[LONGEST], im[LONGEST], band[BANDS];
   const float *w = weights;
   double sum = 0;
@@ -123,6 +144,7 @@ static float hear(const float *sound, int length, int center, float *out) {
       im[i] = 0;
     }
     fft(re, im, size);
+    if (size == LONGEST && tops) partials(re, im, tops);
     const float *bin = w + size, *target = bin + entries, *share = target + entries;
     for (int b = 0; b < BANDS; b++) band[b] = 0;
     for (int e = 0; e < entries; e++) {
@@ -137,7 +159,8 @@ static float hear(const float *sound, int length, int center, float *out) {
 
 /**
  * sound: Ton mit 16 kHz, first und count: Zeitfenster zu je 256 Proben, höchstens capacity - 14.
- * out bekommt je Zeitfenster 95 Tonhöhen (Logit) und einen Wert, ob überhaupt ein Ton klingt (Logit).
+ * out bekommt je Zeitfenster 95 Tonhöhen (Logit), einen Wert, ob überhaupt ein Ton klingt (Logit), und 24 Teiltöne
+ * (Lage in Bins zu 7,8125 Hz, Stärke).
  */
 EXPORT void pitches(const float *sound, int length, int first, int count, float *out) {
   int total = (length + HOP - 1) / HOP;
@@ -153,7 +176,10 @@ EXPORT void pitches(const float *sound, int length, int first, int count, float 
   }
   const float *w = weights;
   for (int s = 0; s < 3; s++) w += SPECTRA[s].size + 3 * SPECTRA[s].entries;
-  for (int t = 0; t < frames; t++) level[t] = hear(sound, length, (first - lead + t) * HOP, b + t * ROW);
+  for (int t = 0; t < frames; t++) {
+    float *tops = t < lead || t >= lead + count ? 0 : out + (t - lead) * VALUES + STEPS + 1;
+    level[t] = hear(sound, length, (first - lead + t) * HOP, b + t * ROW, tops);
+  }
   w = convolve(b, a, w, frames, BANDS, 3, 3, 3, 1);
   rectify(a, 0, frames);
   // die drei Kanäle des Eingangs lagen dichter: Rand wieder leeren
@@ -199,7 +225,7 @@ EXPORT void pitches(const float *sound, int length, int first, int count, float 
     if (t < lead || t >= lead + count) continue;
     for (int f = 0; f < STEPS; f++) {
       const float *x = h[f + 2];
-      out[(t - lead) * (STEPS + 1) + f] = scoreBias[0] + x[0] * score[0] + x[1] * score[1] + x[2] * score[2] + x[3] * score[3];
+      out[(t - lead) * VALUES + f] = scoreBias[0] + x[0] * score[0] + x[1] * score[1] + x[2] * score[2] + x[3] * score[3];
     }
   }
   for (int t = lead; t < lead + count && t < frames; t++) {
@@ -213,6 +239,6 @@ EXPORT void pitches(const float *sound, int length, int first, int count, float 
       }
       if (s > 0) sum += s * final[o];
     }
-    out[(t - lead) * (STEPS + 1) + STEPS] = sum;
+    out[(t - lead) * VALUES + STEPS] = sum;
   }
 }
