@@ -28,7 +28,7 @@
 **Dateien** (`tarab/js/`)
 - `app.js` Laden, Seitenwechsel, Leiste; `ui/` die Seiten, `ui/practice.js` Übung, `ui/notefix.js` falsch erkannte Noten richtigstellen, `ui/songmap.js` ihre Songleiste, `ui/busy.js` Wartefenster, `ui/instruments.js` Fenster mit allen Instrumenten
 - `engine.js` Klang, `samples.js` Aufnahmen, `beat.js` Beat, `theory.js` Tonleitern und Rhythmen, `held.js` Triller, Wirbel und Beugen, `studio.js` Spuren und Export
-- `lesson.js` Lernlogik, `melody.js` Noten aus Ton (rechnet im Worker mit dem kleinen Netz aus `../netz/`, `netz.wasm` entsteht aus `netz.c`), `originals.js` und `stretch.js` mitlaufende Aufnahme, `midi.js`, `songs.js`, `templates.js`, `share.js`
+- `lesson.js` Lernlogik, `melody.js` Noten aus Ton (rechnet im Worker mit dem kleinen Netz aus `../netz/`, `netz-2.wasm` entsteht aus `netz.c`; nach Änderungen neu benennen), `originals.js` und `stretch.js` mitlaufende Aufnahme, `midi.js`, `songs.js`, `templates.js`, `share.js`
 - `recorder.js` Mikrofon, `voice.js` Effekte, `voice-store.js` Ablage, `own-boards.js`, `offline.js`
 - `tests/`: ein Test je Bereich
 

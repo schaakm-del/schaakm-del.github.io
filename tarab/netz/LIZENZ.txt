@@ -1,5 +1,5 @@
 tonhoehe.bin: Gewichte des Netzes SwiftF0 0.3.0 (https://github.com/lars76/swift-f0), hier als Reihe von Float32-Werten.
-netz.c, netz.wasm: eigene Rechnung dieses Netzes.
+netz.c, netz-2.wasm: eigene Rechnung dieses Netzes.
 
 MIT License
 

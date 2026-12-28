@@ -51,6 +51,14 @@ test('findMelody: Stille und zu kurze Aufnahmen ergeben nichts', async () => {
   assert.deepEqual(await findMelody(new Float32Array(0), RATE), { notes: [], tune: 0 });
 });
 
+test('findMelody: folgt der Melodie, wenn auf eine tiefe Stimme eine Geige antwortet', async () => {
+  const [low, high] = [[50, 52, 53, 52], [76, 78, 79, 78]].map((four) => Array.from({ length: 40 }, (_, i) => four[i % 4]));
+  const { notes } = await findMelody(render([...low, ...high].map((midi, i) => ({ t: 0.2 + i * 0.35, midi, dur: 0.33 })), 28.5), RATE);
+  assert.equal(notes.length, 80);
+  assert.deepEqual(notes.slice(0, 38).map((n) => n.midi), low.slice(0, 38)); // direkt am Wechsel darf ein Ton danebenliegen
+  assert.deepEqual(notes.slice(-38).map((n) => n.midi), high.slice(-38));
+});
+
 test('findMelody: Rauschen und bloße Trommelschläge ergeben nichts', async () => {
   let seed = 7;
   const noise = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; };
