@@ -77,13 +77,17 @@ export function initTake(app, { longest, headphones, onChange, onSound }) {
     ending = mic;
     const { samples, rate } = await mic.stop();
     if (ending !== mic) return; // inzwischen weggetippt
+    ending = undefined;
     const heard = measureTake(samples, rate);
     if (!heard) { app.toast('Es war nichts zu hören. Geh näher ans Mikrofon.'); return; }
     onSound(samples.slice(heard.start, heard.end), rate);
   }
 
   return {
-    toggle: () => (take ? stop() : start()),
+    toggle() {
+      if (take) stop();
+      else if (!ending) start(); // ein Doppeltipp auf Stopp soll keine neue Aufnahme beginnen
+    },
     cancel: () => stop({ discard: true }),
     running: () => Boolean(take),
   };

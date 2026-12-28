@@ -111,9 +111,12 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 .learn, #learn, #lesson { --ground: var(--plum); }
 .board, #board { --ground: var(--saffron); --on: var(--ink); }
 .mixer, #mixer { --ground: var(--teal); }
-.tile.keyboard { grid-column: 1 / -1; overflow: visible; clip-path: inset(-18px 0 0 round 6px); } /* oben offen: die große Figur ragt heraus */
+.tile.keyboard { grid-column: 1 / -1; overflow: visible; }
+.tile.keyboard::after { border-radius: 0 0 6px 6px; }
+/* Der Rahmen ist oben höher als die Kachel, dort ragt die große Figur heraus. Kein clip-path: Safari schneidet damit an der Kachel ab, sobald sich die Figur bewegt. */
+.tile.keyboard .frame { position: absolute; z-index: -1; inset: -18px 0 0; overflow: hidden; border-radius: 0 0 6px 6px; pointer-events: none; }
 .tile.mixer img { width: 100%; right: 0; }
-.tile.keyboard img { width: 58%; height: 104%; right: 0; }
+.tile.keyboard img { width: 58%; height: 93%; right: 0; }
 .weave { position: absolute; z-index: -1; inset: 46% 0 16px; overflow: hidden; }
 .weave::before { content: ""; position: absolute; inset: -24px 0 0; background: var(--kilim) 0 0 / 48px 24px; opacity: .9; animation: weave 3.5s linear infinite; }
 @keyframes weave { from { transform: perspective(200px) rotateX(48deg); } to { transform: perspective(200px) rotateX(48deg) translateY(24px); } }
@@ -173,9 +176,9 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 /* ---------- Tasten ---------- */
 #keys { flex: 0 1 auto; height: clamp(230px, 42dvh, 380px); padding: 0 6px 10px; display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
 .row { position: relative; display: flex; gap: 3px; background: #0d0508; border-radius: 0 0 8px 8px; } /* der dunkle Kasten unter den Tasten */
-.key { position: relative; flex: 1; border-radius: 0 0 7px 7px; background: linear-gradient(#e9d8ba, var(--cloth) 30%); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 9px; gap: 1px; border-bottom: 7px solid #c9ab7c; box-shadow: inset 2px 0 #fff9, inset -2px 0 #2410091f; transform-origin: 50% 0; transition: transform .16s ease-out; }
+.key { position: relative; flex: 1; border-radius: 0 0 7px 7px; background: linear-gradient(#e9d8ba, var(--cloth) 30%); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 9px; gap: 1px; border-bottom: 7px solid #c9ab7c; box-shadow: inset 2px 0 #fff9, inset -2px 0 #2410091f; transform-origin: 50% 0; }
 /* Unsichtbare Trefferfläche: Sie wächst, wenn die gekippte Taste kleiner aussieht, und bleibt so an ihrem Platz */
-.key::after { content: ""; position: absolute; inset: 0 0 -7px; transform-origin: inherit; transition: inherit; }
+.key::after { content: ""; position: absolute; inset: 0 0 -7px; transform-origin: inherit; }
 .key b { font: 400 19px/1 var(--display); }
 .key small { font-size: 13px; line-height: 1; }
 .key.quarter { background: linear-gradient(#e39a34, #f6c063 30%); border-bottom-color: #a9641a; }
@@ -187,7 +190,7 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 .key.black b { font-size: 13px; }
 .key.black small { display: none; }
 /* Gedrückt kippt die Taste um ihre hintere Kante nach unten, beim Tonbeugen folgt sie dem Finger. Schwarze kippen flacher, damit sie über den weißen bleiben. */
-.key.down { transform: perspective(480px) rotateX(calc(var(--press, -8deg) + var(--bend, 0) * 3deg)); transition: none; background: var(--tea); color: var(--ink); filter: none; }
+.key.down { transform: perspective(480px) rotateX(calc(var(--press, -8deg) + var(--bend, 0) * 3deg)); background: var(--tea); color: var(--ink); filter: none; }
 .key.down::after { transform: scale(1.045, 1.07); }
 .key.black { --press: -6deg; }
 
@@ -212,6 +215,7 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 #lesson { padding-bottom: var(--safe-b); }
 #lesson h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 #lesson .switch button { padding: 0 12px; font-size: 15px; }
+#lesson-sound { align-self: center; min-height: 36px; }
 #lesson-speed { padding: 0 12px; font-size: 14px; background: #0003; border-radius: 6px; white-space: nowrap; }
 .lane-box { flex: 1; min-height: 0; margin: 0 6px -8px; position: relative; isolation: isolate; overflow: hidden; background: #0003; }
 #lane { position: absolute; bottom: 0; left: 50%; translate: -50% 0; transform-origin: 50% 100%; background: #0003; }

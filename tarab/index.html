@@ -26,12 +26,14 @@
 <link rel="modulepreload" href="js/melody.js">
 <link rel="modulepreload" href="js/midi.js">
 <link rel="modulepreload" href="js/offline.js">
+<link rel="modulepreload" href="js/originals.js">
 <link rel="modulepreload" href="js/own-boards.js">
 <link rel="modulepreload" href="js/recorder.js">
 <link rel="modulepreload" href="js/samples.js">
 <link rel="modulepreload" href="js/share.js">
 <link rel="modulepreload" href="js/songs.js">
 <link rel="modulepreload" href="js/storage.js">
+<link rel="modulepreload" href="js/stretch.js">
 <link rel="modulepreload" href="js/studio.js">
 <link rel="modulepreload" href="js/templates.js">
 <link rel="modulepreload" href="js/theory.js">
@@ -87,7 +89,7 @@
       <p>Was spielst du heute?</p>
     </header>
     <nav class="tiles" aria-label="Bereiche">
-      <a class="tile keyboard" href="#keyboard"><img src="bilder/lachend.webp" alt=""><b>Keyboard</b><span lang="ar">مفاتيح</span><small>Party-Keyboard, Zurna, Oud, Saz …</small></a>
+      <a class="tile keyboard" href="#keyboard"><i class="frame" aria-hidden="true"><img src="bilder/lachend.webp" alt=""></i><b>Keyboard</b><span lang="ar">مفاتيح</span><small>Party-Keyboard, Zurna, Oud, Saz …</small></a>
       <a class="tile learn" href="#learn"><i class="fall" aria-hidden="true"></i><b>Lernen</b><span lang="ar">تعلّم</span><small>Songs spielen lernen</small></a>
       <a class="tile drums" href="#drums"><img src="bilder/ernst.webp" alt=""><b>Trommeln</b><span lang="ar">إيقاع</span><small>Darbuka, Tabl, Schlagzeug</small></a>
       <a class="tile rug" href="#rug"><i class="weave" aria-hidden="true"></i><b>Beat-Teppich</b><span lang="ar">سجادة</span><small>Dabke, Chobi, Maqsum</small></a>
@@ -136,6 +138,7 @@
       <div class="switch" id="lesson-modes" role="radiogroup" aria-label="Übungsart"><button data-mode="listen" role="radio" aria-checked="false">Zuhören</button><button data-mode="wait" role="radio" aria-checked="true">Üben</button><button data-mode="tempo" role="radio" aria-checked="false">Im Takt</button></div>
       <button id="lesson-speed" aria-label="Tempo umschalten">Tempo 100 %</button>
     </div>
+    <button id="lesson-sound" class="link" hidden></button>
     <div class="chips" id="lesson-parts" role="radiogroup" aria-label="Stimme" hidden></div>
     <div class="lane-box">
       <canvas id="lane" aria-hidden="true"></canvas>

@@ -158,6 +158,7 @@ const RELEASE_SHAPE = Float32Array.from({ length: 64 }, (_, i) => Math.exp((-i /
 /** Ereignisse: „missing“ (Klang lädt noch, detail = Name), „silence“ (alles wurde angehalten). */
 export class Engine extends EventTarget {
   #bus;
+  #tape; // Eingang für fertige Musik
   #send;
   #voices = new Set();
   #turn = new Map(); // Reihum-Zähler je Klang
@@ -175,6 +176,7 @@ export class Engine extends EventTarget {
     const half = node(ctx, 'Gain', { gain: 0.5 }, ceiling); // Kennlinie deckt -2..2 ab
     const limiter = node(ctx, 'DynamicsCompressor', { threshold: -2, knee: 2, ratio: 20, attack: 0.002, release: 0.12 }, half);
     const trim = node(ctx, 'Gain', { gain: 0.7 }, limiter); // gleicht die automatische Anhebung der Kompressoren aus
+    this.#tape = trim; // fertige Musik ist schon abgemischt und braucht nur den Schutz vor Übersteuern
     const glue = node(ctx, 'DynamicsCompressor', { threshold: -12, knee: 12, ratio: 1.5, attack: 0.03, release: 0.18 }, trim);
     const air = node(ctx, 'BiquadFilter', { type: 'highshelf', frequency: 7500, gain: 1.2 }, glue);
     const warmth = node(ctx, 'BiquadFilter', { type: 'lowshelf', frequency: 170, gain: 1.5 }, air);
@@ -245,6 +247,29 @@ export class Engine extends EventTarget {
     when = Math.max(when, this.ctx.currentTime);
     const voice = this.#voice({ inst: id, file: def.file, when, vel: 1, gain: def.gain * level, reverb: def.reverb, rate: 1 });
     return { stop: (at = this.ctx.currentTime) => voice.release(Math.max(at, when + 0.02), 0.18) };
+  }
+
+  /** Spielt eine fertige Aufnahme ab der Stelle from (Sekunden). */
+  tape(buffer, { from = 0, when = this.ctx.currentTime, level = 1 }) {
+    const { ctx } = this;
+    const late = Math.max(0, ctx.currentTime - when); // schon verpasste Zeit wird übersprungen, damit die Stelle stimmt
+    const gain = node(ctx, 'Gain', { gain: 0 }, this.#tape);
+    const source = node(ctx, 'BufferSource', { buffer }, gain);
+    const start = when + late;
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(level, start + 0.015);
+    source.start(start, from + late);
+    source.onended = () => gain.disconnect();
+    return {
+      /** Stelle der Aufnahme zur Audio-Zeit at */
+      at: (at) => from + at - when,
+      stop(fade = 0.05) {
+        const now = Math.max(ctx.currentTime, start);
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setTargetAtTime(0, now, fade / 4);
+        source.stop(now + fade);
+      },
+    };
   }
 
   /** Klänge aus eigenen Boards liegen unter ihrer Kennung bei den geladenen Tönen. */

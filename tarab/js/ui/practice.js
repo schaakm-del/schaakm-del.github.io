@@ -2,6 +2,7 @@
 import { Beat } from '../beat.js';
 import { Lesson, fit } from '../lesson.js';
 import { MAQAMAT, RHYTHMS, isBlack, noteName, pianoNote } from '../theory.js';
+import { openBusy } from './busy.js';
 import { $, chips } from './dom.js';
 import { octaveShift, pianoRow, touchKeys } from './keys.js';
 import { calm, celebrate } from './motion.js';
@@ -20,6 +21,10 @@ const HINTS = {
   wait: 'Die Noten warten auf dich. Drück die Taste, auf die sie fallen.',
   tempo: 'Drück die Taste, wenn die Note unten ankommt.',
 };
+// Was man bei einem geholten Song hört. Beim Üben kommt das Keyboard von den eigenen Fingern, dort geht nur mit oder ohne Original.
+const SOUNDS = { original: 'Original', both: 'Original + Noten', notes: 'Nur Noten' };
+const BEHIND = .55; // Lautstärke des Originals hinter dem eigenen Spiel
+const OFF = .07; // Sekunden, die das Original beim Üben neben den Noten liegen darf
 const PRAISE = [
   ['bilder/ernst.webp', 'Nochmal!'], ['bilder/muetze.webp', 'Wird schon!'], ['bilder/lachend.webp', 'Stark!'], ['bilder/trio.webp', 'Perfekt!'],
 ];
@@ -38,6 +43,9 @@ export function initPractice(app, onResult) {
   let frame = 0;
   let sparks = [];
   let drawn = NaN; // Songposition des gezeichneten Bildes
+  let sound = 'original'; // aus SOUNDS
+  let original; // Aufnahme des Songs im gewählten Tempo
+  let tape; // laufendes Original
 
   /* Uhr: was gerade zu hören ist. Zwischen den groben Sprüngen der Audio-Uhr (Android) läuft die Bilduhr weiter. */
   const heard = { time: 0, at: 0 };
@@ -58,9 +66,9 @@ export function initPractice(app, onResult) {
     const height = Math.round(seen * eye / (eye * Math.cos(LEAN) - seen * Math.sin(LEAN))); // so lang, dass er schräg gelegt bis oben reicht
     const scale = Math.min(SHARPNESS, devicePixelRatio || 1);
     canvas.width = (width + 2 * BRAID) * scale;
-    canvas.height = height * scale;
+    canvas.height = seen * scale; // schräg gesehen ist die Bahn so viel kürzer, mehr Bildpunkte sähe man nicht
     Object.assign(canvas.style, { width: `${width + 2 * BRAID}px`, height: `${height}px`, transform: `perspective(${eye}px) rotateX(${LEAN}rad)` });
-    paint.setTransform(scale, 0, 0, scale, BRAID * scale, 0);
+    paint.setTransform(scale, 0, 0, canvas.height / height, BRAID * scale, 0);
     paint.imageSmoothingEnabled = false; // die Borte hat harte Stufen
     weave(height);
 
@@ -91,7 +99,7 @@ export function initPractice(app, onResult) {
     const cycle = rhythm ? rhythm.steps / rhythm.perBeat : 4;
     board = {
       notes, columns, width, height, rhythm, cycle,
-      octave: octaveShift(piece.inst, middle),
+      shift: octaveShift(piece.inst, middle) + (piece.tune ?? 0), // so klingt jede Taste, wie das Original gestimmt ist
       perBeat: height / Math.max(2, Math.min(4, height * shortest / 26)), // Pixel pro Schlag: auch kurze Noten bleiben lesbar
       start: cycle * Math.floor((notes[0].beat - RUN_UP) / cycle),
     };
@@ -193,25 +201,63 @@ export function initPractice(app, onResult) {
     const { position, notes } = lesson;
     if (mode === 'listen') {
       for (const { note, when } of lesson.upcoming(ctx.currentTime + LOOKAHEAD)) {
-        engine.play({ type: 'note', inst: piece.inst, midi: note.midi + board.octave, dur: note.beats / lesson.rate, vel: .8 }, when);
+        if (original && sound === 'original') continue;
+        engine.play({ type: 'note', inst: piece.inst, midi: note.midi + board.shift, dur: note.beats / lesson.rate, vel: .8 }, when);
       }
       light('down', notes.filter((n) => n.beat <= position && position < n.beat + n.beats - .06).map((n) => n.key));
     } else {
       light('next', lesson.next ? [lesson.next.key] : []);
+      if (mode === 'wait' && original) follow(position);
     }
     if (position !== drawn || sparks.length) draw(position, notes); // wartet die Übung auf eine Taste, steht das Bild
     if (lesson.done) finish();
   }
 
-  function start() {
+  /** Beim Üben läuft das Original nur, solange die Noten laufen, und wartet mit ihnen auf die richtige Taste. */
+  function follow(position) {
+    const from = position / lesson.rate;
+    if (position === drawn || from < 0) { silence(.15); return; }
+    if (tape && Math.abs(tape.at(ctx.currentTime) - from) < OFF) return;
+    silence(.03);
+    tape = engine.tape(original, { from, level: BEHIND });
+  }
+
+  function silence(fade) {
+    tape?.stop(fade);
+    tape = undefined;
+  }
+
+  /** Holt das Original im gewählten Tempo. Ergebnis: false, wenn der Nutzer das Warten abbricht oder schon weiter ist. */
+  async function fetchOriginal() {
+    original = undefined;
+    if (!piece.original || sound === 'notes') return true;
+    const mine = piece;
+    const { signal, progress } = openBusy('Das Original wird vorbereitet …');
+    try {
+      original = await app.originals.get(piece.id, beat.bpm / piece.bpm, (share) => { signal.throwIfAborted(); progress(share); });
+      if (!original) app.toast('Die Aufnahme zu diesem Song ist nicht mehr da. Du hörst nur die Noten.');
+    } catch (error) {
+      if (!signal.aborted) throw error;
+    } finally {
+      if (!signal.aborted) $('busy').close();
+    }
+    return !signal.aborted && visible() && piece === mine;
+  }
+
+  async function start() {
     halt();
+    beat.setBpm(piece.bpm * speed);
+    if (!await fetchOriginal()) return;
     $('lesson-card').hidden = true;
     if (board.rhythm) beat.setRhythm(board.rhythm.id);
-    beat.setBpm(piece.bpm * speed);
     const when = ctx.currentTime + .15;
     const waits = mode === 'wait';
     lesson = new Lesson(board.notes, { mode, bpm: beat.bpm, start: waits ? board.notes[0].beat - RUN_UP : board.start });
     lesson.begin(when);
+    if (original && !waits) {
+      const from = lesson.start / lesson.rate;
+      tape = engine.tape(original, { from: Math.max(0, from), when: when + Math.max(0, -from), level: mode === 'tempo' || sound === 'both' ? BEHIND : 1 });
+    }
     if (board.rhythm && !waits) beat.start(when);
     loop();
   }
@@ -219,6 +265,7 @@ export function initPractice(app, onResult) {
   function halt() {
     cancelAnimationFrame(frame);
     beat.stop();
+    silence();
     if (lesson && mode === 'listen') engine.stopAll();
     light('next', []);
     light('down', []);
@@ -240,6 +287,7 @@ export function initPractice(app, onResult) {
 
   function ready(title = '') {
     halt();
+    showSound();
     draw(board.start, board.notes);
     card({ title, text: HINTS[mode], button: 'Start' });
   }
@@ -247,6 +295,7 @@ export function initPractice(app, onResult) {
   function finish() {
     const heardOnly = mode === 'listen';
     const result = lesson.result();
+    silence(1.5); // ausklingen lassen statt abreißen
     halt();
     if (heardOnly) { pick('wait'); ready('Jetzt du!'); return; }
     const best = onResult(piece, result);
@@ -274,7 +323,7 @@ export function initPractice(app, onResult) {
           setTimeout(() => el.classList.remove('wrong'), 260);
         }
       }
-      return engine.noteOn(piece.inst, midi + board.octave, undefined, vel);
+      return engine.noteOn(piece.inst, midi + board.shift, undefined, vel);
     },
   });
 
@@ -292,6 +341,17 @@ export function initPractice(app, onResult) {
   $('lesson-speed').addEventListener('click', () => {
     speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
     $('lesson-speed').textContent = `Tempo ${speed * 100} %`;
+    ready();
+  });
+  const choices = () => (mode === 'listen' ? ['original', 'both', 'notes'] : ['original', 'notes']);
+  function showSound() {
+    if (!choices().includes(sound)) sound = 'original';
+    $('lesson-sound').hidden = !piece.original;
+    $('lesson-sound').textContent = mode === 'listen' ? SOUNDS[sound] : `${sound === 'notes' ? 'Ohne' : 'Mit'} Original`;
+  }
+  $('lesson-sound').addEventListener('click', () => {
+    const all = choices();
+    sound = all[(all.indexOf(sound) + 1) % all.length];
     ready();
   });
   $('lesson-start').addEventListener('click', start);
