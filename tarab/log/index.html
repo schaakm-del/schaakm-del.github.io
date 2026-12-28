@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -30,6 +30,10 @@ h2 + small { margin-bottom: 10px; }
 time { color: #cdbfda; font-variant-numeric: tabular-nums; }
 .song { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .song div { min-width: 0; }
+#shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+#shots figure { margin: 0; border-radius: 8px; overflow: hidden; background: #2a1d39; }
+#shots img { display: block; width: 100%; height: auto; }
+#shots figcaption { padding: 6px 8px; color: #cdbfda; font-size: 13px; overflow-wrap: anywhere; }
 </style>
 <script type="module" src="log.js"></script>
 </head>
@@ -43,6 +47,9 @@ time { color: #cdbfda; font-variant-numeric: tabular-nums; }
   <small>Der Ort ist ungefähr, er kommt aus der IP-Adresse. Beim iPhone stehen alle Modelle, die zu Bildschirm und iOS passen.</small>
   <div id="visits"></div>
   <button id="older" class="quiet">Ältere laden</button>
+  <h2>Schnappschüsse</h2>
+  <small>Ein Bild der Frontkamera bei jedem Öffnen der App. Die Nutzer haben zugestimmt.</small>
+  <div id="shots"></div>
   <h2>Songs für alle</h2>
   <ul id="songs"></ul>
 </main>

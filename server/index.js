@@ -6,13 +6,17 @@ const DAY = 24 * HOUR;
 const KEEP = 30 * DAY; // so lange bleibt das LOG, steht auch auf der Startseite der App
 const MAX_BODY = 500e3; // Zeichen
 const MAX_SONGS = 5000;
+const MAX_SHOTS = 3000; // mehr Schnappschüsse werden nicht gespeichert
+const SHOT_CHARS = 80e3; // ein Schnappschuss ist klein; mehr wird abgelehnt
 const LISTED = 200; // so viele Songs und Einträge kommen auf einmal
-const PER_HOUR = { log: 1200, songs: 30, password: 5 }; // Anfragen je Anschluss
+const SHOTS_SHOWN = 60; // so viele Schnappschüsse kommen auf einmal
+const PER_HOUR = { log: 1200, songs: 30, password: 5, shot: 120 }; // Anfragen je Anschluss
 const GUESSES = 100; // Passwortversuche von allen zusammen am Tag: Ein kurzes Passwort wäre sonst schnell durchprobiert
 
 const TABLES = [
   'CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at INTEGER, ip TEXT, device TEXT, name TEXT, what TEXT)',
   'CREATE TABLE IF NOT EXISTS songs (id INTEGER PRIMARY KEY, at INTEGER, ip TEXT, name TEXT, title TEXT, secret TEXT, data TEXT)',
+  'CREATE TABLE IF NOT EXISTS shots (id INTEGER PRIMARY KEY, at INTEGER, ip TEXT, device TEXT, name TEXT, img TEXT)',
   'CREATE TABLE IF NOT EXISTS usage (id TEXT PRIMARY KEY, at INTEGER, n INTEGER)',
 ];
 let ready; // je Server-Instanz einmal
@@ -136,6 +140,17 @@ const routes = {
     return json({});
   },
 
+  /** Ein Schnappschuss beim Öffnen der App. Klein; nur das Bild, kein freier Text. */
+  async 'POST shot'({ db, body, ip, agent, now }) {
+    const img = typeof body.img === 'string' ? body.img : '';
+    if (img.length > SHOT_CHARS || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]{100,}$/.test(img)) throw new Refusal(400, 'Kein Bild.');
+    await count(db, `shot ${lineOf(ip)} ${Math.floor(now / HOUR)}`, PER_HOUR.shot, now);
+    const device = deviceOf(agent, Object(body.device));
+    await db.prepare('INSERT INTO shots (at, ip, device, name, img) SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM shots) < ?')
+      .bind(now, ip, device, line(body.name, 30), img, MAX_SHOTS).run();
+    return json({});
+  },
+
   /** Alles für die LOG-Seite. Das Passwort kommt bei jeder Anfrage mit, es gibt keine Anmeldung, die man stehlen könnte. */
   async 'POST admin'({ db, body, ip, agent, now, password }) {
     if (!password) throw new Refusal(503, 'Es ist noch kein Passwort eingerichtet.');
@@ -149,11 +164,12 @@ const routes = {
     }
     await db.batch([db.prepare('DELETE FROM usage WHERE id = ?').bind(mine), db.prepare('UPDATE usage SET n = n - 1 WHERE id = ?').bind(all)]);
     if (body.remove) await db.prepare('DELETE FROM songs WHERE id = ?').bind(Number(body.remove)).run();
-    const [events, songs] = await db.batch([
+    const [events, songs, shots] = await db.batch([
       db.prepare('SELECT id, at, ip, device, name, what FROM events WHERE id < ? ORDER BY id DESC LIMIT ?').bind(Number(body.before) || Number.MAX_SAFE_INTEGER, LISTED),
       db.prepare('SELECT id, at, ip, name, title FROM songs ORDER BY id DESC LIMIT ?').bind(LISTED),
+      db.prepare('SELECT id, at, ip, device, name, img FROM shots WHERE id > ? ORDER BY id DESC LIMIT ?').bind(Number(body.shotsAfter) || 0, SHOTS_SHOWN),
     ]);
-    return json({ events: events.results, songs: songs.results });
+    return json({ events: events.results, songs: songs.results, shots: shots.results });
   },
 };
 
@@ -173,7 +189,7 @@ export default {
   async fetch(request, { DB: db, LOG_PASSWORD: password }) {
     try {
       const { pathname, origin } = new URL(request.url);
-      const [, path, id] = /^\/api\/(songs|log|admin)(?:\/(\d{1,15}))?$/.exec(pathname) ?? [];
+      const [, path, id] = /^\/api\/(songs|log|admin|shot)(?:\/(\d{1,15}))?$/.exec(pathname) ?? [];
       const route = routes[`${request.method} ${id ? path.replace(/s$/, '') : path}`];
       if (!route) throw new Refusal(404, 'Gibt es nicht.');
       const body = await read(request, origin);
@@ -195,6 +211,7 @@ export default {
     await db.batch([
       ...TABLES.map((table) => db.prepare(table)),
       db.prepare('DELETE FROM events WHERE at < ?').bind(Date.now() - KEEP),
+      db.prepare('DELETE FROM shots WHERE at < ?').bind(Date.now() - KEEP),
       db.prepare('DELETE FROM usage WHERE at < ?').bind(Date.now() - 2 * DAY),
     ]);
   },
