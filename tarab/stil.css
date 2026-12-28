@@ -52,8 +52,9 @@ h2:focus { outline: 0; } /* bekommt den Fokus nur, damit Vorlesehilfen und Tasta
 /* ---------- Fotos und Filme ---------- */
 .photo { position: relative; overflow: hidden; }
 .photo img, .photo video { width: 100%; height: 100%; object-fit: cover; }
-.photo :is(video, .slide) { position: absolute; inset: 0; opacity: 0; transition: opacity .6s; }
-.photo :is(video, .slide).on { opacity: 1; }
+.photo video { position: absolute; inset: 0; opacity: 0; transition: opacity .6s; }
+.photo video.on { opacity: 1; }
+.photo > .slide { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 
 /* ---------- Start ---------- */
 #start { background: linear-gradient(#3b2b45, #6d3a3f 22%, #2c0f12 66%, #1c0a0c); padding-top: 0; }
@@ -115,6 +116,7 @@ h2:focus { outline: 0; } /* bekommt den Fokus nur, damit Vorlesehilfen und Tasta
 .learn, #learn, #lesson { --ground: var(--plum); }
 .board, #board { --ground: var(--saffron); --on: var(--ink); }
 .mixer, #mixer { --ground: var(--teal); }
+.friends, #friends { --ground: #3a0f2c; }
 .tile.keyboard { grid-column: 1 / -1; overflow: visible; }
 .tile.keyboard::after { border-radius: 0 0 6px 6px; }
 /* Der Rahmen ist oben höher als die Kachel, dort ragt die große Figur heraus. Kein clip-path: Safari schneidet damit an der Kachel ab, sobald sich die Figur bewegt. */
@@ -131,7 +133,22 @@ h2:focus { outline: 0; } /* bekommt den Fokus nur, damit Vorlesehilfen und Tasta
   linear-gradient(#d2404c, #d2404c) 65% 62% / 13% 20%, linear-gradient(var(--cloth), var(--cloth)) 92% 84% / 13% 12%; background-repeat: no-repeat; }
 .fall::after { content: ""; position: absolute; inset: auto 0 0; height: 26px; background: repeating-linear-gradient(90deg, var(--cloth) 0 calc(14.2% - 2px), var(--ground) 0 14.2%); }
 @keyframes fall { from { transform: perspective(200px) rotateX(38deg) translateY(-45px); } to { transform: perspective(200px) rotateX(38deg) translateY(110px); } }
+/* Drei Fotokarten, aufgefächert wie in der Hand */
+.tile.friends { grid-column: 1 / -1; }
+.fan { position: absolute; z-index: -1; inset: 0 0 16px 38%; }
+.tile .fan img { width: auto; height: 80%; aspect-ratio: 3 / 4; object-fit: cover; right: auto; bottom: auto; top: 9%; border: 4px solid var(--cloth); border-radius: 5px; animation: fan 3.4s ease-in-out infinite alternate; }
+.fan img:nth-child(1) { left: 0; --lean: -34deg; }
+.fan img:nth-child(2) { left: 50%; --lean: 34deg; }
+.fan img:nth-child(3) { left: 25%; z-index: 1; --lean: 0deg; }
+@keyframes fan { from { transform: perspective(420px) rotateY(calc(var(--lean) - 16deg)); } to { transform: perspective(420px) rotateY(calc(var(--lean) + 16deg)); } }
 #menu > .link { align-self: center; }
+
+/* ---------- Freunde ---------- */
+#ring { flex: 1 1 0; min-height: 0; position: relative; isolation: isolate; overflow: hidden; container-type: size; touch-action: none; cursor: grab; }
+.friend { position: absolute; inset: 24% 0 0; margin: auto; width: min(66cqw, 49cqh); aspect-ratio: 3 / 4; height: fit-content; padding: 0; }
+.friend .photo { display: block; aspect-ratio: 3 / 4; border: 6px solid var(--cloth); border-radius: 8px; background: var(--kilim) 0 0 / 32px 16px, var(--madder); transform-origin: 50% 100%; }
+.friend.away img { visibility: hidden; }
+#friends .hint { text-align: center; padding-bottom: 12px; }
 
 /* ---------- Lichterkette: jede zweite Birne leuchtet abwechselnd, mit Beat genau im Takt ---------- */
 .lights { flex: none; height: 34px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='34'%3E%3Cpath d='M0 3Q50 22 100 3' fill='none' stroke='%23a9641a' stroke-width='2'/%3E%3Cpath d='M10.0 6h5v5h-5z' fill='%23a9641a'/%3E%3Ccircle cx='12.5' cy='15' r='4.5' fill='%23f6c063' fill-opacity='.35'/%3E%3Cpath d='M35.0 11h5v5h-5z' fill='%23a9641a'/%3E%3Ccircle cx='37.5' cy='20' r='4.5' fill='%23e0505c' fill-opacity='.35'/%3E%3Cpath d='M60.0 11h5v5h-5z' fill='%23a9641a'/%3E%3Ccircle cx='62.5' cy='20' r='4.5' fill='%2349b3a6' fill-opacity='.35'/%3E%3Cpath d='M85.0 6h5v5h-5z' fill='%23a9641a'/%3E%3Ccircle cx='87.5' cy='15' r='4.5' fill='%237f9be0' fill-opacity='.35'/%3E%3C/svg%3E") 50% 0 repeat-x; position: relative; }

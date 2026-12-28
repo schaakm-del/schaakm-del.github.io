@@ -1,6 +1,5 @@
 // Cloudflare liefert die App aus und führt server/index.js aus. Die Datenbank entsteht beim ersten
-// Veröffentlichen von selbst; danach bleibt es dieselbe. Hier steht weder ihr Name noch ihre Nummer: Sonst
-// fragt jeder Bau bei der Datenbank nach, und das darf der automatische Schlüssel der Bauten nicht.
+// Veröffentlichen von selbst, weil hier keine Nummer steht; danach bleibt es dieselbe.
 {
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "tarab",
@@ -8,6 +7,6 @@
   "compatibility_date": "2026-12-01",
   "preview_urls": false,
   "assets": { "directory": "./tarab", "run_worker_first": ["/api/*"] },
-  "d1_databases": [{ "binding": "DB" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "tarab" }],
   "triggers": { "crons": ["17 3 * * *"] }
 }

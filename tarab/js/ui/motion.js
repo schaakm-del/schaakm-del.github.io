@@ -1,7 +1,7 @@
 // Räumliche Bewegung der Oberfläche. Es bewegen sich nur transform und opacity, damit Bedienung und Klang nie warten.
 
-/** Wer im Handy „Bewegung reduzieren“ eingestellt hat, bekommt alles still und flach. */
-export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Wer im Handy „Bewegung reduzieren“ eingestellt hat, bekommt alles still und flach. Ohne Browser, in den Tests, gibt es die Abfrage nicht. */
+export const calm = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 /** Bricht jede Bewegung eines Elements ab, es steht sofort wieder in Ruhe. */
 export const still = (el) => el?.getAnimations().forEach((move) => move.cancel());
@@ -15,6 +15,20 @@ export function tilt(el, x, y, deg) {
   still(el); // zwei Bewegungen gleichzeitig liefen nicht mehr auf der Grafikkarte
   const lean = (k) => `perspective(900px) translateZ(${-1.6 * deg * Math.max(0, k)}px) rotateX(${-y * deg * k}deg) rotateY(${x * deg * k}deg)`;
   el.animate({ transform: [1, -.4, .15, 0].map(lean) }, { duration: 420, easing: 'ease-out' });
+}
+
+/** Dreht frame wie einen Würfel weiter: old verschwindet zur Seite, next kommt herum. Danach ist old weg. */
+export async function turnCube(frame, old, next) {
+  const half = frame.clientWidth / 2;
+  const side = (deg) => `perspective(${half * 7}px) translateZ(${-half}px) rotateY(${deg}deg) translateZ(${half}px)`;
+  const move = (el, from, to) => el.animate({ transform: [side(from), side(to)] }, { duration: 750, easing: 'cubic-bezier(.6, 0, .2, 1)', fill: 'both' });
+  frame.append(next);
+  if (!calm) {
+    move(old, 0, -90);
+    await move(next, 90, 0).finished.catch(() => { /* das Fenster ging währenddessen zu */ });
+    still(next);
+  }
+  old.remove();
 }
 
 /**
