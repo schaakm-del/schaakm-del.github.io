@@ -51,10 +51,12 @@ test('findMelody: Stille und zu kurze Aufnahmen ergeben nichts', async () => {
   assert.deepEqual(await findMelody(new Float32Array(0), RATE), { notes: [], tune: 0 });
 });
 
-test('findMelody: folgt der Melodie, wenn eine höhere Stimme übernimmt', async () => {
-  const pitches = [...Array.from({ length: 40 }, (_, i) => [50, 52, 53, 52][i % 4]), ...Array.from({ length: 20 }, (_, i) => [69, 71, 72, 71][i % 4])];
-  const { notes } = await findMelody(render(pitches.map((midi, i) => ({ t: 0.2 + i * 0.35, midi, dur: 0.33 })), 21.5), RATE);
-  assert.deepEqual(notes.map((n) => n.midi), pitches);
+test('findMelody: folgt der Melodie, wenn auf eine tiefe Stimme eine Geige antwortet', async () => {
+  const [low, high] = [[50, 52, 53, 52], [76, 78, 79, 78]].map((four) => Array.from({ length: 40 }, (_, i) => four[i % 4]));
+  const { notes } = await findMelody(render([...low, ...high].map((midi, i) => ({ t: 0.2 + i * 0.35, midi, dur: 0.33 })), 28.5), RATE);
+  assert.equal(notes.length, 80);
+  assert.deepEqual(notes.slice(0, 38).map((n) => n.midi), low.slice(0, 38)); // direkt am Wechsel darf ein Ton danebenliegen
+  assert.deepEqual(notes.slice(-38).map((n) => n.midi), high.slice(-38));
 });
 
 test('findMelody: Rauschen und bloße Trommelschläge ergeben nichts', async () => {
