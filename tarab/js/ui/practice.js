@@ -239,7 +239,7 @@ export function initPractice(app, onResult) {
     } catch (error) {
       if (!signal.aborted) throw error;
     } finally {
-      $('busy').close();
+      if (!signal.aborted) $('busy').close();
     }
     return !signal.aborted && visible() && piece === mine;
   }
