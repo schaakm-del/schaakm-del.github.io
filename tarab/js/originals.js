@@ -69,8 +69,6 @@ export class Originals {
     return buffers.get(speed);
   }
 
-  remove(ids) { return Promise.all(ids.map((id) => this.#store.delete(id))); }
-
   /** Löscht, was zu keinem Song mehr gehört. */
   async tidy(used) {
     try {

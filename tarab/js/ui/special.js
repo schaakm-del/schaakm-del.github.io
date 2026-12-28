@@ -6,19 +6,15 @@ import { openBusy } from './busy.js';
 import { $, escape } from './dom.js';
 
 const has = (id) => PARTS.some((part) => part.id === id);
-const minutes = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')} Minuten`;
+const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
 
-/** row(piece) = Zeile eines Stücks, noted(id) = Stück mit Noten, falls es schon welche gibt, onRemove(ids) = diese Teile sind gelöscht. */
-export function initSpecial({ originals, toast }, { row, noted, onRemove }) {
+/** stars(id) = Sterne eines Stücks als HTML. */
+export function initSpecial({ originals, toast }, stars) {
   let stored = new Set(); // Teile, deren Ton auf diesem Handy liegt
-  const isStored = ({ parts }) => parts.every(({ id }) => stored.has(id));
 
   function render() {
-    $('special-list').innerHTML = SPECIAL.map((song) => {
-      const parts = song.parts.map(({ id, name, from, to }) => row({ ...noted(id), id, name, info: minutes(to - from), imported: false })).join('');
-      return `<li class="medley"><div><b>${escape(song.name)}</b>${song.ar ? `<span lang="ar" dir="rtl">${escape(song.ar)}</span>` : ''}<small>${escape(song.by ?? '')}</small>${
-        isStored(song) ? `<button class="link" data-drop="${song.id}" aria-label="${escape(song.name)} löschen">Löschen</button>` : ''}</div><ul>${parts}</ul></li>`;
-    }).join('');
+    $('special-list').innerHTML = SPECIAL.map(({ name, ar, by, parts }) => `<li class="medley"><b>${escape(name)}</b>${ar ? `<span lang="ar" dir="rtl">${escape(ar)}</span>` : ''}${by ? `<small>${escape(by)}</small>` : ''}<div>${
+      parts.map((part) => `<button data-id="${part.id}"><b>${part.name}</b><small>${clock(part.to - part.from)}</small>${stars(part.id)}</button>`).join('')}</div></li>`).join('');
   }
 
   async function refresh() {
@@ -27,7 +23,6 @@ export function initSpecial({ originals, toast }, { row, noted, onRemove }) {
     } catch (error) {
       console.warn('Lieder nicht gefunden:', error);
     }
-    render();
   }
 
   /** Sorgt dafür, dass der Ton eines Teils auf dem Handy liegt. Ergebnis: false, wenn nicht; die Meldung steht dann schon da. */
@@ -59,15 +54,6 @@ export function initSpecial({ originals, toast }, { row, noted, onRemove }) {
       return undefined;
     }
   }
-
-  $('special-list').addEventListener('click', async (e) => {
-    const song = SPECIAL.find(({ id }) => id === e.target.closest('button')?.dataset.drop);
-    if (!song || !confirm(`„${song.name}“ von diesem Handy löschen? Beim nächsten Antippen lädt es neu.`)) return;
-    const ids = song.parts.map(({ id }) => id);
-    await originals.remove(ids);
-    onRemove(ids);
-    refresh();
-  });
 
   return { has, render, refresh, bring, notes };
 }

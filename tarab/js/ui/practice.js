@@ -25,7 +25,10 @@ const HINTS = {
   tempo: 'Drück die Taste, wenn die Note unten ankommt.',
 };
 // Was man bei einem geholten Song hört. Beim Üben kommt das Instrument von den eigenen Fingern, dort geht nur mit oder ohne Original.
-const SOUNDS = { both: 'Original + Instrument', original: 'Nur Original', notes: 'Nur Instrument' };
+const SOUNDS = {
+  listen: { both: 'Mit Instrument', original: 'Allein', notes: 'Aus' },
+  play: { both: 'Läuft mit', notes: 'Aus' },
+};
 const BEHIND = .6; // Lautstärke des Originals hinter dem Instrument
 const TASTE = 6; // Sekunden Kostprobe bei der Wahl des Instruments
 const OFF = .07; // Sekunden, die das Original beim Üben neben den Noten liegen darf
@@ -55,7 +58,7 @@ export function initPractice(app, onResult, onChange) {
   let first = 0; // Note, bei der es losgeht
   let looping = false; // nur die Stelle ab first üben, immer wieder
   let drawn = NaN; // Songposition des gezeichneten Bildes
-  let sound = 'both'; // aus SOUNDS
+  let sound = 'both'; // Schlüssel aus SOUNDS
   let original; // Aufnahme des Songs im gewählten Tempo
   let tape; // laufendes Original
   let fixing = false; // die Noten werden gerade verbessert
@@ -149,8 +152,9 @@ export function initPractice(app, onResult, onChange) {
   function goTo(position) {
     const index = board.notes.findIndex((n) => n.beat >= position - .01);
     first = index < 0 ? board.notes.length - 1 : index;
-    return first ? `Ab ${clock(board.notes[first].beat)}` : '';
+    return place();
   }
+  const place = () => (first ? `Ab ${clock(board.notes[first].beat)}` : '');
   let resume = false;
   const map = initSongMap({
     label: clock,
@@ -167,12 +171,6 @@ export function initPractice(app, onResult, onChange) {
       if (resume) start();
       resume = false;
     },
-  });
-  $('lesson-loop').addEventListener('click', () => {
-    looping = !looping;
-    $('lesson-loop').setAttribute('aria-pressed', looping);
-    const title = lesson ? goTo(lesson.position) : '';
-    ready(title);
   });
 
   /* ---------- Serie ---------- */
@@ -426,16 +424,14 @@ export function initPractice(app, onResult, onChange) {
     $('lesson-hint').textContent = text;
     $('lesson-start').textContent = button;
     $('lesson-other').hidden = !done;
-    $('lesson-fix').hidden = !piece.imported;
-    $('lesson-inst').hidden = done;
-    $('lesson-inst').textContent = `Instrument: ${INSTRUMENTS[piece.inst].name}`;
+    $('lesson-restart').hidden = !first;
   }
 
   function ready(title = '') {
     halt();
-    showSound();
+    if (!(sound in sounds())) sound = 'both';
     showPlace();
-    card({ title, text: looping ? `Diese ${chosen().length} Noten kommen immer wieder, bis sie sitzen. Eine andere Stelle wählst du oben in der Leiste.` : HINTS[mode], button: 'Start' });
+    card({ title, text: looping ? `Diese ${chosen().length} Noten kommen immer wieder, bis sie sitzen. Eine andere Stelle wählst du oben im Notenbild.` : HINTS[mode], button: 'Start' });
   }
 
   function finish() {
@@ -469,6 +465,7 @@ export function initPractice(app, onResult, onChange) {
     },
     change(notes) {
       piece.parts[piece.part].notes = notes;
+      piece.edited = true;
       board.notes = placeIn(notes, board.from, board.to);
       map.draw(board.notes);
       onChange();
@@ -489,7 +486,7 @@ export function initPractice(app, onResult, onChange) {
     tape = engine.tape(sample, { from: Math.max(0, at / rate), level: app.originals.level });
     hearing = setTimeout(silence, Math.max(.35, beats / rate) * 1000, .08);
   }
-  $('lesson-fix').addEventListener('click', async () => {
+  async function openFix() {
     halt();
     sample = piece.original && await app.originals.get(piece.id, 1);
     if (!visible()) return; // inzwischen woanders
@@ -499,8 +496,8 @@ export function initPractice(app, onResult, onChange) {
     markLoop();
     layout();
     fixer.open(piece.parts[piece.part].notes, first);
-    $('fix-hear').focus(); // der Knopf davor ist mit der Karte verschwunden
-  });
+    $('fix-hear').focus(); // der Knopf davor ist mit dem Fenster verschwunden
+  }
   function closeFix() {
     fixing = false;
     sample = undefined;
@@ -548,36 +545,41 @@ export function initPractice(app, onResult, onChange) {
     pick(button.dataset.mode);
     ready();
   });
-  $('lesson-speed').addEventListener('click', () => {
-    speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
-    $('lesson-speed').textContent = `Tempo ${speed * 100} %`;
-    ready();
+
+  /* ---------- Einstellungen ---------- */
+  const sounds = () => (mode === 'listen' ? SOUNDS.listen : SOUNDS.play);
+  const list = (names) => Object.entries(names).map(([id, name]) => ({ id, name }));
+  const options = $('options');
+  $('lesson-options').addEventListener('click', () => {
+    if (lesson) ready(goTo(lesson.position)); // die Übung wartet so lange
+    chips($('opt-speed'), SPEEDS.map((share) => ({ id: String(share), name: `${share * 100} %` })), String(speed), (id) => { speed = +id; ready(place()); });
+    chips($('opt-sound'), list(sounds()), sound, (id) => { sound = id; });
+    chips($('opt-loop'), list({ all: 'Ganzer Song', section: 'Eine Stelle' }), looping ? 'section' : 'all', (id) => { looping = id === 'section'; ready(place()); });
+    $('opt-original').hidden = !piece.original;
+    $('opt-inst').textContent = INSTRUMENTS[piece.inst].name;
+    $('opt-fix').hidden = !piece.imported;
+    options.showModal();
   });
-  const choices = () => (mode === 'listen' ? Object.keys(SOUNDS) : ['both', 'notes']);
-  function showSound() {
-    if (!choices().includes(sound)) sound = 'both';
-    $('lesson-sound').hidden = !piece.original;
-    $('lesson-sound').textContent = mode === 'listen' ? SOUNDS[sound] : `Original ${sound === 'notes' ? 'aus' : 'an'}`;
-  }
-  $('lesson-sound').addEventListener('click', () => {
-    const all = choices();
-    sound = all[(all.indexOf(sound) + 1) % all.length];
-    ready();
+  $('opt-done').addEventListener('click', () => options.close());
+  options.addEventListener('click', (e) => { if (e.target === options) options.close(); }); // neben das Fenster getippt
+  $('opt-fix').addEventListener('click', () => { options.close(); openFix(); });
+  $('opt-inst').addEventListener('click', () => {
+    options.close();
+    app.pickInstrument({
+      selected: piece.inst, text: 'Wer soll die Melodie spielen? Tippe eins an und hör rein.', action: 'Nehmen',
+      sample(inst) {
+        const rate = piece.bpm / 60;
+        const [shift, notes] = [shiftFor(inst, board.notes), board.notes.slice(first)];
+        return phrases(notes, inst).map((phrase) => ({ ...played(phrase, inst, shift, rate), t: (phrase.beat - notes[0].beat) / rate })).filter(({ t }) => t < TASTE);
+      },
+      onDone(inst) {
+        piece.inst = inst;
+        if (piece.imported) onChange();
+        board.shift = shiftFor(inst, board.notes);
+        ready(place());
+      },
+    });
   });
-  $('lesson-inst').addEventListener('click', () => app.pickInstrument({
-    selected: piece.inst, text: 'Wer soll die Melodie spielen? Tippe eins an und hör rein.', action: 'Nehmen',
-    sample(inst) {
-      const rate = piece.bpm / 60;
-      const [shift, notes] = [shiftFor(inst, board.notes), board.notes.slice(first)];
-      return phrases(notes, inst).map((phrase) => ({ ...played(phrase, inst, shift, rate), t: (phrase.beat - notes[0].beat) / rate })).filter(({ t }) => t < TASTE);
-    },
-    onDone(inst) {
-      piece.inst = inst;
-      if (piece.imported) onChange();
-      board.shift = shiftFor(inst, board.notes);
-      ready(goTo(board.notes[first].beat));
-    },
-  }));
   $('lesson-start').addEventListener('click', start);
   $('lesson-restart').addEventListener('click', () => { first = 0; ready(); });
   $('lesson-other').addEventListener('click', () => history.back());
