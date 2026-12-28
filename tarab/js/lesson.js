@@ -8,6 +8,7 @@ import { guessMelody } from './midi.js';
 
 export const WINDOW = 0.2; // Sekunden, die ein Ton im Takt daneben liegen darf
 const MIN_WHITES = 8; // mindestens eine Oktave zeigen
+const LAST = 100000; // Schläge: weit hinter dem Ende des längsten Songs; das Zeichnen zählt sie einzeln ab
 const CHORD = 0.06; // Schläge: was dichter zusammen liegt, gilt als gleichzeitig
 
 /** [[Tonhöhe oder null, Länge], …] -> [{ beat, midi, beats }] */
@@ -51,7 +52,7 @@ export function pieceFromTrack({ id, name, inst, events, grid }) {
 
 /** Eine gelesene MIDI-Datei als Übungsstück, beginnend mit dem Takt der ersten Note. */
 export function pieceFromMidi({ bpm, quarters, tracks }, name) {
-  const lines = tracks.map((t) => ({ name: t.name, notes: melody(t.notes) })).filter((t) => enough(t.notes));
+  const lines = tracks.map((t) => ({ name: t.name, notes: melody(t.notes.filter((n) => n.beat + n.beats < LAST)) })).filter((t) => enough(t.notes));
   if (!lines.length) throw new Error('In der Datei ist keine Melodie zum Üben.');
   const parts = lines.map((line, i) => {
     const skip = Math.floor(line.notes[0].beat / quarters) * quarters;
@@ -63,7 +64,7 @@ export function pieceFromMidi({ bpm, quarters, tracks }, name) {
 }
 
 /* Gespeicherte Lieder und Ergebnisse prüfen */
-const isNote = (n) => Boolean(n) && [n.beat, n.beats].every(Number.isFinite) && n.beats > 0 && within(n.midi, 0, 127);
+const isNote = (n) => Boolean(n) && within(n.beat, -LAST, LAST) && within(n.beats, 0, LAST) && n.beats > 0 && within(n.midi, 0, 127);
 const isPart = (part) => typeof part?.name === 'string' && Array.isArray(part.notes) && part.notes.length > 0 && part.notes.every(isNote);
 export const isPiece = (p) => Boolean(p) && typeof p.id === 'string' && typeof p.name === 'string' && isName(p.inst) && Boolean(INSTRUMENTS[p.inst])
   && within(p.bpm, 1, 999) && Array.isArray(p.parts) && p.parts.every(isPart) && Number.isInteger(p.part) && Boolean(p.parts[p.part])

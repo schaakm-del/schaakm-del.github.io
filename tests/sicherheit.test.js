@@ -186,6 +186,7 @@ test('Speicher: von beschädigten Liedern bleiben nur spielbare', () => {
   seed = 3;
   const piece = { id: 'import-1', name: 'Lied', inst: 'org', bpm: 100, rhythm: null, part: 0, imported: true, parts: [{ name: 'a', notes: [60, 62, 64, 65].map((midi, beat) => ({ beat, midi, beats: 1 })) }] };
   assert.ok(isPiece(piece));
+  assert.ok(!isPiece({ ...piece, parts: [{ name: 'a', notes: [{ beat: 2 ** 54, midi: 60, beats: 1 }] }] })); // dort käme das Zeichnen nie ans Ende
   for (let i = 0; i < 6000; i++) {
     const damaged = corrupt(piece);
     if (!isPiece(damaged)) continue;
