@@ -537,7 +537,7 @@ test('Aufnahme als Übung: nur Spuren mit Melodie', () => {
 test('Startseite: lädt jedes Modul vor, damit ein Update keine alten Dateien mischt', () => {
   const app = new URL('../tarab/', import.meta.url);
   const listed = [...readFileSync(new URL('index.html', app), 'utf8').matchAll(/rel="modulepreload" href="js\/([^"]+)"/g)].map((m) => m[1]);
-  const own = ['notfall.js', 'recorder-worklet.js']; // werden nicht als Modul der App importiert
+  const own = ['melody-worker.js', 'notfall.js', 'recorder-worklet.js']; // werden nicht als Modul der App importiert
   const files = readdirSync(new URL('js/', app), { recursive: true }).filter((f) => f.endsWith('.js') && !own.includes(f));
   assert.deepEqual(listed.sort(), files.sort());
 });

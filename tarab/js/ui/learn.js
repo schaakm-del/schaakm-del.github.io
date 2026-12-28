@@ -91,7 +91,9 @@ export function initLearn(app) {
       if (piece) await add({ ...piece, tune }, { samples, rate });
       else app.toast('Hier war keine klare Melodie zu hören. Nimm eine Stelle, an der ein Instrument oder eine Stimme vorn liegt.');
     } catch (error) {
-      if (!signal.aborted) throw error;
+      if (signal.aborted) return;
+      console.error('Notensuche gescheitert:', error);
+      app.toast('Das Suchen hat nicht geklappt. Prüf dein Internet und versuch es nochmal.');
     } finally {
       if (!signal.aborted) $('busy').close(); // abgebrochen ist es schon zu, und inzwischen kann ein anderes offen sein
     }
