@@ -27,12 +27,48 @@ class Refusal extends Error {
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 const line = (text, longest) => (typeof text === 'string' ? text.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim().slice(0, longest) : '');
 
-/** „iPhone, Safari 26“ aus der Browserkennung; das genaue Modell nennen nur manche Android-Browser. */
-export function deviceOf(agent, model) {
+// iPhones nennen ihr Modell nicht. Bildschirm und iOS grenzen es ein: Größe in Punkten -> Modelle mit erstem und letztem iOS
+const IPHONES = {
+  '320x568@2': [['5s', 7, 12], ['SE 1', 9, 15]],
+  '375x667@2': [['6s', 9, 15], ['7', 10, 15], ['8', 11, 16], ['SE 2', 13], ['SE 3', 15]],
+  '414x736@3': [['6s Plus', 9, 15], ['7 Plus', 10, 15], ['8 Plus', 11, 16]],
+  '375x812@3': [['X', 11, 16], ['XS', 12, 18], ['11 Pro', 13], ['12 mini', 14], ['13 mini', 15]],
+  '414x896@2': [['XR', 12, 18], ['11', 13]],
+  '414x896@3': [['XS Max', 12, 18], ['11 Pro Max', 13]],
+  '390x844@3': [['12', 14], ['12 Pro', 14], ['13', 15], ['13 Pro', 15], ['14', 16], ['16e', 18], ['17e', 26]],
+  '428x926@3': [['12 Pro Max', 14], ['13 Pro Max', 15], ['14 Plus', 16]],
+  '393x852@3': [['14 Pro', 16], ['15', 17], ['15 Pro', 17], ['16', 18]],
+  '430x932@3': [['14 Pro Max', 16], ['15 Plus', 17], ['15 Pro Max', 17], ['16 Plus', 18]],
+  '402x874@3': [['16 Pro', 18], ['17', 26], ['17 Pro', 26], ['18 Pro', 27]],
+  '420x912@3': [['Air', 26]],
+  '440x956@3': [['16 Pro Max', 18], ['17 Pro Max', 26], ['18 Pro Max', 27]],
+};
+
+/** „iPhone 8 / SE 2, iOS 16.7, Safari 16“ aus der Browserkennung und dem, was die App dazu meldet. */
+export function deviceOf(agent, { model, version: system, screen } = {}) {
   const kind = ['iPhone', 'iPad', 'Android', 'Windows', 'Macintosh', 'CrOS', 'Linux'].find((name) => agent.includes(name)) ?? 'Unbekannt';
   const [, browser, version] = /(SamsungBrowser|Edg|OPR|FxiOS|Firefox|CriOS|Chrome)\/(\d+)/.exec(agent) ?? [, 'Safari', /Version\/(\d+)/.exec(agent)?.[1]];
   const names = { SamsungBrowser: 'Samsung Internet', Edg: 'Edge', OPR: 'Opera', FxiOS: 'Firefox', CriOS: 'Chrome' };
-  return `${line(model, 40) || { Macintosh: 'Mac', CrOS: 'Chromebook' }[kind] || kind}, ${names[browser] ?? browser}${version ? ` ${version}` : ''}`;
+  let name = line(model, 40) || { Macintosh: 'Mac', CrOS: 'Chromebook' }[kind] || kind;
+  let os = kind === 'Android' ? `Android ${parseInt(system, 10) || ''}`.trim() : '';
+  if (kind === 'iPhone' || name === 'iPad') {
+    // Safari nennt seit iOS 26 als System immer 18, seine eigene Version aber richtig
+    const own = /Version\/([\d.]+)/.exec(agent)?.[1];
+    const told = /OS (\d+(?:_\d+)?)/.exec(agent)?.[1].replace('_', '.');
+    const major = parseInt(own ?? told, 10);
+    const open = !own && major >= 18; // vom Home-Bildschirm aus fehlt die eigene Version
+    os = own || (told && kind === 'iPhone') ? `iOS ${own ?? (open ? '18 oder neuer' : told)}` : '';
+    const fits = Object.hasOwn(IPHONES, String(screen)) ? IPHONES[screen].filter(([, first, last = Infinity]) => open ? last >= major : !(first > major || last < major)) : [];
+    if (kind === 'iPhone' && fits.length) name = `iPhone ${fits.map(([type]) => type).join(' / ')}`;
+  }
+  return [...new Set([name, os, `${names[browser] ?? browser}${version ? ` ${version}` : ''}`])].filter(Boolean).join(', ');
+}
+
+/** Ungefährer Ort und Anbieter, wie Cloudflare sie zur IP-Adresse kennt. Mit VPN oder Privat-Relay ist es der Ort des Vermittlers. */
+export function placeOf({ city, postalCode, region, country, latitude, longitude, asOrganization } = {}) {
+  const land = /^[A-Z]{2}$/.test(country) ? new Intl.DisplayNames('de', { type: 'region' }).of(country) : country; // „T1“ ist das Tor-Netz
+  const where = [...new Set([[postalCode, city].filter(Boolean).join(' '), region !== city && region, land])].filter(Boolean).join(', ');
+  return [where || 'unbekannt', latitude && longitude && `etwa ${Number(latitude).toFixed(2)}, ${Number(longitude).toFixed(2)}`, asOrganization && `Anbieter ${asOrganization}`].filter(Boolean).join(' · ');
 }
 
 /** Ein Anschluss: Bei IPv6 bekommt jeder Haushalt Milliarden Adressen, gleich ist nur die vordere Hälfte. */
@@ -87,12 +123,16 @@ const routes = {
     return json({});
   },
 
-  async 'POST log'({ db, body, ip, agent, now }) {
+  async 'POST log'({ db, body, ip, agent, now, cf }) {
     await count(db, `log ${lineOf(ip)} ${Math.floor(now / HOUR)}`, PER_HOUR.log, now);
     const events = (Array.isArray(body.events) ? body.events.slice(0, 100) : []).filter((e) => line(e?.what, 200));
-    const device = deviceOf(agent, body.model);
+    const device = deviceOf(agent, Object(body.device));
+    const name = line(body.name, 30);
     const add = db.prepare('INSERT INTO events (at, ip, device, name, what) VALUES (?, ?, ?, ?, ?)');
-    if (events.length) await db.batch(events.map(({ what, ago }) => add.bind(now - Math.min(HOUR, Math.max(0, Number(ago) || 0)), ip, device, line(body.name, 30), line(what, 200))));
+    const rows = events.map(({ what, ago }) => add.bind(now - Math.min(HOUR, Math.max(0, Number(ago) || 0)), ip, device, name, line(what, 200)));
+    // beim Öffnen und Wiederkommen dazu, was über Gerät und Ort bekannt ist; die LOG-Seite zeigt beides über dem Besuch
+    if (rows.length && body.details) rows.push(...[`Gerät: ${line(body.details, 400)}`, `Ort: ${line(placeOf(cf), 200)}`].map((what) => add.bind(now, ip, device, name, what)));
+    if (rows.length) await db.batch(rows);
     return json({});
   },
 
@@ -141,7 +181,7 @@ export default {
       await ready;
       return await route({
         db, body, id: Number(id), password, now: Date.now(),
-        ip: request.headers.get('cf-connecting-ip') ?? 'unbekannt', agent: request.headers.get('user-agent') ?? '',
+        ip: request.headers.get('cf-connecting-ip') ?? 'unbekannt', agent: request.headers.get('user-agent') ?? '', cf: request.cf,
       });
     } catch (error) {
       if (error instanceof Refusal) return json({ error: error.message }, error.status);

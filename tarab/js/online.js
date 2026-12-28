@@ -9,7 +9,8 @@ const LONGEST = 60; // Zeichen einer Beschriftung im LOG
 
 let server = false;
 let logging = false; // erst nach dem Start, denn vorher hat niemand den Hinweis gelesen
-let model;
+let device = {}; // Modell, System und Bildschirm, woran der Server das Gerät erkennt
+let details; // geht nur beim Öffnen und Wiederkommen mit
 let queue = [];
 let timer;
 
@@ -28,7 +29,10 @@ export async function connect() {
   try {
     await ask('GET', 'songs');
     server = true;
-    ({ model } = await navigator.userAgentData?.getHighEntropyValues?.(['model']) ?? {});
+    device.screen = `${screen.width}x${screen.height}@${devicePixelRatio}`;
+    if (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) device.model = 'iPad'; // iPads geben sich als Mac aus
+    const { model, platformVersion: version } = await navigator.userAgentData?.getHighEntropyValues?.(['model', 'platformVersion']) ?? {};
+    if (model) Object.assign(device, { model, version });
   } catch { /* kein Server oder kein Netz */ }
   return server;
 }
@@ -46,7 +50,9 @@ function send() {
   if (!queue.length) return;
   const events = queue.map(({ what, n, at }) => ({ what: n > 1 ? `${what} (${n}-mal)` : what, ago: Date.now() - at }));
   queue = [];
-  ask('POST', 'log', { name: myName(), model, events }, { keepalive: true }) // geht auch noch raus, wenn die App gerade schließt
+  const body = { name: myName(), device, details, events };
+  details = undefined;
+  ask('POST', 'log', body, { keepalive: true }) // geht auch noch raus, wenn die App gerade schließt
     .catch((error) => console.warn('LOG nicht angekommen:', error));
 }
 
@@ -60,10 +66,24 @@ export function log(what) {
 
 const labelOf = (el) => (el.getAttribute('aria-label') ?? el.querySelector('b')?.textContent ?? el.textContent).replace(/\s+/g, ' ').trim().slice(0, LONGEST);
 
+/** Was der Browser über das Gerät verrät, in einer Zeile. iPhones nennen weder Netz noch Speicher noch Akku. */
+async function readDetails() {
+  const { languages, hardwareConcurrency: cores, deviceMemory: memory, connection } = navigator;
+  const battery = await navigator.getBattery?.().catch(() => undefined);
+  details = [
+    `Bildschirm ${screen.width} × ${screen.height}`, `Sprache ${languages.join(', ')}`, `Zeitzone ${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
+    { wifi: 'WLAN', cellular: 'Mobilfunk' }[connection?.type], cores && `${cores} Kerne`, memory && `${memory} GB Speicher`,
+    battery && `Akku ${Math.round(battery.level * 100)} %`,
+    matchMedia('(display-mode: standalone)').matches ? 'vom Home-Bildschirm geöffnet' : 'im Browser geöffnet',
+    document.referrer && `kam von ${new URL(document.referrer).host}`,
+  ].filter(Boolean).join(' · ');
+}
+
 /** Beginnt das LOG: jeder Knopf außer den Tasten und Trommeln selbst. */
 export function startLog(playing) {
   if (!server || logging) return;
   logging = true;
+  readDetails();
   log('App geöffnet');
   document.addEventListener('click', ({ target }) => {
     const button = target.closest('button, a:not([href^="#"])'); // Seitenwechsel meldet die App selbst
@@ -72,5 +92,6 @@ export function startLog(playing) {
   document.addEventListener('visibilitychange', () => {
     log(document.hidden ? 'App verlassen' : 'Wieder in der App');
     if (document.hidden) send();
+    else readDetails();
   });
 }

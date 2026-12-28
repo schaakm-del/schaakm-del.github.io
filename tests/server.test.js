@@ -19,9 +19,10 @@ const wrap = (sqlite) => {
   return { prepare: (sql) => statement(sql), batch: async (list) => Promise.all(list.map((s) => s.all())) };
 };
 
-async function call(method, path, body, { ip = '1.2.3.4', origin = HOME, agent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) Version/26.1 Mobile/15E148 Safari/604.1', password = PASSWORD } = {}) {
+async function call(method, path, body, { ip = '1.2.3.4', origin = HOME, cf, agent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) Version/26.1 Mobile/15E148 Safari/604.1', password = PASSWORD } = {}) {
   const headers = { origin, 'cf-connecting-ip': ip, 'user-agent': agent };
-  const response = await server.default.fetch(new Request(`${HOME}/api/${path}`, { method, headers, body: body && JSON.stringify(body) }), { DB: db, LOG_PASSWORD: password });
+  const request = Object.assign(new Request(`${HOME}/api/${path}`, { method, headers, body: body && JSON.stringify(body) }), { cf });
+  const response = await server.default.fetch(request, { DB: db, LOG_PASSWORD: password });
   return { status: response.status, data: await response.json() };
 }
 
@@ -59,7 +60,7 @@ test('LOG: zeigt Name, Gerät, IP, Zeit und Aktion, aber nur mit Passwort', asyn
   await call('POST', 'log', { name: ' Ali\n<b> ', events: [{ what: 'App geöffnet', ago: 3000 }, { what: '' }, { what: 'Öffnet: Lernen', ago: -5 }] });
   const { data } = await call('POST', 'admin', { password: PASSWORD });
   assert.deepEqual(data.events.map(({ ip, device, name, what }) => [ip, device, name, what]), [
-    ['1.2.3.4', 'iPhone, Safari 26', 'Ali <b>', 'Öffnet: Lernen'], ['1.2.3.4', 'iPhone, Safari 26', 'Ali <b>', 'App geöffnet'],
+    ['1.2.3.4', 'iPhone, iOS 26.1, Safari 26', 'Ali <b>', 'Öffnet: Lernen'], ['1.2.3.4', 'iPhone, iOS 26.1, Safari 26', 'Ali <b>', 'App geöffnet'],
   ]);
   assert.ok(Math.abs(before - 3000 - data.events[1].at) < 1000);
   assert.deepEqual((await call('POST', 'admin', { password: 'falsch' })).data, { error: 'Falsches Passwort.' });
@@ -84,8 +85,25 @@ test('LOG: nach 30 Tagen ist ein Eintrag weg', async () => {
 
 test('deviceOf: nennt Gerät und Browser lesbar', () => {
   const { deviceOf } = server;
-  assert.equal(deviceOf('Mozilla/5.0 (Linux; Android 10; K) Chrome/140.0.0.0 Mobile Safari/537.36', 'SM-S921B'), 'SM-S921B, Chrome 140');
+  assert.equal(deviceOf('Mozilla/5.0 (Linux; Android 10; K) Chrome/140.0.0.0 Mobile Safari/537.36', { model: 'SM-S921B', version: '16.0.0' }), 'SM-S921B, Android 16, Chrome 140');
   assert.equal(deviceOf('Mozilla/5.0 (Linux; Android 10; K) SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36'), 'Android, Samsung Internet 28');
   assert.equal(deviceOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/26.0 Safari/605.1.15'), 'Mac, Safari 26');
   assert.equal(deviceOf(''), 'Unbekannt, Safari');
+  const iphone = (os, own) => `Mozilla/5.0 (iPhone; CPU iPhone OS ${os} like Mac OS X) AppleWebKit/605.1.15 ${own ? `Version/${own} ` : ''}Mobile/15E148`;
+  assert.equal(deviceOf(iphone('16_7', '16.6'), { screen: '375x667@2' }), 'iPhone 8 / SE 2 / SE 3, iOS 16.6, Safari 16');
+  assert.equal(deviceOf(iphone('18_6', '26.1'), { screen: '402x874@3' }), 'iPhone 16 Pro / 17 / 17 Pro, iOS 26.1, Safari 26');
+  assert.equal(deviceOf(iphone('18_6'), { screen: '420x912@3' }), 'iPhone Air, iOS 18 oder neuer, Safari');
+  assert.equal(deviceOf(iphone('18_6', '26.1'), { screen: 'constructor' }), 'iPhone, iOS 26.1, Safari 26');
+  assert.equal(deviceOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/26.0 Safari/605.1.15', { model: 'iPad' }), 'iPad, iOS 26.0, Safari 26');
+});
+
+test('LOG: beim Öffnen stehen Gerät und ungefährer Ort dabei, sonst nicht', async () => {
+  const cf = { city: 'Köln', region: 'Nordrhein-Westfalen', country: 'DE', postalCode: '50667', latitude: '50.93', longitude: '6.95', asOrganization: 'Beispielnetz' };
+  await call('POST', 'log', { details: 'Bildschirm 390 × 844\n· Sprache de', events: [{ what: 'App geöffnet' }] }, { cf });
+  await call('POST', 'log', { events: [{ what: 'Öffnet: Lernen' }] }, { cf });
+  await call('POST', 'log', { details: 'x', events: [{ what: 'App geöffnet' }] }); // ohne Angaben von Cloudflare
+  assert.deepEqual((await call('POST', 'admin', { password: PASSWORD })).data.events.map(({ what }) => what).reverse(), [
+    'App geöffnet', 'Gerät: Bildschirm 390 × 844 · Sprache de', 'Ort: 50667 Köln, Nordrhein-Westfalen, Deutschland · etwa 50.93, 6.95 · Anbieter Beispielnetz',
+    'Öffnet: Lernen', 'App geöffnet', 'Gerät: x', 'Ort: unbekannt',
+  ]);
 });
