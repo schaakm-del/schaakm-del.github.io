@@ -168,6 +168,7 @@
     <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Trommeln <span lang="ar">إيقاع</span></h2></header>
     <div class="chips" id="drum-chips" role="radiogroup" aria-label="Trommel"></div>
     <div class="stage"><i class="lights" aria-hidden="true"></i><img class="puppet" src="bilder/ernst.webp" alt=""></div>
+    <p class="hint">Gedrückt halten: Wirbel im Takt.</p>
     <div id="skin" class="touch"></div>
   </section>
 
@@ -199,12 +200,13 @@
     <div class="chips" id="fx-chips" role="radiogroup" aria-label="Klang der Stimme"></div>
     <div class="stage"><i class="lights" aria-hidden="true"></i><img class="puppet" src="bilder/ernst.webp" alt=""></div>
     <div class="mic-deck">
-      <button id="mic" aria-pressed="false" aria-label="Singen und aufnehmen"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="16" y="4" width="16" height="25" rx="8" fill="currentColor"/><path d="M9 21v2a15 15 0 0 0 30 0v-2M24 38v7M15 45h18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button>
+      <button id="mic" aria-pressed="false" aria-label="Singen und aufnehmen"><i id="mic-ring"></i><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="16" y="4" width="16" height="25" rx="8" fill="currentColor"/><path d="M9 21v2a15 15 0 0 0 30 0v-2M24 38v7M15 45h18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button>
       <div class="track-line" aria-hidden="true"><i id="mic-level"></i></div>
       <p id="sing-status" role="status"></p>
     </div>
     <div id="take" hidden>
       <b id="take-name"></b><button id="take-play">Anhören</button><button id="take-remove">Löschen</button><button id="take-done">Fertig</button>
+      <button id="take-double">Instrument mitspielen lassen</button>
       <label class="tempo"><span>Früher</span><input id="take-shift" type="range" min="-0.3" max="0.3" step="0.01" aria-label="Stimme im Takt verschieben"><span>Später</span></label>
     </div>
     <label class="tempo"><span>Echo</span><input id="echo" type="range" min="0" max="1" step="0.05"><output id="echo-out"></output></label>
@@ -246,7 +248,7 @@
     <p>Die App dort beginnt leer. Deinen Song nimmst du so mit: hier im Studio „Link teilen“ und kopieren, dort „Song-Link einfügen“. Stimme und eigene Klänge passen nicht in den Link, teile solche Songs vorher als Tondatei.</p>
     <button id="keep-close" class="big">Alles klar</button></dialog>
 
-  <dialog id="instruments"><h2>Instrumente</h2><p>Tippe eins an und hör rein.</p><div id="inst-families"></div><button id="inst-done" class="big">Damit spielen</button></dialog>
+  <dialog id="instruments"><h2>Instrumente</h2><p id="inst-text"></p><div id="inst-families"></div><button id="inst-done" class="big">Damit spielen</button></dialog>
 
   <dialog id="cut">
     <h2>Ausschnitt</h2>

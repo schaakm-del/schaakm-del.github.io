@@ -1,9 +1,13 @@
-// Trommeln: Der Klang hängt davon ab, wo man das Fell trifft. Läuft der Beat, leuchten die Zonen mit.
+// Trommeln: Der Klang hängt davon ab, wo man das Fell trifft; gehalten wird daraus ein Wirbel. Läuft der Beat, leuchten die Zonen mit.
+import { flutter } from '../held.js';
 import { HITS } from '../samples.js';
 import { $, chips } from './dom.js';
-import { still, tilt } from './motion.js';
+import { rise, still, tilt } from './motion.js';
 
 const C = 200;
+const HOLD = 220; // Millisekunden, nach denen aus dem Schlag ein Wirbel wird
+const ACCENT = .85; // Stärke der betonten Schläge im Wirbel
+const WOOL = ['#fdf1dc', '#eda43a', '#49b3a6', '#7f9be0']; // Farbe der aufsteigenden Knoten je Zone
 
 const at = (r, deg) => {
   const a = (deg - 90) * Math.PI / 180;
@@ -72,6 +76,7 @@ const LIGHT = `<defs><radialGradient id="drum-light" cx=".36" cy=".28" r=".8"><s
 
 export function initDrums(app) {
   const root = $('skin');
+  const stage = $('drums').querySelector('.stage');
   let zones; // Schlagzonen der gezeigten Trommel
   let drum;
 
@@ -106,19 +111,48 @@ export function initDrums(app) {
     root.append(dot);
   }
 
-  root.addEventListener('pointerdown', (e) => {
-    still(drum); // schnelle Wirbel treffen die ruhende Trommel, nicht die noch gekippte
-    const { hit } = document.elementFromPoint(e.clientX, e.clientY).dataset;
-    if (!hit) return;
-    app.studio.capture.hit(hit, .95);
+  /** Ein Fingerschlag dort, wo der Finger gerade ist. when = vorausgeplante Audio-Zeit, sonst sofort. */
+  function touch({ x, y }, { vel = .95, deg = 12, when } = {}) {
+    const hit = document.elementFromPoint(x, y)?.dataset.hit;
+    if (!hit) return false;
+    app.studio.capture.hit(hit, vel, when);
     const box = root.getBoundingClientRect();
-    const x = e.clientX - box.left - box.width / 2;
-    const y = e.clientY - box.top - box.height / 2;
+    const [dx, dy] = [x - box.left - box.width / 2, y - box.top - box.height / 2];
     const radius = Math.min(box.width, box.height) / 2;
     flash(hit);
-    ripple(x, y);
-    tilt(drum, x / radius, y / radius, 12);
+    tilt(drum, dx / radius, dy / radius, deg);
+    if (vel < ACCENT) return true; // die leise Hand im Wirbel bleibt ohne Bild, sonst wird es zu viel
+    ripple(dx, dy);
+    rise(stage, x - stage.getBoundingClientRect().left, WOOL[zones.findIndex(([id]) => id === hit)]);
+    return true;
+  }
+
+  // Zwei Hände im Wechsel, im Takt des Beats. Der Wirbel folgt dem Finger von Zone zu Zone
+  const roll = (finger) => flutter(app.ctx, app.studio, (when, odd) => touch(finger, { vel: odd ? ACCENT - .15 : ACCENT, deg: 5, when }));
+
+  const fingers = new Map(); // pointerId -> { x, y, timer, stop }
+  function lift(id) {
+    const finger = fingers.get(id);
+    fingers.delete(id);
+    clearTimeout(finger?.timer);
+    finger?.stop?.();
+  }
+  root.addEventListener('pointerdown', (e) => {
+    still(drum); // schnelle Wirbel treffen die ruhende Trommel, nicht die noch gekippte
+    const finger = { x: e.clientX, y: e.clientY };
+    if (e.button !== 0 || !touch(finger)) return;
+    root.setPointerCapture(e.pointerId);
+    finger.timer = setTimeout(() => { finger.stop = roll(finger); }, HOLD);
+    fingers.set(e.pointerId, finger);
   });
+  root.addEventListener('pointermove', (e) => {
+    const finger = fingers.get(e.pointerId);
+    if (finger) [finger.x, finger.y] = [e.clientX, e.clientY];
+  });
+  for (const type of ['pointerup', 'pointercancel']) root.addEventListener(type, (e) => lift(e.pointerId));
+  const rest = () => [...fingers.keys()].forEach(lift);
+  app.engine.addEventListener('silence', rest); // z. B. Aufnahme gestoppt
+
   root.addEventListener('keydown', (e) => {
     const { hit } = e.target.dataset;
     if (!hit || e.repeat || (e.key !== 'Enter' && e.key !== ' ')) return;
@@ -133,5 +167,5 @@ export function initDrums(app) {
 
   chips($('drum-chips'), Object.entries(DRUMS).map(([id, d]) => ({ id, name: d.name, ar: d.ar })), 'darbuka', render);
   render('darbuka');
-  return {};
+  return { hide: rest };
 }

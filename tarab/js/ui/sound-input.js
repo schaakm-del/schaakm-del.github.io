@@ -1,7 +1,10 @@
 // Töne hereinholen: Tondatei vom Handy lesen oder übers Mikrofon mithören. Gemeinsam für eigene Boards und den Lernmodus.
+import { findMelody } from '../melody.js';
 import { openMic, micProblem } from '../recorder.js';
 import { toMono } from '../own-boards.js';
 import { measureTake } from '../voice.js';
+import { openBusy } from './busy.js';
+import { $ } from './dom.js';
 
 const MAX_FILE = 40e6; // Byte
 const MAX_LENGTH = 20 * 60; // Sekunden; entpackt belegt Ton ein Vielfaches der Datei, 20 Minuten in Stereo sind schon rund 460 MB
@@ -47,6 +50,21 @@ async function decode(ctx, file) {
     return { samples: toMono(buffer), rate: buffer.sampleRate };
   } catch (cause) {
     throw new Error('Diese Datei kann dein Browser nicht abspielen. Nimm MP3, M4A oder WAV.', { cause });
+  }
+}
+
+/** Sucht im Wartefenster die Melodie und gibt sie an use({ notes, tune }) weiter. Ergebnis: das von use, nach Abbruch oder Fehler undefined. */
+export async function withMelody({ toast }, samples, rate, use) {
+  const { signal, progress } = openBusy('Die Melodie wird gesucht …');
+  try {
+    return await use(await findMelody(samples, rate, (share) => { signal.throwIfAborted(); progress(share); }));
+  } catch (error) {
+    if (signal.aborted) return undefined;
+    console.error('Notensuche gescheitert:', error);
+    toast('Das Suchen hat nicht geklappt. Prüf dein Internet und versuch es nochmal.');
+    return undefined;
+  } finally {
+    if (!signal.aborted) $('busy').close(); // abgebrochen ist es schon zu, und inzwischen kann ein anderes offen sein
   }
 }
 
