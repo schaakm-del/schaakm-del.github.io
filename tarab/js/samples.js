@@ -5,20 +5,20 @@
 export const FAMILIES = { keys: 'Tasten und Bass', wind: 'Bläser', pluck: 'Gezupft und geschlagen', bow: 'Gestrichen' };
 
 export const INSTRUMENTS = {
-  // gerechnet: Rohrblatt-Lead vom Bühnen-Keyboard, auch im Original elektronisch
-  org: { name: "Party-Keyboard", ar: "أورغ", family: 'keys', kind: 'sustain', gain: 1.25, reverb: 0.2, release: 0.09, zones: [
-    { file: 'orgel-g3.mp3', midi: 55.00, loop: [0.21913832, 1.21913832] },
-    { file: 'orgel-b3.mp3', midi: 59.00, loop: [0.21931973, 1.21931973] },
-    { file: 'orgel-ds4.mp3', midi: 62.99, loop: [0.21945578, 1.21945578] },
-    { file: 'orgel-g4.mp3', midi: 67.00, loop: [0.21943311, 1.21943311] },
-    { file: 'orgel-b4.mp3', midi: 71.01, loop: [0.21911565, 1.21911565] },
-    { file: 'orgel-ds5.mp3', midi: 75.00, loop: [0.21893424, 1.21893424] },
-    { file: 'orgel-g5.mp3', midi: 79.01, loop: [0.21920635, 1.21920635] },
-    { file: 'orgel-b5.mp3', midi: 83.01, loop: [0.21934240, 1.21934240] },
+  // gerechnet: Rohrblatt-Lead vom Bühnen-Keyboard, auch im Original elektronisch; zwei Rohre über einer Streicherlage, die den Ton rund macht
+  org: { name: "Party-Keyboard", ar: "أورغ", family: 'keys', kind: 'sustain', gain: 1.25, reverb: 0.2, echo: 0.2, release: 0.09, zones: [
+    { file: 'orgel-g3.mp3', midi: 54.99, loop: [0.27, 1.47] },
+    { file: 'orgel-b3.mp3', midi: 58.98, loop: [0.27, 1.47] },
+    { file: 'orgel-ds4.mp3', midi: 62.98, loop: [0.27, 1.47] },
+    { file: 'orgel-g4.mp3', midi: 66.99, loop: [0.27, 1.47] },
+    { file: 'orgel-b4.mp3', midi: 71.01, loop: [0.27, 1.47] },
+    { file: 'orgel-ds5.mp3', midi: 75.01, loop: [0.27, 1.47] },
+    { file: 'orgel-g5.mp3', midi: 79.00, loop: [0.27, 1.47] },
+    { file: 'orgel-b5.mp3', midi: 83.00, loop: [0.27, 1.47] },
   ] },
   // gerechnet: vier Bühnen-Keyboards zur Auswahl; alle Bewegung (Schwebung, Zittern, Rauschen) wiederholt sich genau mit der Schleife
   // zwei verstimmte Rohre mit schlagendem Blatt, rau und schwebend
-  orgMijwiz: { name: "Keyboard Mijwiz", ar: "أورغ مجوز", family: 'keys', kind: 'sustain', gain: 1.18, reverb: 0.24, release: 0.09, zones: [
+  orgMijwiz: { name: "Keyboard Mijwiz", ar: "أورغ مجوز", family: 'keys', kind: 'sustain', gain: 1.18, reverb: 0.24, echo: 0.18, release: 0.09, zones: [
     { file: 'keyboard-mijwiz-g3.mp3', midi: 54.97, loop: [0.27, 1.47] },
     { file: 'keyboard-mijwiz-b3.mp3', midi: 58.97, loop: [0.27, 1.47] },
     { file: 'keyboard-mijwiz-ds4.mp3', midi: 63.00, loop: [0.27, 1.47] },
@@ -29,7 +29,7 @@ export const INSTRUMENTS = {
     { file: 'keyboard-mijwiz-b5.mp3', midi: 82.98, loop: [0.27, 1.47] },
   ] },
   // ein scharfes Doppelrohrblatt, Obertöne blühen auf wie bei einer Trompete
-  orgZamr: { name: "Keyboard Zamr", ar: "أورغ زمر", family: 'keys', kind: 'sustain', gain: 1.26, reverb: 0.26, release: 0.09, zones: [
+  orgZamr: { name: "Keyboard Zamr", ar: "أورغ زمر", family: 'keys', kind: 'sustain', gain: 1.26, reverb: 0.26, echo: 0.18, release: 0.09, zones: [
     { file: 'keyboard-zamr-g3.mp3', midi: 54.99, loop: [0.27, 1.47] },
     { file: 'keyboard-zamr-b3.mp3', midi: 58.98, loop: [0.27, 1.47] },
     { file: 'keyboard-zamr-ds4.mp3', midi: 62.99, loop: [0.27, 1.47] },
@@ -40,7 +40,7 @@ export const INSTRUMENTS = {
     { file: 'keyboard-zamr-b5.mp3', midi: 82.99, loop: [0.27, 1.47] },
   ] },
   // Rohrblatt vorn, dahinter Synthie-Streicher und Orgel
-  orgStreicher: { name: "Keyboard Streicher", ar: "أورغ كمنجات", family: 'keys', kind: 'sustain', gain: 1.43, reverb: 0.3, release: 0.16, zones: [
+  orgStreicher: { name: "Keyboard Streicher", ar: "أورغ كمنجات", family: 'keys', kind: 'sustain', gain: 1.43, reverb: 0.3, echo: 0.18, release: 0.16, zones: [
     { file: 'keyboard-streicher-g3.mp3', midi: 54.99, loop: [0.34, 1.74] },
     { file: 'keyboard-streicher-b3.mp3', midi: 58.99, loop: [0.34, 1.74] },
     { file: 'keyboard-streicher-ds4.mp3', midi: 63.00, loop: [0.34, 1.74] },
@@ -51,7 +51,7 @@ export const INSTRUMENTS = {
     { file: 'keyboard-streicher-b5.mp3', midi: 82.98, loop: [0.34, 1.74] },
   ] },
   // drei verstimmte Säge- und Pulsstimmen, Tiefpass schnappt beim Anschlag zu
-  orgSynth: { name: "Keyboard Synth", ar: "أورغ سينث", family: 'keys', kind: 'sustain', gain: 1.28, reverb: 0.24, release: 0.08, zones: [
+  orgSynth: { name: "Keyboard Synth", ar: "أورغ سينث", family: 'keys', kind: 'sustain', gain: 1.28, reverb: 0.24, echo: 0.18, release: 0.08, zones: [
     { file: 'keyboard-synth-g3.mp3', midi: 54.99, loop: [0.27, 1.47] },
     { file: 'keyboard-synth-b3.mp3', midi: 58.99, loop: [0.27, 1.47] },
     { file: 'keyboard-synth-ds4.mp3', midi: 62.99, loop: [0.27, 1.47] },
@@ -61,8 +61,16 @@ export const INSTRUMENTS = {
     { file: 'keyboard-synth-g5.mp3', midi: 79.01, loop: [0.27, 1.47] },
     { file: 'keyboard-synth-b5.mp3', midi: 82.99, loop: [0.27, 1.47] },
   ] },
+  // gerechnet: weiche Streicher-Orgel für liegende Akkorde, füllt die Mitte zwischen Bass und Melodie
+  orgFlaeche: { name: "Keyboard Fläche", ar: "أورغ خلفية", family: 'keys', kind: 'sustain', gain: 1.0, reverb: 0.3, release: 0.25, zones: [
+    { file: 'flaeche-g2.mp3', midi: 43.06, loop: [0.27, 1.47] },
+    { file: 'flaeche-ds3.mp3', midi: 51.03, loop: [0.27, 1.47] },
+    { file: 'flaeche-b3.mp3', midi: 58.98, loop: [0.27, 1.47] },
+    { file: 'flaeche-g4.mp3', midi: 66.99, loop: [0.27, 1.47] },
+    { file: 'flaeche-ds5.mp3', midi: 75.01, loop: [0.27, 1.47] },
+  ] },
   // aus einer Zurna-Aufnahme in Teiltöne zerlegt und neu gestimmt, zwei Takes leicht verstimmt wie im Rohrpaar
-  mijwiz: { name: "Zurna", ar: "زرنا", family: 'wind', kind: 'sustain', gain: 1.25, reverb: 0.24, release: 0.09, zones: [
+  mijwiz: { name: "Zurna", ar: "زرنا", family: 'wind', kind: 'sustain', gain: 1.25, reverb: 0.24, echo: 0.18, release: 0.09, zones: [
     { file: 'zurna-gs3.mp3', midi: 56.06, loop: [0.26780045, 1.38780045] },
     { file: 'zurna-b3.mp3', midi: 59.05, loop: [0.26804989, 1.38804989] },
     { file: 'zurna-ds4.mp3', midi: 62.99, loop: [0.26705215, 1.38705215] },
@@ -177,14 +185,14 @@ export const INSTRUMENTS = {
     { file: 'cello-fs4.mp3', midi: 66.00, loop: [0.74000000, 1.98875283] },
     { file: 'cello-c5.mp3', midi: 72.00, loop: [0.60000000, 1.86716553] },
   ] },
-  // gerechnet: elektronischer Bass
-  bass: { name: "Bass", ar: "باص", family: 'keys', kind: 'sustain', gain: 1.0, reverb: 0.04, release: 0.1, zones: [
-    { file: 'synthbass-e1.mp3', midi: 28.02, loop: [0.44965986, 1.24965986] },
-    { file: 'synthbass-a1.mp3', midi: 33.00, loop: [0.44965986, 1.24965986] },
-    { file: 'synthbass-d2.mp3', midi: 38.08, loop: [0.44965986, 1.24965986] },
-    { file: 'synthbass-g2.mp3', midi: 42.91, loop: [0.44968254, 1.24968254] },
-    { file: 'synthbass-c3.mp3', midi: 48.06, loop: [0.44965986, 1.24965986] },
-    { file: 'synthbass-f3.mp3', midi: 53.04, loop: [0.44965986, 1.24965986] },
+  // gerechnet: elektronischer Bass mit Unteroktave; die Obertöne tragen ihn auf Handylautsprechern
+  bass: { name: "Bass", ar: "باص", family: 'keys', kind: 'sustain', gain: 0.62, reverb: 0.04, release: 0.1, zones: [
+    { file: 'synthbass-e1.mp3', midi: 27.49, loop: [0.45, 1.25] },
+    { file: 'synthbass-a1.mp3', midi: 33.00, loop: [0.45, 1.25] },
+    { file: 'synthbass-d2.mp3', midi: 37.78, loop: [0.45, 1.25] },
+    { file: 'synthbass-g2.mp3', midi: 42.91, loop: [0.45, 1.25] },
+    { file: 'synthbass-c3.mp3', midi: 47.89, loop: [0.45, 1.25] },
+    { file: 'synthbass-f3.mp3', midi: 53.04, loop: [0.45, 1.25] },
   ] },
 };
 
@@ -200,9 +208,10 @@ export const HITS = {
   sagatClosed: { name: "Sagat zu", ar: "صاجات مغلقة", gain: 0.426, reverb: 0.18, files: ['sagat-closed-1.mp3', 'sagat-closed-2.mp3', 'sagat-closed-3.mp3'] },
   tabl: { name: "Tabl", ar: "طبل", gain: 0.877, reverb: 0.14, files: ['tabl-1.mp3', 'tabl-2.mp3'] },
   clap: { name: "Klatschen", ar: "تصفيق", gain: 1.035, reverb: 0.22, files: ['clap-1.mp3', 'clap-2.mp3', 'clap-3.mp3', 'clap-4.mp3'] },
-  kick: { name: "Kick", ar: "كيك", gain: 0.6, reverb: 0.02, files: ['bass-1.mp3', 'bass-2.mp3'] },
-  snare: { name: "Snare", ar: "سنير", gain: 1.5, reverb: 0.12, files: ['snare-1.mp3', 'snare-2.mp3'] },
-  hihat: { name: "Hi-Hat", ar: "هاي هات", gain: 1, reverb: 0.06, files: ['hihat-1.mp3', 'hihat-2.mp3'] },
+  // gerechnet: Drumcomputer. soft = eigene Klänge für leise Schläge
+  kick: { name: "Kick", ar: "كيك", gain: 0.6, reverb: 0.02, files: ['kick-1.mp3', 'kick-2.mp3'] },
+  snare: { name: "Snare", ar: "سنير", gain: 0.5, reverb: 0.12, files: ['snare-1.mp3', 'snare-2.mp3'], soft: ['snare-leise-1.mp3', 'snare-leise-2.mp3'] },
+  hihat: { name: "Hi-Hat", ar: "هاي هات", gain: 0.62, reverb: 0.06, files: ['hihat-1.mp3', 'hihat-2.mp3'], soft: ['shaker-1.mp3', 'shaker-2.mp3'] },
   tablTek: { name: "Tabl Tek", ar: "طبل تَك", gain: 1.58, reverb: 0.14, files: ['tabl-tek-1.mp3', 'tabl-tek-2.mp3', 'tabl-tek-3.mp3'] },
   dafDum: { name: "Daf Dum", ar: "دف دُم", gain: 1.25, reverb: 0.14, files: ['daf-dum-1.mp3', 'daf-dum-2.mp3'] },
   dafTek: { name: "Daf Tek", ar: "دف تَك", gain: 1.1, reverb: 0.16, files: ['daf-tek-1.mp3', 'daf-tek-2.mp3'] },
@@ -240,7 +249,7 @@ export const CREDITS = [
   { title: "Bouzouki (Buzuq)", author: "JustMog", url: "https://freesound.org/people/JustMog/packs/31055/", license: "CC0" },
   { title: "India Santoor (Santur, je Saite gefiltert und gestimmt)", author: "batchku", url: "https://freesound.org/people/batchku/packs/581/", license: "CC0" },
   { title: "bigcat cello (Cello)", author: "Karoryfer Samples, gespielt von Kamila Borowiak", url: "https://github.com/sfzinstruments/karoryfer-bigcat.cello", license: "CC0" },
-  { title: "Versilian Community Sample Library (Snare, Hi-Hat, Wirbel)", author: "Versilian Studios", url: "https://github.com/sgossner/VCSL", license: "CC0" },
+  { title: "Versilian Community Sample Library (Wirbel)", author: "Versilian Studios", url: "https://github.com/sgossner/VCSL", license: "CC0" },
   { title: "Hey, Männergruppe auf einer Hochzeit (Hey!)", author: "khenshom", url: "https://freesound.org/people/khenshom/sounds/527740/", license: "CC0" },
   { title: "whistle lips press loud calling (Pfiff)", author: "jerry.berumen", url: "https://freesound.org/people/jerry.berumen/sounds/769485/", license: "CC BY 4.0" },
   { title: "crowd partying cheering applause all around.flac (Jubel)", author: "kyles", url: "https://freesound.org/people/kyles/sounds/637468/", license: "CC0" },

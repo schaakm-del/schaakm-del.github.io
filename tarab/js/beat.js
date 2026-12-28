@@ -1,20 +1,20 @@
 // Beat-Maschine: plant Schläge kurz im Voraus auf der Audio-Uhr, damit sie auch bei ruckelnder Oberfläche sitzen.
 
-import { MAQAMAT, RHYTHMS, TRACKS, chord, parseTrack, scaleNote } from './theory.js';
+import { MAQAMAT, RHYTHMS, TRACKS, chord, levelAt, parseTrack, scaleNote } from './theory.js';
 
 const LOOKAHEAD = 0.14; // Sekunden
 const TICK = 25; // Millisekunden
-const SWING = 0.05; // Anteil eines Schritts, um den die kleinen Zwischenschläge später kommen
 const BACKING = 0.42; // Stärke der Streicher: füllen, ohne die Melodie zu verdecken
 const NEXT_LEVEL = { 0: 1, 1: 0.5, 0.5: 0 };
 
 const jitter = (range) => (Math.random() * 2 - 1) * range;
 
-/** Wie ein Schlag sitzt: late = Verspätung in Schritten, vel = Stärke. Die Eins ist betont. */
-export const feel = (level, step, perBeat) => ({
-  late: perBeat === 4 && step % 2 ? SWING : 0,
-  vel: (level === 1 ? 0.88 : 0.5) + (step === 0 ? 0.06 : 0),
-});
+/** Die Anschläge eines Schritts: late = Verspätung in Schritten, vel = Stärke. Die Eins ist betont, ein Wirbel (Stufe 2) schlägt doppelt. */
+export function strokes(level, step) {
+  if (!level) return [];
+  if (level === 2) return [{ late: 0, vel: 0.82 }, { late: 0.5, vel: 0.74 }];
+  return [{ late: 0, vel: (level === 1 ? 0.88 : 0.5) + (step === 0 ? 0.06 : 0) }];
+}
 
 export class Beat extends EventTarget {
   #engine;
@@ -42,6 +42,7 @@ export class Beat extends EventTarget {
     this.rhythmId = id;
     this.steps = rhythm.steps;
     this.perBeat = rhythm.perBeat;
+    this.fills = rhythm.fills; // Übergänge; ein selbst geknüpfter Beat spielt nur, was zu sehen ist
     this.bpm = rhythm.bpm;
     this.tracks = Object.fromEntries(TRACKS.map((t) => [t, parseTrack(rhythm.tracks[t] ?? '.'.repeat(rhythm.steps))]));
     this.#nextStep = 0; // ein neuer Rhythmus beginnt immer auf der Eins
@@ -51,13 +52,13 @@ export class Beat extends EventTarget {
   /** aus -> laut -> leise -> aus */
   toggle(track, step) {
     this.tracks[track][step] = NEXT_LEVEL[this.tracks[track][step]];
-    this.rhythmId = null; // ab jetzt ein eigener Beat
+    this.rhythmId = this.fills = null; // ab jetzt ein eigener Beat
     this.#changed();
   }
 
   clear() {
     for (const track of TRACKS) this.tracks[track].fill(0);
-    this.rhythmId = null;
+    this.rhythmId = this.fills = null;
     this.#changed();
   }
 
@@ -105,19 +106,19 @@ export class Beat extends EventTarget {
     // Nach einer Zwangspause (z. B. gesperrtes Handy) nicht alles Verpasste auf einmal nachholen
     if (this.#nextTime < this.#now - 0.2) this.#nextTime = this.#now + 0.06;
     while (this.#nextTime < this.#now + LOOKAHEAD) {
-      this.#playStep(this.#nextStep % this.steps, this.#nextTime);
+      this.#playStep(this.#nextStep % this.steps, Math.floor(this.#nextStep / this.steps), this.#nextTime);
       this.#nextStep += 1;
       this.#nextTime += this.stepDuration;
     }
   }
 
-  #playStep(step, gridTime) {
+  #playStep(step, bar, gridTime) {
     for (const id of TRACKS) {
-      const level = this.tracks[id][step];
-      if (!level) continue;
-      const { late, vel } = feel(level, step, this.perBeat);
-      const when = Math.max(this.#now, gridTime + late * this.stepDuration + jitter(0.0025));
-      this.#hit(this.event(id, level, Math.min(1, vel + jitter(0.05))), when);
+      const level = levelAt(this.tracks, this.fills, id, bar, step);
+      for (const { late, vel } of strokes(level, step)) {
+        const when = Math.max(this.#now, gridTime + late * this.stepDuration + jitter(0.0025));
+        this.#hit(this.event(id, level, Math.min(1, vel + jitter(0.05)), id === 'bass' ? this.#bassLength(step) : undefined), when);
+      }
     }
     // Alle zwei Schläge neu gestrichen: So bleibt der Puls spürbar, und eine neue Tonleiter kommt schnell an
     const span = 2 * this.perBeat;
@@ -139,14 +140,22 @@ export class Beat extends EventTarget {
     this.dispatchEvent(new CustomEvent('hit', { detail: { event, when } }));
   }
 
-  /** Was ein Schlag der Spur id spielt. Der Bass nimmt laut den Grundton, leise die Quinte darunter. */
-  event(id, level, vel) {
+  /** Was ein Schlag der Spur id spielt. Der Bass nimmt laut den Grundton, leise die Quinte darunter; steps = Länge in Schritten. */
+  event(id, level, vel, steps = 2) {
     if (id !== 'bass') return { type: 'hit', id, vel };
     const midi = scaleNote(this.maqam, level === 1 ? 0 : -3) - 24;
-    return { type: 'note', inst: 'bass', midi, dur: this.stepDuration * 1.7, vel: Math.max(0.75, vel), glides: [] };
+    return { type: 'note', inst: 'bass', midi, dur: this.stepDuration * (steps - 0.3), vel: Math.max(0.75, vel), glides: [] };
+  }
+
+  /** Der Bass klingt bis zu seinem nächsten Ton, höchstens ein Viertel lang. */
+  #bassLength(step) {
+    let steps = 1;
+    while (steps < this.perBeat && !this.tracks.bass[(step + steps) % this.steps]) steps++;
+    return steps;
   }
 
   #changed() {
+    this.#engine.tempo = this.bpm;
     this.dispatchEvent(new Event('change'));
   }
 }

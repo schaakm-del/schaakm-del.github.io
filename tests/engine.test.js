@@ -24,10 +24,10 @@ class FakeContext {
   sources = [];
   constructor() {
     const made = () => ({
-      gain: new FakeParam(), pan: new FakeParam(), frequency: new FakeParam(), Q: new FakeParam(), detune: new FakeParam(), playbackRate: new FakeParam(),
+      gain: new FakeParam(), delayTime: new FakeParam(), pan: new FakeParam(), frequency: new FakeParam(), Q: new FakeParam(), detune: new FakeParam(), playbackRate: new FakeParam(),
       threshold: new FakeParam(), knee: new FakeParam(), ratio: new FakeParam(), attack: new FakeParam(), release: new FakeParam(), connect() {}, disconnect() {},
     });
-    for (const type of ['Gain', 'Analyser', 'BiquadFilter', 'DynamicsCompressor', 'Convolver', 'WaveShaper', 'StereoPanner', 'Oscillator', 'BufferSource']) {
+    for (const type of ['Gain', 'Analyser', 'BiquadFilter', 'Delay', 'DynamicsCompressor', 'Convolver', 'WaveShaper', 'StereoPanner', 'Oscillator', 'BufferSource']) {
       this[`create${type}`] = () => {
         const node = { ...made(), start(at) { node.from = at; }, stop(at) { node.to = at; } };
         if (type === 'BufferSource') this.sources.push(node);
@@ -43,7 +43,7 @@ class FakeContext {
 
 const setup = () => {
   const ctx = new FakeContext();
-  const files = [...Object.values(INSTRUMENTS).flatMap((i) => i.zones.map((z) => z.file)), ...Object.values(HITS).flatMap((h) => h.files)];
+  const files = [...Object.values(INSTRUMENTS).flatMap((i) => i.zones.map((z) => z.file)), ...Object.values(HITS).flatMap((h) => [...h.files, ...h.soft ?? []])];
   const sounds = new Map(files.map((file) => [file, { buffer: ctx.createBuffer(1, 200, 100), onset: 0 }])); // jeder Klang dauert zwei Sekunden
   return { ctx, engine: new Engine(ctx, sounds) };
 };
@@ -58,6 +58,25 @@ test('Viele Schläge auf einmal: die Zahl der Stimmen bleibt begrenzt', () => {
   const { ctx, engine } = setup();
   for (let i = 0; i < 900; i++) engine.hit('tek', i / 300); // dichter, als eine Stimme ausblenden kann
   for (const at of [1, 2, 2.9]) assert.ok(sounding(ctx, at) <= 60, `${sounding(ctx, at)} Stimmen bei ${at} s`);
+});
+
+test('Leise Schläge nehmen die leisen Aufnahmen, laute die lauten', () => {
+  const { ctx, engine } = setup();
+  const { files, soft } = HITS.hihat;
+  engine.hit('hihat', 0, 0.9);
+  engine.hit('hihat', 0, 0.5);
+  const [loud, quiet] = ctx.sources.map((s) => [...engine.sounds].find(([, sound]) => sound.buffer === s.buffer)[0]);
+  assert.ok(files.includes(loud) && soft.includes(quiet), `${loud}, ${quiet}`);
+});
+
+test('Echo: folgt dem Tempo im Abstand einer punktierten Achtel', () => {
+  const { ctx, engine } = setup();
+  const times = new Set();
+  FakeParam.prototype.setValueAtTime = (value) => times.add(value);
+  engine.tempo = 90;
+  FakeParam.prototype.setValueAtTime = () => {};
+  assert.deepEqual([...times], [0.5]);
+  assert.equal(ctx.sources.length, 0);
 });
 
 test('Gehaltene Töne überstehen einen Trommelwirbel, ob live gespielt oder aus einer Spur', () => {

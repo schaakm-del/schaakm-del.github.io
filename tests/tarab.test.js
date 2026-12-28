@@ -88,6 +88,11 @@ test('Rhythmen: Länge passt, nur bekannte Spuren, Grundgerüst stimmt', () => {
       assert.match(pattern, new RegExp(`^[xo.]{${r.steps}}$`), `${r.id}: ${track}`);
     }
   }
+  for (const { id, steps, fills = [] } of RHYTHMS) {
+    for (const fill of fills) {
+      for (const [track, pattern] of Object.entries(fill.tracks)) assert.match(pattern, new RegExp(`^[-xor.]{${steps}}$`), `${id}: Übergang ${track}`);
+    }
+  }
   const skeleton = (id) => {
     const { dum, tek } = rhythm(id).tracks;
     return Array.from(dum, (d, i) => (d === 'x' ? 'D' : tek[i] === 'x' ? 'T' : '-')).join('');
@@ -146,6 +151,29 @@ test('Beat: der Bass folgt der Tonleiter und kommt mit in die Aufnahme', (t) => 
   const [first] = studio.tracks[0].events.filter((e) => e.type === 'note');
   assert.equal(first.inst, 'bass');
   assert.equal(first.midi, 36);
+});
+
+test('Beat: Übergänge kommen im vierten und achten Takt, ein eigenes Muster bleibt ohne', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  /** Schläge der Spur id je Takt, acht Takte lang. */
+  const perBar = (id) => {
+    const start = engine.ctx.currentTime + 0.05;
+    const from = engine.calls.length;
+    beat.start();
+    for (let ms = 0; ms < 16000; ms += 25) {
+      engine.ctx.currentTime += 0.025;
+      t.mock.timers.tick(25);
+    }
+    beat.stop();
+    const bars = Array(8).fill(0);
+    for (const [type, name, when] of engine.calls.slice(from)) if (type === 'hit' && name === id && when < start + 16) bars[Math.floor((when - start) / 2)] += 1;
+    return bars;
+  };
+  beat.setRhythm('party');
+  beat.setBpm(120); // ein Takt = 2 s
+  assert.deepEqual(perBar('tek'), [4, 4, 4, 7, 4, 4, 4, 10]);
+  beat.toggle('riqJingle', 0);
+  assert.deepEqual(perBar('tek'), Array(8).fill(4));
 });
 
 test('Beat: plant voraus, bleibt im Takt und holt nach einer Pause nichts nach', (t) => {

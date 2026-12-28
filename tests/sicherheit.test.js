@@ -109,7 +109,7 @@ const SONG = [
 /** Echte Engine ohne Ton, damit auch das Nachschlagen im Klangverzeichnis geprüft wird. */
 globalThis.AudioParam = class {};
 const DRUM = { buffer: { duration: 1.5 }, onset: 0 };
-const audioNode = () => ({ connect() {}, gain: {} });
+const audioNode = () => ({ connect() {}, gain: {}, delayTime: { setValueAtTime() {} } });
 class QuietEngine extends Engine {
   constructor() {
     super({
@@ -118,7 +118,7 @@ class QuietEngine extends Engine {
         if (!(length > 0 && rate >= 3000 && rate <= 768000)) throw new RangeError('wie im Browser');
         return { duration: length / rate, getChannelData: () => new Float32Array(length), copyToChannel() {} };
       },
-      ...Object.fromEntries(['Analyser', 'WaveShaper', 'Gain', 'DynamicsCompressor', 'BiquadFilter', 'Convolver'].map((type) => [`create${type}`, audioNode])),
+      ...Object.fromEntries(['Analyser', 'WaveShaper', 'Gain', 'DynamicsCompressor', 'BiquadFilter', 'Convolver', 'Delay', 'StereoPanner'].map((type) => [`create${type}`, audioNode])),
     }, Object.assign(new Map([['dum-1.mp3', DRUM], ['zaghrouta.mp3', { buffer: { duration: 2.5 }, onset: 0.1 }]]), { need: async () => {} }));
   }
   play(event) {

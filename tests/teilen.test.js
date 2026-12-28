@@ -146,7 +146,7 @@ test('Link: unbekannte Instrumente werden übersprungen, der Rest erklingt', asy
   await assert.rejects(unpackSong(song([1, 1, 2])), DAMAGED);
 });
 
-test('Vorlagen: volle Takte, gemeinsamer Schluss, 16 bis 30 Sekunden, gültige Spuren in der Lage der Instrumente', async () => {
+test('Vorlagen: volle Takte, gemeinsamer Schluss, 16 Sekunden bis zwei Minuten, gültige Spuren in der Lage der Instrumente', async () => {
   assert.equal(new Set(TEMPLATES.map((t) => t.id)).size, TEMPLATES.length);
   for (const template of TEMPLATES) {
     for (const { inst, name, form, octave, volume, ...motifs } of template.lines) {
@@ -161,7 +161,7 @@ test('Vorlagen: volle Takte, gemeinsamer Schluss, 16 bis 30 Sekunden, gültige S
     }
     const { tracks, maqam, rhythm } = buildTemplate(template);
     const last = (template.beat.length * 8 * 60) / rhythm.bpm;
-    assert.ok(last >= 16 && last + 2 <= 30, `${template.id}: ${last} s`);
+    assert.ok(last >= 16 && last <= 120, `${template.id}: ${last} s`);
     assert.equal(maqam.id, template.maqam);
     for (const [i, t] of tracks.entries()) {
       assert.ok(isTrack({ id: i, muted: false, volume: 1, ...t }), `${template.id}: ${t.name}`);
@@ -171,7 +171,7 @@ test('Vorlagen: volle Takte, gemeinsamer Schluss, 16 bis 30 Sekunden, gültige S
       }
     }
     const { fragment, missing } = await packSong(tracks.map((t) => ({ muted: false, volume: 1, ...t })), maqam);
-    assert.ok(fragment.length < 1500 && !missing.length, `${template.id}: ${fragment.length} Zeichen`); // nur Klänge, die jede App kennt
+    assert.ok(fragment.length < 4000 && !missing.length, `${template.id}: ${fragment.length} Zeichen`); // nur Klänge, die jede App kennt
   }
 });
 
