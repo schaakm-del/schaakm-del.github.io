@@ -236,6 +236,7 @@ export class Studio extends EventTarget {
     const lead = Math.round(LEAD_IN * EXPORT_RATE); // Vorlauf: Kompressoren schwingen erst ein, sonst wäre der erste Schlag zu leise
     const ctx = new OfflineAudioContext(2, Math.ceil(lead + seconds * EXPORT_RATE), EXPORT_RATE);
     const engine = new this.#engine.constructor(ctx, this.#engine.sounds);
+    engine.tempo = this.#bpm;
     // Häppchenweise einplanen: Tausende wartende Stimmen auf einmal würden das Rechnen am Handy stark bremsen
     let next = 0;
     const scheduleUntil = (time) => {
@@ -264,7 +265,7 @@ export class Studio extends EventTarget {
     signal?.throwIfAborted();
     const channels = [0, 1].map((c) => buffer.getChannelData(c).subarray(lead));
     const peak = peakOf(channels);
-    const gain = peak ? Math.min(2, 0.92 / peak) : 1; // auf gut hörbare Lautstärke bringen
+    const gain = peak ? Math.min(2, 0.86 / peak) : 1; // auf gut hörbare Lautstärke bringen; der Rest ist Luft für Spitzen zwischen den Proben
     const wav = encodeWav(channels, EXPORT_RATE, gain);
     onProgress(1);
     return new Blob([wav], { type: 'audio/wav' });
@@ -274,6 +275,11 @@ export class Studio extends EventTarget {
 
   get #now() {
     return this.#engine.ctx.currentTime;
+  }
+
+  /** Tempo des Songs, sonst des Beats. */
+  get #bpm() {
+    return this.#tracks.find((track) => track.grid)?.grid.bpm ?? this.#beat.bpm;
   }
 
   /** Songzeit eines Tastendrucks. Wer zu Gehörtem spielt, hört es um die Ausgabeverzögerung später; das wird abgezogen. */
@@ -312,6 +318,7 @@ export class Studio extends EventTarget {
 
   #run() {
     this.#origin = this.#now + LEAD_IN;
+    this.#engine.tempo = this.#bpm;
     this.#queue = this.#entries();
     this.#cursor = 0;
     this.#timer = setInterval(() => this.#tick(), TICK);

@@ -1,21 +1,63 @@
-// Vorlagen: kurze Anfänge zum Weiterbauen im Studio. Alle Läufe sind für diese App geschrieben, nichts ist nachgespielt.
+// Vorlagen: ganze Partylieder und kurze Anfänge zum Weiterbauen im Studio. Alle Läufe sind für diese App geschrieben, nichts ist nachgespielt.
 
 import { HITS, INSTRUMENTS } from './samples.js';
-import { MAQAMAT, RHYTHMS, parseTrack, scaleNote } from './theory.js';
-import { feel } from './beat.js';
+import { MAQAMAT, RHYTHMS, levelAt, parseTrack, scaleNote } from './theory.js';
+import { strokes } from './beat.js';
 
 const SECTION = 8; // Schläge je Buchstabe in form, also zwei Takte
 const HANDS = ['dum', 'tek', 'ka']; // Trommeln, die der Beat bei „h“ allein spielt
+const TICKING = ['hihat', 'ka']; // was in der leeren Hälfte von „b“ weiterläuft
+const FILLS = { y: 3, f: 7 }; // welcher Takt eines Bogens am Ende des Abschnitts steht, siehe Übergänge in theory.js
 const SLIDES = { '<': -1, '>': 1 }; // angeschliffen von der Stufe darunter oder darüber
+const TRILL = 0.125; // Schläge je Ton eines Trillers
+
+// Das Keyboard-Solo der Hochzeits-Dabke; Zurna und Keyboard spielen es gemeinsam
+const SOLO = {
+  G: '<4/.75 3/.25 ~4/.5 5 4/.25 3 2 3 ~2/1 | 3/.25 2 1 2 1/.5 0 >0/1 ./.5 -1/.5',
+  H: '<7/.5 7/.25 8 7 6 5 6 ~7/1 ~5/1 | 6/.25 5 4 5 4 3 2 3 ~4/1 4/.25 3 2 1',
+  I: '0/.25 0 1 0 2 2 3 2 4 4 5 4 3 2 1 2 | 3 3 4 3 2 2 3 2 1 2 1 0 >0/1',
+  J: '*4/2 5/.25 4 3 4 5 6 5 4 | 3/.5 ~4/.5 3/.25 2 1 2 >1/.5 >0/1.5',
+};
 
 /*
- * form: ein Zeichen je Abschnitt, „-“ = Pause. Beim Beat h = nur Handtrommeln, x = alle.
- * Läufe: „Stufe/Schläge“ in Stufen des Maqams, ohne Länge gilt die vorige; „.“ = Pause, „0+4“ = Zusammenklang, „|“ = Taktstrich.
+ * form: ein Zeichen je Abschnitt, „-“ = Pause. Beim Beat h = nur Handtrommeln, x = alle, y = am Ende ein kleiner, f = ein großer
+ * Übergang, b = Wechselspiel (ein Takt voll, einer fast leer), r = ein Wirbel schwillt an.
+ * Läufe: „Stufe/Schläge“ in Stufen des Maqams, ohne Länge gilt die vorige; „.“ = Pause, „0+4“ = Zusammenklang, „|“ = Taktstrich,
+ * „~4“ = kurz zur nächsten Stufe und zurück, „*4“ = Triller mit ihr.
  * Statt einer Stufe geht auch ein Schlag aus HITS oder ein Ruf aus CLIPS. octave verschiebt in die Lage des Instruments.
  */
 export const TEMPLATES = [
   {
-    id: 'dabke', name: 'Dabke-Party', ar: 'حفلة دبكة', maqam: 'bayati', rhythm: 'party', beat: 'hxxxxx',
+    // Aufbau wie ein Lied vom Hochzeitskeyboard: Wirbel, freies Vorspiel, Wechselspiel, Strophe, Keyboard allein, Strophe, Finale
+    id: 'schwer', name: 'Hochzeits-Dabke', ar: 'دبكة العرس', maqam: 'bayati', rhythm: 'schwer', beat: 'r-rbbxyxfbxyxfxyxfyf',
+    lines: [
+      { inst: 'bass', octave: -2, form: '-DDCC--ABCABABABABAB', volume: 0.6,
+        A: '0/1 ./.5 0/.5 0/1 -3/.5 -1 | 0/1 ./.5 0/.5 -1/1 -3/.5 -1',
+        B: '3/1 ./.5 3/.5 3/1 2/.5 1 | 0/1 ./.5 0/.5 0/1 -3/.5 -1',
+        C: '0/1 ./.5 0/.5 0/1 ./1 | ./4',
+        D: '0/8' },
+      { inst: 'org', volume: 0.75, form: '-ABCDEFEFCGHIJEFEFGJ',
+        A: '<4/2 5/.25 4 3 4 ~3/1 | 2/.25 3 2 1 >0/3',
+        B: '<7/1.5 6/.25 7 8 7 6 5 ~4/1 | 5/.25 4 3 2 3 2 1 2 *0/2',
+        C: './4 | 0/.25 1 2 3 4 3 2 1 2 3 2 1 >0/1',
+        D: './4 | 4/.25 4 5 4 3 3 4 3 2 1 2 1 >0/1',
+        E: './4 | ./2 4/.25 5 4 3 2 3 ~2/.5',
+        F: './4 | ./2 3/.25 2 1 2 1 0 >0/.5',
+        ...SOLO },
+      { inst: 'mijwiz', form: '----------GHIJ----GJ', volume: 0.35, ...SOLO },
+      { name: 'Gesangslinie', inst: 'violin', form: '-----ABAB-----ABAB--', volume: 1,
+        A: '0/.5 2 3/.75 2/.25 ~3/1 2/.5 1 | 2/.25 1 0 1 >0/1 ./2',
+        B: '<4/1 4/.5 5 ~4/1 3/.5 2 | 3/.25 2 1 2 >0/1 ./2' },
+      { inst: 'orgFlaeche', octave: -1, form: '-CCDDABABDABABABABAB', volume: 0.6,
+        A: '0+4+7+9/4 | 0+4+7+9/2 -1+3+6+10/2',
+        B: '-4+3+5+7/4 | 0+4+7+9/4',
+        C: '0+4+7+9/8',
+        D: '0+4+7/2 ./2 | ./4' },
+      { name: 'Rufe', form: 'A--B-----B---C---A-B', volume: 0.7, A: 'jubel/8', B: './3 ruf/1 ./2 pfiff/2', C: './3 ruf/1 ./4' },
+    ],
+  },
+  {
+    id: 'dabke', name: 'Dabke-Party', ar: 'حفلة دبكة', maqam: 'bayati', rhythm: 'party', beat: 'hxyxyf',
     lines: [
       { inst: 'bass', octave: -2, form: '-AAAAA', volume: 0.8, A: '0/.75 0 -3/.5 0/.75 0 -3/.5 | -1/.75 -1 -3/.5 0/.75 0 0/.5' },
       { inst: 'org', form: 'AA-BAB',
@@ -27,7 +69,7 @@ export const TEMPLATES = [
     ],
   },
   {
-    id: 'hochzeit', name: 'Hochzeit', ar: 'عرس', maqam: 'ajam', rhythm: 'malfuf', beat: 'xxxxxx',
+    id: 'hochzeit', name: 'Hochzeit', ar: 'عرس', maqam: 'ajam', rhythm: 'malfuf', beat: 'xxyxxf',
     lines: [
       { inst: 'bass', octave: -2, form: '-AAAAA', volume: 0.7, A: '0/.75 0 0/.5 0/.75 0 0/.5 | 3/.75 3 3/.5 4/.75 4 4/.5' },
       { inst: 'akkordeon', form: '-AB-AB',
@@ -56,7 +98,7 @@ export const TEMPLATES = [
     ],
   },
   {
-    id: 'chobi', name: 'Chobi', ar: 'جوبي', maqam: 'kurd', rhythm: 'chobi', beat: 'hxxxxx',
+    id: 'chobi', name: 'Chobi', ar: 'جوبي', maqam: 'kurd', rhythm: 'chobi', beat: 'hxyxxf',
     lines: [
       { inst: 'bass', octave: -2, form: '-AAAAA', volume: 0.8, A: '0/.5 0/1 0 -3/.5 -3/1 | -1/.5 -1/1 0 0/.5 0/1' },
       { inst: 'saz', octave: -1, form: 'AAAAAA', A: '0/.5 0/.25 1 2/.5 1 0/.25 1 2 3 2/.5 1 | 0 0/.25 1 2/.5 3 4/.25 3 2 1 0/1' },
@@ -79,7 +121,7 @@ export const TEMPLATES = [
     ],
   },
   {
-    id: 'saidi', name: 'Saidi-Tanz', ar: 'صعيدي', maqam: 'rast', rhythm: 'saidi', beat: 'hxxxxx',
+    id: 'saidi', name: 'Saidi-Tanz', ar: 'صعيدي', maqam: 'rast', rhythm: 'saidi', beat: 'hxyxxf',
     lines: [
       { inst: 'bass', octave: -2, form: '-AAAAA', volume: 0.75, A: '0/1.5 0/.5 0/1 -3 | 0/1.5 0/.5 0/1 -3/.5 -1' },
       { inst: 'saz', octave: -1, form: 'AAAAAA', A: '0/.25 0 0/.5 2 0 0/.25 0 2 3 2/.5 1 | 4 3 2/.25 1 2 1 0 0 0/.5 0/1' },
@@ -125,27 +167,38 @@ function parseRun(text, at) {
 function soundsOf({ at, what, length }, { inst, octave = 0 }, maqam, second) {
   const t = round(at * second);
   if (!inst) return Object.hasOwn(HITS, what) ? { t, type: 'hit', id: what, vel: 0.85 } : { t, type: 'clip', id: what, dur: null };
-  const slide = SLIDES[what[0]] ?? 0;
+  const sign = /^[<>~*]/.test(what) ? what[0] : '';
+  const slide = SLIDES[sign] ?? 0;
   const pitch = (degree) => scaleNote(maqam, degree) + octave * 12;
-  return what.slice(slide ? 1 : 0).split('+').map(Number).map((degree) => ({
+  return what.slice(sign.length).split('+').map(Number).map((degree) => ({
     t, type: 'note', inst, midi: pitch(degree + slide), dur: round(length * second * 0.92), vel: at % 1 ? 0.7 : 0.82,
-    glides: slide ? [[0.04, pitch(degree)]] : [],
+    glides: slide ? [[0.04, pitch(degree)]] : bends(sign, length, second).map(([dt, up]) => [round(dt), pitch(degree + up), 0.008]),
   }));
 }
 
-function beatEvents({ tracks, steps, perBeat, bpm }, form) {
+/** Verzierungen als [Sekunden, Stufen höher]: „~“ ein Praller vor der Mitte des Tons, „*“ ein Triller bis kurz vor Schluss. */
+function bends(sign, length, second) {
+  if (sign === '~') return [[length * second * 0.3, 1], [length * second * 0.3 + 0.09, 0]];
+  if (sign !== '*') return [];
+  return Array.from({ length: Math.floor((length - 0.25) / TRILL / 2) * 2 }, (_, i) => [(i + 1) * TRILL * second, 1 - (i % 2)]);
+}
+
+function beatEvents({ tracks, fills, steps, perBeat, bpm }, form) {
   const step = 60 / bpm / perBeat;
   const perSection = SECTION * perBeat;
-  const patterns = Object.entries(tracks).filter(([id]) => id !== 'bass').map(([id, pattern]) => [id, parseTrack(pattern)]); // der Bass ist eine eigene Spur
+  const patterns = Object.fromEntries(Object.entries(tracks).filter(([id]) => id !== 'bass').map(([id, pattern]) => [id, parseTrack(pattern)])); // der Bass ist eine eigene Spur
+  const plays = (part, id, inner) => part === 'x' || part in FILLS || (part === 'h' && HANDS.includes(id)) || (part === 'b' && (inner < perSection / 2 || TICKING.includes(id)));
   return Array.from({ length: form.length * perSection + 1 }, (_, n) => {
     const part = form[Math.floor(n / perSection)] ?? 'x';
-    return patterns.filter(([id]) => part === 'x' || (part === 'h' && HANDS.includes(id))).flatMap(([id, levels]) => {
-      const level = levels[n % steps];
-      if (!level) return [];
-      const { late, vel } = feel(level, n % steps, perBeat);
-      return { t: round((n + late) * step), type: 'hit', id, vel };
-    });
+    const inner = n % perSection;
+    if (part === 'r') return swell(inner / perSection, n * step, step);
+    const bar = inner >= perSection - steps ? FILLS[part] ?? 0 : 0;
+    return Object.keys(patterns).filter((id) => plays(part, id, inner)).flatMap((id) => strokes(levelAt(patterns, fills, id, bar, n % steps), n % steps)
+      .map(({ late, vel }) => ({ t: round((n + late) * step), type: 'hit', id, vel })));
   }).flat();
 }
+
+/** Trommelwirbel, der über den Abschnitt lauter wird; share = Anteil, der schon vorbei ist. */
+const swell = (share, t, step) => [0, 0.5].map((half) => ({ t: round(t + half * step), type: 'hit', id: half ? 'ka' : 'tek', vel: round(0.3 + 0.6 * share) }));
 
 const round = (n) => Math.round(n * 1e4) / 1e4;
