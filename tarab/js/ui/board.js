@@ -91,7 +91,7 @@ export function initBoard(app) {
     if (!file) return;
     const target = board;
     try {
-      const { samples, rate } = await readSound(app.ctx, file);
+      const { samples, rate } = await readSound(app, file);
       cut(target, titleOf(file, NAME_LENGTH), samples, rate);
     } catch (error) {
       console.warn('Tondatei nicht lesbar:', error);

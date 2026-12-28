@@ -51,6 +51,6 @@ export function chips(root, items, selected, onPick) {
     select(button.dataset.id);
     onPick(button.dataset.id);
   };
-  select(selected, false);
+  select(selected);
   return select;
 }

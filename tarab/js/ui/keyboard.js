@@ -39,6 +39,8 @@ export function initKeyboard(app) {
       ? easyRow(7) + easyRow(0)
       : octaveRow(c + 12) + octaveRow(c);
     $('oct').textContent = `Oktave ${octave > 0 ? '+' : ''}${octave}`;
+    $('oct-up').disabled = octave === 2;
+    $('oct-down').disabled = octave === -2;
     $('maqam-mood').textContent = app.maqam.mood;
     $('mode-easy').setAttribute('aria-checked', mode === 'easy');
     $('mode-piano').setAttribute('aria-checked', mode === 'piano');
@@ -97,8 +99,8 @@ export function initKeyboard(app) {
   const selectMaqam = chips($('maqam-chips'), MAQAMAT, app.maqam.id, (id) => { app.maqam = MAQAMAT.find((m) => m.id === id); render(); });
   $('mode-easy').addEventListener('click', () => { mode = 'easy'; render(); });
   $('mode-piano').addEventListener('click', () => { mode = 'piano'; render(); });
-  $('oct-up').addEventListener('click', () => { octave = Math.min(2, octave + 1); render(); });
-  $('oct-down').addEventListener('click', () => { octave = Math.max(-2, octave - 1); render(); });
+  $('oct-up').addEventListener('click', () => { octave += 1; render(); });
+  $('oct-down').addEventListener('click', () => { octave -= 1; render(); });
 
   render();
   return {

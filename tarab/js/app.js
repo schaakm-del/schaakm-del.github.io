@@ -47,11 +47,13 @@ let screen = 'start';
 let toastTimer;
 function toast(text) {
   const el = $('toast');
+  (document.querySelector('dialog[open]') ?? $('app')).append(el); // hinter einem offenen Fenster wäre er nicht zu lesen
   el.textContent = text;
   el.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
 }
+addEventListener('close', () => $('app').append($('toast')), true); // schließt das Fenster, bleibt der Hinweis stehen
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -101,6 +103,9 @@ function swap(id) {
   $('transport').hidden = id === 'lesson'; // die Übung hat ihren eigenen Beat
   screen = id;
   app.pages[id]?.show?.();
+  const title = $(id).querySelector('h2');
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true }); // Vorlesehilfen und Tastatur machen auf der neuen Seite weiter
   runStage();
 }
 

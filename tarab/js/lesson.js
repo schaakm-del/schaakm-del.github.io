@@ -118,6 +118,8 @@ export class Lesson {
     this.start = start;
     this.position = start;
     this.wrong = 0;
+    this.streak = 0; // richtige Töne in Folge
+    this.longest = 0;
     this.end = Math.max(...notes.map((n) => n.beat + n.beats));
   }
 
@@ -147,7 +149,9 @@ export class Lesson {
     if (this.mode !== 'tempo') return;
     for (const note of this.notes) {
       if (note.beat + WINDOW * this.rate >= this.position) break;
-      if (note.state === 'open') note.state = 'missed';
+      if (note.state !== 'open') continue;
+      note.state = 'missed';
+      this.streak = 0;
     }
   }
 
@@ -166,9 +170,11 @@ export class Lesson {
     }
     if (!note) {
       if (this.next) this.wrong += 1;
+      this.streak = 0;
       return undefined;
     }
     note.state = 'hit';
+    this.longest = Math.max(this.longest, ++this.streak);
     if (this.mode === 'wait') this.position = Math.max(this.position, note.beat); // wer schneller ist, muss nicht warten
     return note;
   }
