@@ -6,6 +6,7 @@ import { loadJson, saveJson } from '../storage.js';
 import { $, chips } from './dom.js';
 import { initInstruments } from './instruments.js';
 import { keyHtml, octaveShift, pianoRow, touchKeys } from './keys.js';
+import { rise } from './motion.js';
 
 const TAP = 220; // Millisekunden: kürzer gedrückt rastet der Triller ein
 const HINT_KEY = 'tarab.beugen.v1';
@@ -48,11 +49,20 @@ export function initKeyboard(app) {
 
   /* Spielen: Wischen gleitet von Ton zu Ton, gezupfte Saiten werden neu angeschlagen; hoch und runter ziehen beugt */
   const held = new HeldNotes(app.ctx, app.studio, (midi) => nextTone(app.maqam, midi));
-  const press = (key, vel) => held.press(inst, +key.dataset.midi, vel);
+  const stage = $('keyboard').querySelector('.stage');
+  function show(key) {
+    const { left, width } = key.getBoundingClientRect();
+    const { classList } = key;
+    rise(stage, left + width / 2 - stage.getBoundingClientRect().left, classList.contains('tonic') ? '#d2404c' : classList.contains('quarter') ? '#f6c063' : '#fdf1dc');
+  }
+  function press(key, vel) {
+    show(key);
+    return held.press(inst, +key.dataset.midi, vel);
+  }
   const fingers = touchKeys(root, {
     press,
     slide(voice, key, vel) {
-      if (INSTRUMENTS[inst].kind === 'sustain') { voice.glide(+key.dataset.midi); return voice; }
+      if (INSTRUMENTS[inst].kind === 'sustain') { show(key); voice.glide(+key.dataset.midi); return voice; }
       voice.stop();
       return press(key, vel * .85);
     },
