@@ -396,7 +396,7 @@ export class Engine extends EventTarget {
       inst, file: zone.file, loop: zone.loop, when, vel: vel * (1 + jitter(0.04)), gain: def.gain * level * NOTE_LEVEL, reverb: def.reverb, echo: def.echo,
       rate: ratio((legato ? legatoFrom : midi) - zone.midi + detune),
       attack: legato ? 0.07 : def.kind === 'pluck' ? 0.0015 : 0.012,
-      skip: legato && zone.loop ? zone.loop[0] : 0, // legato: ohne neues Anblas- oder Bogengeräusch
+      skip: legato && zone.loop ? zone.loop[0] : zone.from ?? 0, // legato: ohne neues Anblas- oder Bogengeräusch
       vibrato: VIBRATO[inst],
     });
     voice.midi = legato ? legatoFrom : midi;

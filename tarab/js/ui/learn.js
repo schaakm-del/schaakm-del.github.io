@@ -5,14 +5,14 @@ import { parseMidi } from '../midi.js';
 import { loadJson, saveJson } from '../storage.js';
 import { $, escape } from './dom.js';
 import { initPractice } from './practice.js';
-import { initTake, readSound, titleOf, withMelody } from './sound-input.js';
+import { initTake, readSound, shorten, titleOf, withMelody } from './sound-input.js';
+import { initYoutube } from './youtube.js';
 
 const RESULTS_KEY = 'tarab.lernen.v1'; // { Song-ID: { stars, share } }
 const IMPORTS_KEY = 'tarab.lieder.v1'; // dazugeholte Songs als Übungsstücke
-const LONGEST_SONG = 240; // Sekunden, in denen die Melodie gesucht wird
-const LONGEST_TAKE = 120; // Sekunden am Mikrofon
+const LONGEST_SONG = 240; // Sekunden, in denen die Melodie gesucht wird, auch am Mikrofon
 const NAME_LENGTH = 28;
-const SEARCH = 2; // Stand der Notensuche: Songs mit älteren Noten bekommen beim Öffnen neue angeboten
+const SEARCH = 3; // Stand der Notensuche: Songs mit älteren Noten bekommen beim Öffnen neue angeboten
 const LEVELS = ['', 'leicht', 'mittel', 'schwer'];
 
 const BUILT_IN = SONGS.map((song) => ({ ...song, parts: [{ name: song.name, notes: fromSequence(song.notes, song.upbeat) }], part: 0 }));
@@ -110,14 +110,21 @@ export function initLearn(app) {
   const choose = (name, samples, rate) => app.cut(name, samples, rate, { longest: LONGEST_SONG, action: 'Noten machen', onSave: learnSound });
 
   const take = initTake(app, {
-    longest: LONGEST_TAKE,
+    longest: LONGEST_SONG,
     headphones: true, // die Echounterdrückung würde Musik für Störgeräusch halten
     onChange: showTake,
-    onSound: (samples, rate) => choose('Mein Song', samples, rate),
+    onOpen: () => youtube.play(),
+    onSound(samples, rate) {
+      const name = shorten(youtube.title(), NAME_LENGTH) || 'Mein Song';
+      youtube.close();
+      choose(name, samples, rate);
+    },
   });
+  const youtube = initYoutube({ onHear: take.toggle, onClose: take.cancel });
   function showTake() {
     $('song-hear').textContent = take.running() ? 'Ich höre zu … Stopp' : 'App zuhören lassen';
     $('song-hear').setAttribute('aria-pressed', take.running());
+    youtube.show(take.running());
   }
   $('song-hear').addEventListener('click', take.toggle);
 

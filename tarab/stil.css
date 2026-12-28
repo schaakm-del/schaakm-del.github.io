@@ -231,6 +231,7 @@ h2:focus { outline: 0; } /* bekommt den Fokus nur, damit Vorlesehilfen und Tasta
 .melody path { fill: none; stroke: var(--saffron); stroke-width: 3; vector-effect: non-scaling-stroke; }
 .song-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .song-ways .big { padding-inline: 8px; font-size: 20px; text-align: center; }
+#song-hear { grid-column: 1 / -1; }
 .song { flex: 1; min-height: 64px; padding: 10px 14px; text-align: left; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; }
 .song b { font: 400 21px/1.2 var(--display); overflow-wrap: anywhere; }
 .song > span { font: 400 20px/1.2 var(--display); opacity: .85; }
@@ -438,10 +439,12 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 #cut .tempo { padding: 4px 0; }
 .nudge { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
 .nudge button { min-height: 44px; border-radius: 6px; background: #fff2; font-size: 14px; }
-#cut-form { display: grid; gap: 6px; font-size: 14px; }
-#cut-name { min-height: 48px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--cloth); color: var(--ink); font-size: 17px; -webkit-user-select: text; user-select: text; }
+#cut-form, #tube-form { display: grid; gap: 6px; font-size: 14px; }
+#cut-name, #tube-link { min-width: 0; min-height: 48px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--cloth); color: var(--ink); font-size: 17px; -webkit-user-select: text; user-select: text; }
 .cut-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .cut-actions .big { padding-inline: 8px; }
+#tube iframe { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 44dvh; border: 0; }
+#tube-video, #tube-text { margin: 12px 0; }
 .big.quiet { background: #fff2; color: var(--cloth); }
 
 /* ---------- Beat und Aufnahme ---------- */
