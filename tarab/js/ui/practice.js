@@ -299,12 +299,15 @@ export function initPractice(app, onResult) {
   $('lesson-other').addEventListener('click', () => history.back());
 
   const visible = () => piece && !$('lesson').hidden;
-  document.addEventListener('visibilitychange', () => { if (document.hidden && lesson) ready(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && lesson && mode !== 'wait') ready(); }); // wartende Noten warten auch hier
   addEventListener('resize', () => {
     if (!visible() || canvas.parentElement.clientWidth === board.width) return;
-    halt();
+    light('next', []);
+    light('down', []);
     layout();
-    ready();
+    if (!lesson) { draw(board.start, board.notes); return; } // Start oder Ergebnis bleiben stehen
+    lesson.notes.forEach((note, i) => Object.assign(note, board.notes[i])); // andere Tasten, Gespieltes bleibt gespielt
+    drawn = NaN; // auch zeichnen, wenn die Übung gerade wartet
   });
 
   return {
