@@ -49,6 +49,7 @@
 <link rel="modulepreload" href="js/ui/cutter.js">
 <link rel="modulepreload" href="js/ui/dom.js">
 <link rel="modulepreload" href="js/ui/drums.js">
+<link rel="modulepreload" href="js/ui/friends.js">
 <link rel="modulepreload" href="js/ui/install.js">
 <link rel="modulepreload" href="js/ui/instruments.js">
 <link rel="modulepreload" href="js/ui/keyboard.js">
@@ -57,6 +58,7 @@
 <link rel="modulepreload" href="js/ui/mixer.js">
 <link rel="modulepreload" href="js/ui/motion.js">
 <link rel="modulepreload" href="js/ui/notefix.js">
+<link rel="modulepreload" href="js/ui/photos.js">
 <link rel="modulepreload" href="js/ui/practice.js">
 <link rel="modulepreload" href="js/ui/rug.js">
 <link rel="modulepreload" href="js/ui/share.js">
@@ -106,6 +108,7 @@
       <a class="tile board" href="#board"><img src="bilder/muetze.webp" alt=""><b>Soundboard</b><span lang="ar">أصوات</span><small>Rufe, eigene Klänge</small></a>
       <a class="tile sing" href="#sing"><i class="figure" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="16" y="4" width="16" height="25" rx="8" fill="currentColor"/><path d="M9 21v2a15 15 0 0 0 30 0v-2M24 38v7M15 45h18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></i><b>Singen</b><span lang="ar">غناء</span><small>Stimme mit Echo</small></a>
       <a class="tile mixer" href="#mixer"><img src="bilder/trio.webp" alt=""><b>Studio</b><span lang="ar">استوديو</span><small>Vorlagen, Song teilen</small></a>
+      <a class="tile friends" href="#friends"><i class="fan" aria-hidden="true"><img src="bilder/clown.webp" alt=""><img src="bilder/maske.webp" alt=""><img src="bilder/flitzer.webp" alt=""></i><b>Freunde</b><span lang="ar">أصحاب</span><small>Drehen, antippen, tanzen lassen</small></a>
     </nav>
     <button id="keep-app" class="link" hidden>Auf den Home-Bildschirm</button>
     <button id="show-credits" class="link">Klänge und Lizenzen</button>
@@ -212,6 +215,14 @@
     <div id="pads"></div>
   </section>
 
+  <!-- Freunde -->
+  <section id="friends" class="screen play" hidden>
+    <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Freunde <span lang="ar">أصحاب</span></h2></header>
+    <i class="lights" aria-hidden="true"></i>
+    <div id="ring" role="group" aria-label="Fotos der Freunde"></div>
+    <p class="hint">Wisch durch die Runde. Wer vorn steht, ruft beim Antippen und tanzt zum Beat.</p>
+  </section>
+
   <!-- Singen -->
   <section id="sing" class="screen play" data-state="idle" hidden>
     <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Singen <span lang="ar">غناء</span></h2></header>
@@ -257,7 +268,7 @@
   <!-- Eingeschlafen -->
   <button id="sleep" hidden><span class="photo" data-film="sofa"><img alt=""></span><span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span><strong>Eingeschlafen?</strong><small>Tippen und weiterspielen</small></button>
 
-  <dialog id="busy"><div class="photo" data-film="bett"><img src="bilder/bett.webp" alt="" loading="lazy"></div><p id="busy-text">Dein Song wird gemischt …</p><progress id="busy-bar" max="1"></progress><div class="busy-actions"><button id="busy-share" class="big" hidden>Jetzt teilen</button><a id="busy-save" class="big" hidden>Auf dem Handy speichern</a><button id="busy-close" class="link">Schließen</button></div></dialog>
+  <dialog id="busy"><div class="photo"></div><p id="busy-text">Dein Song wird gemischt …</p><progress id="busy-bar" max="1"></progress><div class="busy-actions"><button id="busy-share" class="big" hidden>Jetzt teilen</button><a id="busy-save" class="big" hidden>Auf dem Handy speichern</a><button id="busy-close" class="link">Schließen</button></div></dialog>
 
   <dialog id="share"><h2 id="share-title"></h2><p id="share-text"></p><div class="busy-actions"><button id="share-main" class="big"></button><button id="share-second" class="big quiet"></button><button id="share-close" class="link"></button></div></dialog>
 

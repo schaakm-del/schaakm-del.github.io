@@ -19,13 +19,13 @@ import { initCutter } from './ui/cutter.js';
 import { initMixer } from './ui/mixer.js';
 import { initLearn } from './ui/learn.js';
 import { initSing } from './ui/sing.js';
+import { initFriends } from './ui/friends.js';
+import { SLEEPERS, nextFriend, pictureOf, playFilm, setFilm } from './ui/photos.js';
 import { initShare } from './ui/share.js';
 import { apple, initInstall } from './ui/install.js';
 import { isSongLink } from './share.js';
 
-const SCREENS = ['menu', 'keyboard', 'learn', 'lesson', 'drums', 'rug', 'board', 'sing', 'mixer'];
-const STREET = 'bilder/strasse.webp'; // Zwischenbild für Seiten ohne eigene Figur
-const SLEEPERS = [['sofa', 'Ein Freund schläft auf dem Sofa'], ['bett', 'Ein Freund ist mit dem Handy in der Hand eingeschlafen']];
+const SCREENS = ['menu', 'keyboard', 'learn', 'lesson', 'drums', 'rug', 'board', 'sing', 'mixer', 'friends'];
 const SLEEP_AFTER = 45000;
 
 const LICENSE_URL = {
@@ -60,20 +60,6 @@ addEventListener('close', () => $('app').append($('toast')), true); // schließt
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-// Über das Foto legt sich, sobald es läuft, der passende Film. Ohne Film bleibt das Foto.
-function playFilm(photo) {
-  if (calm || navigator.connection?.saveData) return;
-  let video = photo.querySelector('video');
-  if (video && !video.src.endsWith(`/${photo.dataset.film}.mp4`)) { video.remove(); video = null; }
-  if (!video) {
-    video = document.createElement('video');
-    Object.assign(video, { muted: true, loop: true, playsInline: true, src: `bilder/${photo.dataset.film}.mp4` });
-    video.setAttribute('aria-hidden', 'true');
-    video.addEventListener('playing', () => video.classList.add('on'));
-    photo.append(video);
-  }
-  video.play().catch(() => { /* Stromsparmodus: das Foto bleibt stehen */ });
-}
 // Filme laufen nur, solange ihr Foto zu sehen ist
 const films = new IntersectionObserver((entries) => {
   for (const { target, isIntersecting } of entries) {
@@ -113,6 +99,16 @@ function swap(id) {
   runStage();
 }
 
+// Zwischenbild für Seiten ohne eigene Figur: jedes Mal ein anderer Freund, immer schon geladen
+let between = 'bilder/strasse.webp';
+async function prepareBetween() {
+  const photo = Object.assign(new Image(), { src: pictureOf(nextFriend()) });
+  try {
+    await photo.decode();
+    between = photo.src;
+  } catch { /* kein Netz: das alte kommt nochmal */ }
+}
+
 let wiping = false;
 async function show(id) {
   if (id === screen || wiping) return;
@@ -137,7 +133,8 @@ async function wipeTo(id) {
   wipe.style.setProperty('--on', style.getPropertyValue('--on') || 'var(--cloth)');
   const puppet = $(id).querySelector('.puppet');
   wipe.classList.toggle('full', !puppet);
-  figure.children[0].src = puppet?.src ?? STREET;
+  figure.children[0].src = puppet?.src ?? between;
+  if (!puppet) prepareBetween();
   figure.children[1].textContent = $(id === 'lesson' ? 'learn' : id).querySelector('h2 span').textContent; // die Übung gehört zu Lernen
   wipe.inert = false;
   wipe.hidden = false;
@@ -179,7 +176,7 @@ function route() {
 /* ---------- Bühne: Freunde tanzen im Takt ---------- */
 const stage = { running: false, energy: 0, angle: 0, beat: 0, dancer: null };
 const wave = new Float32Array(1024);
-const puppetNow = () => (calm ? null : $(screen).querySelector('.puppet'));
+const puppetNow = () => (calm ? null : $(screen).querySelector('.puppet, .dancer'));
 
 // Läuft nur, solange es etwas zu zeigen gibt, das vom Klang oder von der Aufnahme abhängt
 function runStage() {
@@ -272,10 +269,10 @@ function stayAwake() {
   clearTimeout(sleepTimer);
   sleepTimer = setTimeout(() => {
     if (app.beat.playing || app.studio.playing || app.studio.recording || app.pages[screen]?.busy?.() || document.querySelector('dialog[open]')) { stayAwake(); return; }
-    const [name, alt] = SLEEPERS[sleeper++ % SLEEPERS.length];
+    const friend = SLEEPERS[sleeper++ % SLEEPERS.length];
     const photo = $('sleep').querySelector('.photo');
-    photo.dataset.film = name;
-    Object.assign(photo.querySelector('img'), { src: `bilder/${name}.webp`, alt });
+    setFilm(photo, friend);
+    Object.assign(photo.querySelector('img'), { src: pictureOf(friend), alt: friend.alt });
     $('sleep').hidden = false;
     $('sleep').focus(); // auch mit Tastatur und Vorlesehilfe weckbar
   }, SLEEP_AFTER);
@@ -309,7 +306,7 @@ function start() {
   markEntry();
   route();
   stayAwake();
-  new Image().src = STREET; // vorladen
+  prepareBetween();
   if (apple && !navigator.audioSession) toast('Kein Ton? Schau nach dem Stummschalter am iPhone.');
 }
 
@@ -350,7 +347,7 @@ async function boot() {
   app.pickInstrument = initInstruments(app);
   app.pages = {
     keyboard: initKeyboard(app), drums: initDrums(app), rug: initRug(app), board: initBoard(app), mixer: initMixer(app),
-    ...initLearn(app), sing: initSing(app),
+    ...initLearn(app), sing: initSing(app), friends: initFriends(app),
   };
   app.share = initShare(app);
   initInstall(app);
@@ -406,7 +403,7 @@ async function boot() {
   // Filme erst danach, damit sie den Klängen beim Laden nicht die Leitung nehmen
   sounds.complete.then(() => {
     watchFilms();
-    keepOffline([STREET, ...NET, ...SLEEPERS.map(([name]) => `bilder/${name}.webp`)]);
+    keepOffline([between, ...NET, ...SLEEPERS.map(pictureOf)]);
   }, (error) => {
     console.error('Einige Klänge fehlen:', error);
     toast('Einige Klänge sind nicht angekommen. Lade die Seite nochmal.');

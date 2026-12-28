@@ -1,26 +1,36 @@
 // Wartefenster für lange Rechnungen: zeigt den Fortschritt und lässt sich jederzeit abbrechen.
 import { $ } from './dom.js';
+import { turnCube } from './motion.js';
+import { SLEEPERS, nextFriend, pictureOf, playFilm, setFilm } from './photos.js';
 
-const PHOTOS = ['tee', 'strasse', 'sofa', 'bett']; // wechseln sich bei langen Rechnungen ab
 const PHOTO_TIME = 6000;
 
 let running; // AbortController der laufenden Rechnung
 
-/** Blendet alle paar Sekunden das nächste Foto über das vorige, bis signal abbricht oder das Fenster zugeht. */
+function slideOf(friend) {
+  const slide = Object.assign(document.createElement('span'), { className: 'photo slide' });
+  slide.append(Object.assign(new Image(), { alt: '', src: pictureOf(friend) }));
+  setFilm(slide, friend);
+  return slide;
+}
+
+/** Zeigt sofort einen Freund und dreht alle paar Sekunden zum nächsten, bis signal abbricht oder das Fenster zugeht. */
 function showPhotos(dialog, signal) {
   const frame = dialog.querySelector('.photo');
-  frame.querySelectorAll('.slide').forEach((slide) => slide.remove());
-  let shown = 0;
+  let slide = slideOf(nextFriend());
+  slide.firstChild.onerror = ({ target }) => { target.onerror = null; target.src = pictureOf(SLEEPERS[0]); }; // ohne Netz: der liegt schon auf dem Handy
+  frame.replaceChildren(slide);
+  playFilm(slide);
   const timer = setInterval(async () => {
-    if (signal.aborted || !dialog.open) { clearInterval(timer); return; }
-    const slide = Object.assign(new Image(), { className: 'slide', alt: '', src: `bilder/${PHOTOS[shown++ % PHOTOS.length]}.webp` });
-    try { await slide.decode(); } catch { return; } // kein Netz: das alte bleibt stehen
-    const old = frame.querySelectorAll('.slide');
-    frame.append(slide);
-    slide.getBoundingClientRect(); // Anfangszustand festhalten, sonst blendet nichts ein
-    slide.classList.add('on');
-    setTimeout(() => old.forEach((before) => before.remove()), PHOTO_TIME / 2);
+    const next = slideOf(nextFriend());
+    try { await next.firstChild.decode(); } catch { return; } // kein Netz: der alte bleibt stehen
+    if (signal.aborted || !dialog.open) return;
+    const old = slide;
+    slide = next;
+    await turnCube(frame, old, next);
+    if (frame.contains(next)) playFilm(next);
   }, PHOTO_TIME);
+  dialog.addEventListener('close', () => { clearInterval(timer); frame.replaceChildren(); }, { once: true });
 }
 
 /** Öffnet das Fenster. signal meldet, dass der Nutzer es geschlossen hat; progress nimmt den Anteil (0..1). */
