@@ -2,6 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const REFRESH = 10000;
 const GAP = 30 * 60000; // nach so langer Pause beginnt ein neuer Besuch
+const ABOUT = /^(Gerät|Ort): /; // steht über dem Besuch statt in der Liste
 
 const events = new Map(); // id -> Eintrag
 let songs = [];
@@ -36,14 +37,22 @@ function visits(list) {
   return found;
 }
 
+/** Trennt den Kopf eines Besuchs von seiner Liste. Passt die Suche zum Kopf, bleibt der ganze Besuch stehen. */
+function sorted(visit, wanted) {
+  const [type, ...rest] = visit.device.split(', ');
+  const about = ['Gerät', 'Ort'].map((kind) => visit.events.find(({ what }) => what.startsWith(`${kind}: `))?.what).filter(Boolean);
+  const head = [`${type}${visit.name ? ` von ${visit.name}` : ''}`, `${rest.join(', ')} · IP ${visit.ip}`, ...about.reverse()];
+  const all = visit.events.filter(({ what }) => !ABOUT.test(what));
+  return { at: visit.at, head, list: head.join(' ').toLowerCase().includes(wanted) ? all : all.filter(({ what }) => what.toLowerCase().includes(wanted)) };
+}
+
 function render() {
   const wanted = $('filter').value.trim().toLowerCase();
-  const list = [...events.values()].sort((a, b) => b.at - a.at || b.id - a.id)
-    .filter(({ name, device, ip, what }) => `${name} ${device} ${ip} ${what}`.toLowerCase().includes(wanted));
-  $('visits').replaceChildren(...visits(list).map((v) => make('article', '',
-    make('b', v.name || 'Ohne Namen'), make('small', `${v.device} · IP ${v.ip}`), make('small', day(v.at)),
-    make('ul', '', ...v.events.map(({ at, what }) => make('li', '', make('time', clock(at)), make('span', what)))))));
-  if (!list.length) $('visits').append(make('p', 'Noch nichts da.'));
+  const found = visits([...events.values()].sort((a, b) => b.at - a.at || b.id - a.id)).map((v) => sorted(v, wanted)).filter(({ list }) => list.length);
+  $('visits').replaceChildren(...found.map(({ at: start, head: [title, ...about], list }) => make('article', '',
+    make('b', title), ...about.map((text) => make('small', text)), make('small', day(start)),
+    make('ul', '', ...list.map(({ at, what }) => make('li', '', make('time', clock(at)), make('span', what)))))));
+  if (!found.length) $('visits').append(make('p', 'Noch nichts da.'));
   $('songs').replaceChildren(...songs.map((song) => {
     const remove = make('button', 'Löschen');
     remove.className = 'quiet';

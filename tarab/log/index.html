@@ -26,6 +26,7 @@ small { display: block; color: #cdbfda; overflow-wrap: anywhere; }
 ul { padding: 0; list-style: none; }
 article li { display: grid; grid-template-columns: 5.2em 1fr; padding: 4px 0; border-top: 1px solid #ffffff1c; overflow-wrap: anywhere; }
 article ul { margin-top: 8px; }
+h2 + small { margin-bottom: 10px; }
 time { color: #cdbfda; font-variant-numeric: tabular-nums; }
 .song { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .song div { min-width: 0; }
@@ -37,8 +38,9 @@ time { color: #cdbfda; font-variant-numeric: tabular-nums; }
 <form id="login"><input id="password" type="password" autocomplete="current-password" aria-label="Passwort" placeholder="Passwort" required><button>Öffnen</button></form>
 <p id="note" role="status"></p>
 <main id="inside" hidden>
-  <div class="bar"><input id="filter" type="search" placeholder="Name, Gerät, IP oder Aktion suchen" aria-label="Suchen"></div>
+  <div class="bar"><input id="filter" type="search" placeholder="Name, Gerät, Ort, IP oder Aktion suchen" aria-label="Suchen"></div>
   <h2>Wer hat was gemacht</h2>
+  <small>Der Ort ist ungefähr, er kommt aus der IP-Adresse. Beim iPhone stehen alle Modelle, die zu Bildschirm und iOS passen.</small>
   <div id="visits"></div>
   <button id="older" class="quiet">Ältere laden</button>
   <h2>Songs für alle</h2>
