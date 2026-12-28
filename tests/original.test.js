@@ -55,6 +55,19 @@ test('Originals: übersteht den Neustart, räumt auf und meldet Fehlendes', asyn
   console.warn = warn;
 });
 
+test('Originals: laute und leise Aufnahmen kommen gleich laut', async () => {
+  const originals = new Originals(ctx, fakeStore());
+  assert.equal(originals.level, 1); // noch keine offen
+  const heard = [];
+  for (const factor of [0.2, 1, 1.5]) {
+    await originals.add(`import-${factor}`, sine(440, 1).map((v) => v * factor), RATE);
+    heard.push(factor * originals.level);
+  }
+  assert.ok(Math.max(...heard) / Math.min(...heard) < 1.01, heard.join());
+  await originals.add('import-still', new Float32Array(RATE), RATE);
+  assert.equal(originals.level, 1);
+});
+
 test('Originals: ohne Speicher bleibt der offene Song hörbar', async () => {
   const warn = console.warn;
   console.warn = () => {};

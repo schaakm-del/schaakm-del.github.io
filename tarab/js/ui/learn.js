@@ -18,7 +18,8 @@ const BUILT_IN = SONGS.map((song) => ({ ...song, parts: [{ name: song.name, note
 
 export function initLearn(app) {
   const results = Object.fromEntries(Object.entries(loadJson(RESULTS_KEY, {}, Boolean)).filter(([, result]) => isResult(result)));
-  let imports = loadJson(IMPORTS_KEY, [], Array.isArray).filter(isPiece);
+  let imports = loadJson(IMPORTS_KEY, [], Array.isArray).filter(isPiece)
+    .map((piece) => ({ ...piece, rhythm: null })); // früher bekamen MIDI-Songs einen Beat, der nicht zu ihnen gehört
   let recordings = [];
   app.originals.tidy(new Set(imports.filter((p) => p.original).map((p) => p.id)));
 
