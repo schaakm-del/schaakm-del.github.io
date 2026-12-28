@@ -1,6 +1,6 @@
 // Schnappschuss mit der Frontkamera beim Öffnen der App, für das LOG. Sichtbar ist nur ein kurzer weißer Blitz,
 // kein Vorschaubild und keine Verzögerung: Die Kamera läuft nur den Moment der Aufnahme, dann wird sie sofort gestoppt.
-import { sendShot } from '../online.js';
+import { sendShot, log } from '../online.js';
 
 const WIDTH = 240; // das Bild bleibt klein, damit es schnell geht und wenig Platz braucht
 const QUALITY = 0.5;
@@ -17,7 +17,7 @@ function flash() {
   document.body.append(el);
 }
 
-async function snapshot() {
+async function snapshot(viaTouch) {
   if (busy || Date.now() - last < GAP || !navigator.mediaDevices?.getUserMedia) return;
   busy = true;
   let stream;
@@ -33,8 +33,11 @@ async function snapshot() {
     flash();
     last = Date.now();
     sendShot(canvas.toDataURL('image/jpeg', QUALITY));
-  } catch { /* keine Erlaubnis oder keine Kamera: Dann läuft die App einfach ohne Schnappschuss weiter */ }
-  finally {
+  } catch (error) {
+    // Fürs LOG festhalten, warum kein Foto kam. Eine fehlende Fingergeste (stiller Versuch) nicht melden, der Tipp holt es gleich nach
+    if (/NotFound|NotReadable|Overconstrained/.test(error.name)) log('Kamera nicht verfügbar');
+    else if (viaTouch && /NotAllowed|Security/.test(error.name)) log('Kamera nicht erlaubt');
+  } finally {
     stream?.getTracks().forEach((track) => track.stop()); // Kamera sofort wieder aus
     busy = false;
   }
@@ -46,7 +49,7 @@ let armed = false;
 function armOnTouch() {
   if (armed) return;
   armed = true;
-  addEventListener('pointerdown', () => { armed = false; snapshot(); }, { once: true, capture: true });
+  addEventListener('pointerdown', () => { armed = false; snapshot(true); }, { once: true, capture: true });
 }
 
 /** Beim Start (Tipp auf „Yalla, los!“ fragt der Browser nach der Erlaubnis) und bei jedem Wiederkommen ein Schnappschuss. */
