@@ -5,7 +5,7 @@ import { parseMidi } from '../midi.js';
 import { getSong, isOnline, listSongs, log, publish, withdraw } from '../online.js';
 import { PARTS } from '../special.js';
 import { loadJson, saveJson } from '../storage.js';
-import { $, escape } from './dom.js';
+import { $, chips, escape } from './dom.js';
 import { initPractice } from './practice.js';
 import { initTake, readSound, shorten, titleOf, withMelody } from './sound-input.js';
 import { initSpecial } from './special.js';
@@ -59,25 +59,41 @@ export function initLearn(app) {
     return `<svg class="melody" viewBox="0 0 1000 24" preserveAspectRatio="none" aria-hidden="true"><path d="${notes.map((n) => `M${x(n.beat)} ${(2 + (top - n.midi) * step).toFixed(1)}H${x(n.beat + n.beats * .85)}`).join('')}"/></svg>`;
   }
 
+  function stars(id) {
+    const got = results[id]?.stars ?? 0;
+    return `<i class="stars" role="img" aria-label="${got} von 3 Sternen">${[0, 1, 2].map((i) => `<i${i < got ? ' class="on"' : ''}></i>`).join('')}</i>`;
+  }
+
   const row = (piece) => {
-    const stars = results[piece.id]?.stars ?? 0;
     const about = [LEVELS[piece.level], piece.info].filter(Boolean).join(', ');
-    return `<li><button class="song" data-id="${escape(piece.id)}"><b>${escape(piece.name)}</b>${piece.ar ? `<span lang="ar" dir="rtl">${escape(piece.ar)}</span>` : ''}${about ? `<small>${escape(about)}</small>` : ''}<i class="stars" aria-label="${stars} von 3 Sternen">${[0, 1, 2].map((i) => `<i${i < stars ? ' class="on"' : ''}></i>`).join('')}</i>${piece.parts ? melody(piece) : ''}</button>${piece.imported ? `<button class="link" data-remove="${escape(piece.id)}" aria-label="${escape(piece.name)} löschen">Löschen</button>` : ''}</li>`;
+    return `<li><button class="song" data-id="${escape(piece.id)}"><b>${escape(piece.name)}</b>${piece.ar ? `<span lang="ar" dir="rtl">${escape(piece.ar)}</span>` : ''}${about ? `<small>${escape(about)}</small>` : ''}${stars(piece.id)}${piece.parts ? melody(piece) : ''}</button>${piece.imported ? `<button class="link" data-remove="${escape(piece.id)}" aria-label="${escape(piece.name)} löschen">Löschen</button>` : ''}</li>`;
   };
 
+  /* ---------- Reiter: immer nur eine Liste ---------- */
+  const lists = $('learn').querySelector('.songs');
+  let tab = 'special';
+  function showTab(id = tab) {
+    tab = id;
+    const tabs = [{ id: 'special', name: 'Manuel Spezial' }, { id: 'own', name: 'Deine Songs' }, ...(isOnline() ? [{ id: 'shared', name: 'Von allen' }] : []), { id: 'folk', name: 'Volkslieder' }];
+    chips($('song-tabs'), tabs, tab, (picked) => {
+      if (picked !== 'own') take.cancel(); // der Knopf zum Beenden wäre nicht mehr zu sehen
+      showTab(picked);
+      lists.scrollTop = 0;
+    });
+    for (const list of lists.querySelectorAll('[data-list]')) list.hidden = list.dataset.list !== tab;
+  }
+
   function render() {
-    recordings = app.studio.tracks.map(pieceFromTrack).filter(Boolean);
+    recordings = app.studio.tracks.map(pieceFromTrack).filter(Boolean).map((piece) => ({ ...piece, info: 'im Studio aufgenommen' }));
     $('song-list').innerHTML = [...BUILT_IN].sort((a, b) => a.level - b.level).map(row).join('');
     $('import-list').innerHTML = imports.filter((p) => !special.has(p.id)).map(row).join('');
     special.render();
     $('own-list').innerHTML = recordings.map(row).join('');
-    $('own-hint').hidden = recordings.length > 0;
     renderShared();
   }
 
   /* ---------- Songs für alle ---------- */
   function renderShared() {
-    $('shared').hidden = !isOnline();
     if (isOnline()) $('song-privacy').textContent = 'Titel, Noten und dein Name erscheinen sofort bei allen, die Aufnahme bleibt auf deinem Handy.';
     const mine = new Set(imports.map((piece) => piece.shared?.id));
     const others = shared.filter(({ id }) => !mine.has(id));
@@ -127,21 +143,24 @@ export function initLearn(app) {
     location.hash = 'lesson';
   }
 
-  /** Öffnet ein Stück. Stammen seine Noten aus einer älteren Suche, kann der Nutzer sie vorher aus dem Original neu machen lassen. */
+  /**
+   * Öffnet ein Stück. Stammen seine Noten aus einer älteren Suche, kann der Nutzer sie vorher aus dem Original neu machen lassen.
+   * Fertige Noten aus „Manuel Spezial“ kommen ohne Frage, außer er hat selbst welche verbessert.
+   */
   async function renew(piece) {
     if (piece.original && (piece.search ?? 1) < SEARCH) {
-      const wanted = confirm('Tarab erkennt Songs jetzt besser und wählt ein passendes Instrument. Noten neu suchen? Noten, die du selbst verbessert hast, werden dabei ersetzt.');
+      const wanted = (special.has(piece.id) && !piece.edited) || confirm('Tarab erkennt Songs jetzt besser und wählt ein passendes Instrument. Noten neu suchen? Noten, die du selbst verbessert hast, werden dabei ersetzt.');
       const ready = wanted && await special.notes(piece.id);
       const sound = wanted && !ready && await app.originals.get(piece.id, 1);
       const better = ready || sound && await withMelody(app, sound.getChannelData(0), sound.sampleRate, (found) => pieceFromSound(piece.name, found));
-      if (better) Object.assign(piece, better, { id: piece.id });
+      if (better) Object.assign(piece, better, { id: piece.id, edited: false });
       if (better || !sound) piece.search = SEARCH; // abgebrochen oder gescheitert: beim nächsten Öffnen nochmal fragen
       saveJson(IMPORTS_KEY, imports);
     }
     open(piece);
   }
 
-  $('learn').addEventListener('click', (e) => {
+  lists.addEventListener('click', (e) => {
     const { id, remove } = e.target.closest('button')?.dataset ?? {};
     if (id?.startsWith('alle-')) openShared(id.slice(5));
     else if (special.has(id)) openPart(id);
@@ -164,6 +183,7 @@ export function initLearn(app) {
     if (!saveJson(IMPORTS_KEY, imports) || !kept) app.toast('Der Speicher ist voll. Der Song bleibt nur bis zum Schließen.');
     log(`Song hochgeladen: ${piece.name}`);
     if (isOnline()) share(imports[0]);
+    tab = 'own'; // dort steht er beim Zurückkommen
     open(imports[0]);
   }
 
@@ -174,14 +194,7 @@ export function initLearn(app) {
     else app.toast('Hier war keine klare Melodie zu hören. Nimm eine Stelle, an der ein Instrument oder eine Stimme vorn liegt.');
   });
 
-  const special = initSpecial(app, {
-    row,
-    noted: (id) => imports.find((piece) => piece.id === id),
-    onRemove(ids) {
-      imports = imports.filter((piece) => !ids.includes(piece.id));
-      saveJson(IMPORTS_KEY, imports);
-    },
-  });
+  const special = initSpecial(app, stars);
 
   function openNew(piece) {
     imports = [...imports, { ...piece, imported: true, original: true }];
@@ -250,6 +263,7 @@ export function initLearn(app) {
   return {
     learn: {
       show() {
+        showTab();
         render();
         special.refresh();
         refreshShared();

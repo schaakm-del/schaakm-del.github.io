@@ -13,7 +13,7 @@ export function initSongMap({ drag, drop, label }) {
   let to = 1;
   let now = 0;
 
-  // Alles in Anteilen der Breite: Sie ändert sich, wenn der Knopf daneben anders heißt
+  // Alles in Anteilen der Breite: Sie ändert sich beim Drehen des Handys
   const share = (beat) => Math.min(1, Math.max(0, (beat - from) / (to - from)));
 
   function place(beat) {

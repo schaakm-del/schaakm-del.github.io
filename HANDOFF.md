@@ -25,6 +25,7 @@
 - iPhone: `--safe-*` hält Dynamic Island und Home-Balken frei; kein `black-translucent` (Streifen unten), `only dark` gegen Umfärben. Safari löscht Gespeichertes nach 7 Tagen ohne Besuch, vom Home-Bildschirm aus nicht: `ui/install.js` erklärt das. Die App dort beginnt leer, Songs kommen über „Song-Link einfügen“ hinein
 - 3D und Tanz (`ui/motion.js`): nur `transform` und `opacity`, bei „Bewegung reduzieren“ still. Trefferflächen von Tasten und Trommeln kippen nicht mit
 - Mikrofon nur, solange die App zu sehen ist
+- Vorgabe des Nutzers: übersichtlich, keine Umwege. Lernseite zeigt immer nur eine Liste (Reiter), die Übung oben nur zwei Reihen: was (Spur des Stücks) und wie (Zuhören, Üben, Im Takt); alles andere steht im Fenster „Einstellungen“ (`#options`). Neues dort einordnen, nicht daneben
 - Halten: Trommel wirbelt, Soundboard wiederholt, beides im Raster des Beats (`flutter`, `studio.grid(after)`). Gesungenes wird auf Wunsch zur Instrumentenspur (`sing.js` mit `melody.js`)
 - Fotos ohne EXIF/GPS; Abgebildete haben laut Nutzer zugestimmt
 
