@@ -40,8 +40,18 @@ async function snapshot() {
   }
 }
 
+let armed = false;
+
+/** iOS gibt die Kamera ohne Fingertipp manchmal nicht frei. Klappt der stille Versuch nicht, wird beim nächsten Tippen geknipst. */
+function armOnTouch() {
+  if (armed) return;
+  armed = true;
+  addEventListener('pointerdown', () => { armed = false; snapshot(); }, { once: true, capture: true });
+}
+
 /** Beim Start (Tipp auf „Yalla, los!“ fragt der Browser nach der Erlaubnis) und bei jedem Wiederkommen ein Schnappschuss. */
 export function initCamera() {
-  snapshot();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) snapshot(); });
+  snapshot(); // läuft noch im Tipp auf „Yalla, los!“, also fragt der Browser hier nach der Erlaubnis
+  armOnTouch();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { snapshot(); armOnTouch(); } });
 }

@@ -78,7 +78,7 @@ async function readDetails() {
   const { languages, hardwareConcurrency: cores, deviceMemory: memory, connection } = navigator;
   const battery = await navigator.getBattery?.().catch(() => undefined);
   details = [
-    `Bildschirm ${screen.width} × ${screen.height}`, `Sprache ${languages.join(', ')}`, `Zeitzone ${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
+    `Bildschirm ${screen.width} × ${screen.height} (${devicePixelRatio}×)`, `Sprache ${languages.join(', ')}`, `Zeitzone ${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
     { wifi: 'WLAN', cellular: 'Mobilfunk' }[connection?.type], cores && `${cores} Kerne`, memory && `${memory} GB Speicher`,
     battery && `Akku ${Math.round(battery.level * 100)} %`,
     matchMedia('(display-mode: standalone)').matches ? 'vom Home-Bildschirm geöffnet' : 'im Browser geöffnet',
