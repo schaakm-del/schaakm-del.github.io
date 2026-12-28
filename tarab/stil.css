@@ -222,8 +222,6 @@ h2:focus { outline: 0; } /* bekommt den Fokus nur, damit Vorlesehilfen und Tasta
 .songs li { display: flex; align-items: stretch; background: #0003; border-radius: 6px; }
 .songs .big { cursor: pointer; }
 /* „Manuel Spezial“: ein Lied mit seinen Teilen */
-#special-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-#special-form .big { padding-inline: 16px; font-size: 20px; }
 .songs .medley { display: block; padding: 12px; }
 .medley > div { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; }
 .medley > div :not(.link) { grid-column: 1; }
@@ -453,7 +451,7 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 .nudge { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
 .nudge button { min-height: 44px; border-radius: 6px; background: #fff2; font-size: 14px; }
 #cut-form, #tube-form { display: grid; gap: 6px; font-size: 14px; }
-#cut-name, #tube-link, #who, #special-code { min-width: 0; min-height: 48px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--cloth); color: var(--ink); font-size: 17px; -webkit-user-select: text; user-select: text; }
+#cut-name, #tube-link, #who { min-width: 0; min-height: 48px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--cloth); color: var(--ink); font-size: 17px; -webkit-user-select: text; user-select: text; }
 .cut-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .cut-actions .big { padding-inline: 8px; }
 #tube iframe { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 44dvh; border: 0; }
