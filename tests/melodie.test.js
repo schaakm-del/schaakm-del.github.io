@@ -51,6 +51,12 @@ test('findMelody: Stille und zu kurze Aufnahmen ergeben nichts', async () => {
   assert.deepEqual(await findMelody(new Float32Array(0), RATE), { notes: [], tune: 0 });
 });
 
+test('findMelody: folgt der Melodie, wenn eine höhere Stimme übernimmt', async () => {
+  const pitches = [...Array.from({ length: 40 }, (_, i) => [50, 52, 53, 52][i % 4]), ...Array.from({ length: 20 }, (_, i) => [69, 71, 72, 71][i % 4])];
+  const { notes } = await findMelody(render(pitches.map((midi, i) => ({ t: 0.2 + i * 0.35, midi, dur: 0.33 })), 21.5), RATE);
+  assert.deepEqual(notes.map((n) => n.midi), pitches);
+});
+
 test('findMelody: Rauschen und bloße Trommelschläge ergeben nichts', async () => {
   let seed = 7;
   const noise = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; };
