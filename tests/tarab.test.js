@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { MAQAMAT, PHRASES, RHYTHMS, TRACKS, keyOf, noteName, parseTrack, pianoNote, scaleNote } from '../tarab/js/theory.js';
 import { CLIPS, HITS, INSTRUMENTS } from '../tarab/js/samples.js';
 import { SONGS } from '../tarab/js/songs.js';
-import { Lesson, fit, insertAfter, fromSequence, melody, pieceFromMidi, pieceFromTrack } from '../tarab/js/lesson.js';
+import { Lesson, fit, insertAfter, fromSequence, isPiece, melody, phrases, pieceFromMidi, pieceFromTrack, played } from '../tarab/js/lesson.js';
 import { parseMidi } from '../tarab/js/midi.js';
 import { Beat } from '../tarab/js/beat.js';
 import { Studio, encodeWav } from '../tarab/js/studio.js';
@@ -533,6 +533,24 @@ test('Aufnahme als Übung: nur Spuren mit Melodie', () => {
   const track = { id: 3, name: 'Oud', inst: 'oud', events: [event(0.5, 50), event(1, 52), event(1.5, 53.5), event(2, 55)], grid: { start: 0.5, bpm: 120 } };
   assert.deepEqual(pieceFromTrack(track).parts[0].notes.map((n) => n.beat), [0, 1, 2, 3]);
   assert.equal(pieceFromTrack({ ...track, events: track.events.slice(0, 2) }), undefined);
+});
+
+test('Aufnahme mit Tonverlauf: Gehaltenes gleitet ineinander, Gezupftes schlägt jeden Ton an', () => {
+  const event = (t, midi, bend) => ({ t, type: 'note', midi, dur: 0.6, vel: 0.7, bend });
+  const events = [event(0, 60, [[0, -0.4], [0.3, 0]]), event(0.6, 62, [[0, 0.1]]), event(1.2, 62, [[0, 0]]), event(2.4, 64, [[0, 0]])]; // danach Stille
+  const piece = pieceFromTrack({ name: 'Song', inst: 'violin', events });
+  const { notes } = piece.parts[0]; // 100 bpm: 0,6 s sind ein Schlag
+  assert.deepEqual(notes[0], { beat: 0, midi: 60, beats: 1, vel: 0.7, bend: [[0, -0.4], [0.5, 0]] });
+  assert.ok(isPiece({ ...piece, id: 'x' }));
+  for (const bend of [[], [[0.1, 0]], [[0, 99]], [[0, NaN]], 'x', [null]]) assert.ok(!isPiece({ ...piece, id: 'x', parts: [{ name: 'x', notes: [{ ...notes[0], bend }] }] }), JSON.stringify(bend));
+
+  const held = phrases(notes, 'violin');
+  assert.deepEqual(held.map((p) => [p.beat, p.midi, p.beats]), [[0, 59.6, 2], [2, 62, 1], [4, 64, 1]]); // gleicher Ton und Pause: neuer Anschlag
+  assert.deepEqual(held[0].glides, [[0.5, 60], [1, 62.1]]);
+  assert.deepEqual(played(held[0], 'violin', 12, 2), { type: 'note', inst: 'violin', midi: 71.6, dur: 1, vel: 0.7, glides: [[0.25, 72], [0.5, 74.1]] });
+  assert.deepEqual(phrases(notes, 'oud').map((p) => [p.beat, p.midi]), [[0, 59.6], [1, 62.1], [2, 62], [4, 64]]);
+  assert.deepEqual(phrases(NOTES, 'violin').map((p) => [p.beat, p.midi, p.glides]), NOTES.map((n) => [n.beat, n.midi, []])); // Volkslieder bleiben, wie sie sind
+  assert.deepEqual(insertAfter(notes, 2)[3], { beat: 3, midi: 62, beats: 1 }); // Eingefügtes erbt keinen Verlauf
 });
 
 test('Noten verbessern: Einfügen nutzt die Lücke, sonst teilen sich beide Töne die Länge', () => {

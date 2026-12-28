@@ -551,6 +551,14 @@ dialog #toast { position: fixed; margin: 0; }
   #pads { grid-template-columns: repeat(4, 1fr); }
 }
 
+@media (max-height: 600px) {
+  /* Ergebnis nebeneinander, untereinander passte es nicht in die Bahn */
+  #lesson-card { flex-flow: row wrap; align-content: center; gap: 6px 18px; padding: 4px 14px; }
+  #lesson-card img { display: none; }
+  #lesson-card strong { font-size: 32px; }
+  #lesson-card .stars i { width: 28px; height: 28px; }
+}
+
 @media (orientation: landscape) and (max-height: 520px) {
   #app { width: 100%; }
   #start { flex-direction: row; padding-left: 0; }
@@ -568,11 +576,6 @@ dialog #toast { position: fixed; margin: 0; }
   #keys .row:first-child { order: 1; } /* hohe Oktave nach rechts */
   #lesson { gap: 5px; }
   #lesson-keys { height: 36dvh; }
-  /* Ergebnis nebeneinander, untereinander passte es nicht in die Bahn */
-  #lesson-card { flex-flow: row wrap; align-content: center; gap: 6px 18px; padding: 4px 14px; }
-  #lesson-card img { display: none; }
-  #lesson-card strong { font-size: 32px; }
-  #lesson-card .stars i { width: 28px; height: 28px; }
   /* Trommel: Titel und Auswahl teilen sich eine Zeile, der Rest gehört dem Fell */
   #drums :is(.stage, .hint) { display: none; }
   #drums { gap: 2px; }

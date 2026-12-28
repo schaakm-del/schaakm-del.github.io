@@ -1,10 +1,12 @@
 // Melodie-Erkennung: sucht in einer Aufnahme die führende Stimme und macht Noten in Vierteltönen daraus.
 // Weg: Ein kleines neuronales Netz (SwiftF0, ../netz/) hört je Zeitfenster, welche Tonhöhen klingen könnten. Wo es unsicher ist,
 // hilft die Summe der Obertöne. Daraus wird der wahrscheinlichste Verlauf gewählt (Viterbi), wiederholte Töne werden am neuen
-// Anschlag getrennt, und am Ende kommt jede Note auf eine Taste der gefundenen Tonleiter. Im Browser rechnet das ein Worker,
-// damit die Seite bedienbar bleibt.
+// Anschlag getrennt, und am Ende kommt jede Note auf eine Taste der gefundenen Tonleiter. Dazu gehört, wie die Stimme um die
+// Taste gleitet, wie laut sie ist und welches Instrument ihr ähnelt: Erst damit klingt die Melodie neben der Aufnahme schön.
+// Im Browser rechnet das ein Worker, damit die Seite bedienbar bleibt.
 
 import { MAQAMAT } from './theory.js';
+import { suited } from './timbre.js';
 
 /**
  * Dateien des Netzes, vom Ordner der App aus. Geänderte brauchen einen neuen Namen, denn der Service Worker gibt nach einem
@@ -49,6 +51,16 @@ const CROWD = 2.5; // mehr gleich starke Töne schwächen einander
 const QUIET = 0.2; // leiser als dieser Anteil des Üblichen zählt sie nicht,
 const FULL = 0.7; // ab diesem ganz
 
+const REACH = 1; // Halbtöne, um die eine Stimme von ihrer Taste weggleitet
+const NARROW = 0.4; // Halbtöne, um die ein Oberton danebenliegen darf
+const SEEN = 0.02; // darunter ist keine Tonhöhe zu erkennen
+const OVERTONES = [1, 2, 3, 4, 5, 6].map((h) => 12 * Math.log2(h)); // Halbtöne über dem Grundton
+const FIRM = 5; // so viel mehr als das Netz zählt die Lautstärke dafür, ob ein Ton sicher ist
+const DOUBT = -4; // darunter ist er zu unsicher und fällt weg
+const STEADY = 0.35; // Halbtöne: was weniger schwankt, ist ein gerader Ton
+const BEND = 0.12; // Halbtöne zwischen zwei Punkten eines Tonverlaufs
+const ACCENT = 0.4; // so stark folgt die Lautstärke der Aufnahme
+
 const PLAIN = 0.02; // Abzug je Viertelton einer Tonleiter: gewöhnliche Leitern zuerst
 const HOME = 0.1; // Halbtöne, um die Töne der Tonleiter näher gelten
 const SHORTEST = 0.07; // Sekunden
@@ -64,8 +76,9 @@ const toMidi = (hz) => 69 + 12 * Math.log2(hz / 440);
 const toHz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 
 /**
- * Ergebnis: notes = [{ t, midi, dur }] in Sekunden, midi in Vierteltönen; leer, wenn nichts Melodisches zu hören ist.
- * tune = Halbtöne, um die die Aufnahme höher klingt als notiert.
+ * Ergebnis: notes = [{ t, midi, dur, vel, bend }] in Sekunden, midi in Vierteltönen; leer, wenn nichts Melodisches zu hören ist.
+ * bend = Tonverlauf [[Sekunden ab Beginn der Note, Halbtöne neben ihrer Taste], …]. tune = Halbtöne, um die die Aufnahme höher
+ * klingt als notiert. inst = Instrument, das zur führenden Stimme passt.
  * onProgress meldet den Anteil (0..1); wirft es, bricht die Suche ab.
  */
 export function findMelody(samples, rate, onProgress = () => {}) {
@@ -90,11 +103,15 @@ export async function search(samples, rate, onProgress = () => {}) {
   const evidence = weigh(frames, offset);
   // Erst grob folgen, dann in der gefundenen Lage: Das hält Ausflüge in Obertöne und Begleitung fern
   const path = follow(evidence, ranges(follow(evidence)));
-  const heard = strokes(sound, segments(path), offset);
-  if (!heard.length) return NOTHING;
-  const { notes, tune } = onKeys(measure(heard, frames, offset), offset);
+  const heard = measure(strokes(sound, segments(path), offset), frames, offset).filter(({ sure }) => sure > DOUBT);
   onProgress(1);
-  return { notes: notes.map(({ t, midi, dur }) => ({ t: round(t), midi, dur: round(dur) })), tune: round(tune) };
+  if (!heard.length) return NOTHING;
+  const { notes, tune } = onKeys(heard, offset);
+  const middle = notes.map(({ loud }) => loud).sort((a, b) => a - b)[notes.length >> 1];
+  const found = notes.map(({ t, midi, dur, line, loud }) => ({
+    t: round(t), midi, dur: round(dur), vel: round(Math.min(1, Math.max(0.5, 0.8 * (loud / middle) ** ACCENT))), bend: bends(line, midi + tune - offset),
+  }));
+  return { notes: found, tune: round(tune), inst: suited(notes.map((note, i) => ({ ...note, bend: found[i].bend })), FRAME) };
 }
 
 const NOTHING = { notes: [], tune: 0 };
@@ -149,7 +166,7 @@ async function listen(sound, onProgress) {
 
 /**
  * Aus den Werten je Fenster: voiced = wie sicher ein Ton klingt (0..1), tones = mögliche Töne { midi, share } nach dem Netz,
- * sums = Töne { midi, level } nach der Oberton-Summe.
+ * partials = lauteste Teiltöne { midi, level }, level = Wurzel der Amplitude.
  */
 function candidates(values) {
   return Array.from({ length: values.length / VALUES }, (_, f) => {
@@ -323,22 +340,68 @@ function levelMeter(sound, hz) {
   };
 }
 
-/** Misst je Note, wie hoch sie wirklich klingt: midi ist danach nicht mehr auf Vierteltöne gerundet. */
+/**
+ * Misst je Note, was in der Aufnahme wirklich klingt: midi = mittlere Tonhöhe, nicht mehr auf Vierteltöne gerundet,
+ * line = Tonhöhe je Fenster (NaN, wo keine zu erkennen ist), loud = Lautstärke ihres stärksten Teiltons, gemessen am Üblichen,
+ * sure = wie sicher das ein Ton der Melodie ist und nicht ein Rest der Begleitung, colour = Stärke jedes Obertons,
+ * levels = Lautstärke je Fenster.
+ */
 function measure(notes, frames, offset) {
+  const peaks = frames.map(({ partials }) => partials.reduce((max, { level }) => Math.max(max, level), 0)).sort((a, b) => a - b);
+  const usual = peaks[Math.floor(peaks.length * 0.8)] || 1;
   return notes.map(({ t, midi, dur }) => {
-    let sum = 0;
-    let weights = 0;
-    for (const { voiced, tones } of frames.slice(Math.round(t / FRAME), Math.round((t + dur) / FRAME))) {
+    const from = Math.round(t / FRAME);
+    const span = frames.slice(from, Math.max(from + 1, Math.round((t + dur) / FRAME)));
+    let sum = 0; // Abweichung von midi,
+    let clear = 0; // gewichtet damit, wie deutlich das Netz den Ton hört
+    let loud = 0;
+    const colour = OVERTONES.map(() => 0);
+    const levels = [];
+    const line = span.map(({ voiced, tones, partials }) => {
+      let share = 0;
+      let away = 0;
       for (const tone of tones) {
-        const away = tone.midi - offset - midi;
-        if (Math.abs(away) > 0.8) continue;
-        sum += voiced * tone.share * away;
-        weights += voiced * tone.share;
+        const off = tone.midi - offset - midi;
+        if (Math.abs(off) > REACH) continue;
+        share += tone.share;
+        away += tone.share * off;
       }
-    }
-    return { t, dur, midi: weights > 0.3 ? midi + sum / weights : midi };
+      clear += voiced * share;
+      sum += voiced * away;
+      const parts = OVERTONES.map((at) => partials.reduce((max, partial) => (Math.abs(partial.midi - offset - midi - at) < NARROW ? Math.max(max, partial.level) : max), 0) / usual);
+      parts.forEach((level, h) => { colour[h] += level; });
+      levels.push(parts.reduce((sum, level) => sum + level, 0));
+      loud += Math.max(...parts);
+      return share > SEEN ? midi + away / share : NaN;
+    });
+    const sure = Math.log(clear / span.length + 0.01) + FIRM * Math.log(loud / span.length + 0.01);
+    return { t, dur, midi: clear > 0.3 ? midi + sum / clear : midi, line, loud: loud / span.length, sure, colour, levels };
   });
 }
+
+/**
+ * Tonverlauf einer Note als [[Sekunden ab ihrem Beginn, Halbtöne neben der Taste key], …]. Eine Stimme gleitet von Ton zu Ton;
+ * auf starren Tasten gespielt reibt sich die Melodie mit ihr.
+ */
+function bends(line, key) {
+  const known = line.filter((midi) => !Number.isNaN(midi));
+  if (!known.length) return [[0, 0]];
+  let last = known[0];
+  const whole = line.map((midi) => (last = Number.isNaN(midi) ? last : midi));
+  const smooth = whole.map((_, i) => middleOf(whole.slice(Math.max(0, i - 2), i + 3)));
+  const sorted = smooth.slice().sort((a, b) => a - b);
+  const tenth = Math.floor(sorted.length / 10);
+  if (sorted[sorted.length - 1 - tenth] - sorted[tenth] < STEADY) return [[0, hundredths(middleOf(known) - key)]];
+  const points = [];
+  smooth.forEach((midi, i) => {
+    const [at, off] = points[points.length - 1] ?? [-Infinity, Infinity];
+    // ein Fenster früher, denn der Klang braucht einen Augenblick bis zur neuen Höhe
+    if (Math.abs(midi - key - off) > BEND && i * FRAME - at > FRAME * 1.5) points.push([round(Math.max(0, i - 1) * FRAME), hundredths(midi - key)]);
+  });
+  return points;
+}
+const middleOf = (values) => values.slice().sort((a, b) => a - b)[values.length >> 1];
+const hundredths = (n) => Math.round(n * 100) / 100;
 
 /**
  * Sucht die Tonleiter, in die alles am besten passt, auch um einen Viertelton verschoben, denn viele Aufnahmen sind anders

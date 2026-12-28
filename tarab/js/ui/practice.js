@@ -1,6 +1,7 @@
 // Übung: Noten fallen von oben auf die Tasten. Vorspielen, Üben (die Noten warten) oder im Takt spielen.
 import { Beat } from '../beat.js';
-import { Lesson, fit, placeIn } from '../lesson.js';
+import { LEAD, Lesson, fit, phrases, placeIn, played } from '../lesson.js';
+import { INSTRUMENTS } from '../samples.js';
 import { MAQAMAT, RHYTHMS, isBlack, noteName, pianoNote } from '../theory.js';
 import { openBusy } from './busy.js';
 import { $, chips } from './dom.js';
@@ -23,9 +24,10 @@ const HINTS = {
   wait: 'Die Noten warten auf dich. Drück die Taste, auf die sie fallen.',
   tempo: 'Drück die Taste, wenn die Note unten ankommt.',
 };
-// Was man bei einem geholten Song hört. Beim Üben kommt das Keyboard von den eigenen Fingern, dort geht nur mit oder ohne Original.
-const SOUNDS = { both: 'Original + Keyboard', original: 'Nur Original', notes: 'Nur Keyboard' };
-const BEHIND = .6; // Lautstärke des Originals hinter dem Keyboard
+// Was man bei einem geholten Song hört. Beim Üben kommt das Instrument von den eigenen Fingern, dort geht nur mit oder ohne Original.
+const SOUNDS = { both: 'Original + Instrument', original: 'Nur Original', notes: 'Nur Instrument' };
+const BEHIND = .6; // Lautstärke des Originals hinter dem Instrument
+const TASTE = 6; // Sekunden Kostprobe bei der Wahl des Instruments
 const OFF = .07; // Sekunden, die das Original beim Üben neben den Noten liegen darf
 const SECTION = 12; // so viele Noten hat eine Stelle, die wiederholt wird
 const EXACT = .07; // Sekunden, um die ein Ton im Takt noch genau sitzt
@@ -36,8 +38,8 @@ const PRAISE = [
   ['bilder/ernst.webp', 'Nochmal!'], ['bilder/muetze.webp', 'Wird schon!'], ['bilder/lachend.webp', 'Stark!'], ['bilder/trio.webp', 'Perfekt!'],
 ];
 
-/** onResult(piece, result) meldet einen ganzen Durchgang und liefert, ob er der beste ist; onFix kommt nach jeder geänderten Note. */
-export function initPractice(app, onResult, onFix) {
+/** onResult(piece, result) meldet einen ganzen Durchgang und liefert, ob er der beste ist; onChange kommt nach jeder Änderung an einem geholten Song. */
+export function initPractice(app, onResult, onChange) {
   const { ctx, engine } = app;
   const beat = new Beat(engine); // eigener Beat, damit der gewebte im Teppich unverändert bleibt
   const root = $('lesson-keys');
@@ -105,17 +107,19 @@ export function initPractice(app, onResult, onFix) {
       stripes.push(`#0000 ${left}px, #0003 ${left}px ${left + .69 * w}px, #0000 ${left + .69 * w}px`);
     }
     canvas.style.backgroundImage = `linear-gradient(90deg, ${stripes})`;
-    const middle = notes.reduce((sum, n) => sum + n.midi, 0) / notes.length;
     const rhythm = RHYTHMS.find((r) => r.id === piece.rhythm);
     const shortest = Math.min(...notes.map((n) => n.beats));
     const cycle = rhythm ? rhythm.steps / rhythm.perBeat : 4;
     board = {
       notes, from, to, columns, width, height, rhythm, cycle,
-      shift: octaveShift(piece.inst, middle) + (piece.tune ?? 0), // so klingt jede Taste, wie das Original gestimmt ist
+      shift: shiftFor(piece.inst, notes),
       perBeat: height / Math.max(2, Math.min(4, height * shortest / 26)), // Pixel pro Schlag: auch kurze Noten bleiben lesbar
     };
     map.draw(notes);
   }
+
+  /** Halbtöne, um die ein Instrument neben den Tasten klingt: in seiner Lage und so gestimmt wie das Original. */
+  const shiftFor = (inst, notes) => octaveShift(inst, notes.reduce((sum, n) => sum + n.midi, 0) / notes.length) + (piece.tune ?? 0);
 
   /* ---------- Stelle im Song ---------- */
   const chosen = () => board.notes.slice(first, looping ? first + SECTION : undefined);
@@ -332,9 +336,8 @@ export function initPractice(app, onResult, onFix) {
     lesson.advance(now());
     const { position, notes } = lesson;
     if (mode === 'listen') {
-      for (const { note, when } of lesson.upcoming(ctx.currentTime + LOOKAHEAD)) {
-        if (original && sound === 'original') continue;
-        engine.play({ type: 'note', inst: piece.inst, midi: note.midi + board.shift, dur: note.beats / lesson.rate, vel: .8 }, when);
+      for (const phrase of lesson.upcoming(ctx.currentTime + LOOKAHEAD)) {
+        if (!original || sound !== 'original') engine.play(played(phrase, piece.inst, board.shift, lesson.rate), phrase.when - (original ? LEAD : 0));
       }
       light('down', notes.filter((n) => n.beat <= position && position < n.beat + n.beats - .06).map((n) => n.key));
     } else {
@@ -390,7 +393,7 @@ export function initPractice(app, onResult, onFix) {
     if (board.rhythm) beat.setRhythm(board.rhythm.id);
     const when = ctx.currentTime + .15;
     const waits = mode === 'wait';
-    lesson = new Lesson(chosen(), { mode, bpm: beat.bpm, start: runUp() });
+    lesson = new Lesson(chosen(), { mode, bpm: beat.bpm, start: runUp(), inst: piece.inst });
     lesson.begin(when);
     if (original && !waits) {
       const from = lesson.start / lesson.rate;
@@ -424,6 +427,8 @@ export function initPractice(app, onResult, onFix) {
     $('lesson-start').textContent = button;
     $('lesson-other').hidden = !done;
     $('lesson-fix').hidden = !piece.imported;
+    $('lesson-inst').hidden = done;
+    $('lesson-inst').textContent = `Instrument: ${INSTRUMENTS[piece.inst].name}`;
   }
 
   function ready(title = '') {
@@ -466,7 +471,7 @@ export function initPractice(app, onResult, onFix) {
       piece.parts[piece.part].notes = notes;
       board.notes = placeIn(notes, board.from, board.to);
       map.draw(board.notes);
-      onFix();
+      onChange();
     },
     done() {
       closeFix();
@@ -559,6 +564,20 @@ export function initPractice(app, onResult, onFix) {
     sound = all[(all.indexOf(sound) + 1) % all.length];
     ready();
   });
+  $('lesson-inst').addEventListener('click', () => app.pickInstrument({
+    selected: piece.inst, text: 'Wer soll die Melodie spielen? Tippe eins an und hör rein.', action: 'Nehmen',
+    sample(inst) {
+      const rate = piece.bpm / 60;
+      const [shift, notes] = [shiftFor(inst, board.notes), board.notes.slice(first)];
+      return phrases(notes, inst).map((phrase) => ({ ...played(phrase, inst, shift, rate), t: (phrase.beat - notes[0].beat) / rate })).filter(({ t }) => t < TASTE);
+    },
+    onDone(inst) {
+      piece.inst = inst;
+      if (piece.imported) onChange();
+      board.shift = shiftFor(inst, board.notes);
+      ready(goTo(board.notes[first].beat));
+    },
+  }));
   $('lesson-start').addEventListener('click', start);
   $('lesson-restart').addEventListener('click', () => { first = 0; ready(); });
   $('lesson-other').addEventListener('click', () => history.back());

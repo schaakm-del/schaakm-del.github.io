@@ -10,6 +10,7 @@ export const WINDOW = 0.2; // Sekunden, die ein Ton im Takt daneben liegen darf
 const MIN_WHITES = 8; // mindestens eine Oktave zeigen
 const LAST = 100000; // Schläge: weit hinter dem Ende des längsten Songs; das Zeichnen zählt sie einzeln ab
 const CHORD = 0.06; // Schläge: was dichter zusammen liegt, gilt als gleichzeitig
+const TIED = 0.02; // Schläge zwischen zwei Tönen, die ineinander übergehen
 
 /** [[Tonhöhe oder null, Länge], …] -> [{ beat, midi, beats }] */
 export function fromSequence(sequence, upbeat = 0) {
@@ -38,16 +39,54 @@ export function melody(notes) {
   return line;
 }
 
+/**
+ * Wie das Instrument inst die Noten spielt: [{ beat, midi, beats, vel, glides }], glides = [[Schläge ab Beginn, Tonhöhe], …].
+ * Noten aus einer Aufnahme folgen ihrem Tonverlauf (bend). Was dort verbunden ist, gleitet ohne neuen Anschlag ineinander,
+ * außer auf gezupften Saiten.
+ */
+export function phrases(notes, inst) {
+  const legato = INSTRUMENTS[inst].kind !== 'pluck';
+  const found = [];
+  let last;
+  for (const note of notes) {
+    const { beat, midi, beats, vel = 0.8, bend = [[0, 0]] } = note;
+    const line = bend.filter(([at], i) => !i || at < beats).map(([at, off]) => [beat + at, midi + off]);
+    const phrase = found.at(-1);
+    if (legato && note.bend && last?.bend && midi !== last.midi && beat - last.beat - last.beats < TIED) {
+      phrase.glides.push(...line.map(([at, height]) => [at - phrase.beat, height]));
+      phrase.beats = beat + beats - phrase.beat;
+    } else {
+      found.push({ beat, midi: line[0][1], beats, vel, glides: line.slice(1).map(([at, height]) => [at - beat, height]) });
+    }
+    last = note;
+  }
+  return found;
+}
+
+/** Sekunden, die ein Instrument nach seinem Einsatz braucht, bis man es auf seiner Höhe hört. Neben einer Aufnahme setzt es so viel früher ein. */
+export const LEAD = 0.03;
+
+/** Ereignis für den Klangerzeuger aus einem Stück von phrases. shift = Halbtöne höher, rate = Schläge je Sekunde. */
+export const played = ({ midi, beats, vel, glides }, inst, shift, rate) => ({
+  type: 'note', inst, midi: midi + shift, dur: beats / rate, vel, glides: glides.map(([at, height]) => [at / rate, height + shift]),
+});
+
+/** Die Note ohne das, was an der Aufnahme gemessen ist: neu gesetzt oder verschoben gilt es nicht mehr. */
+export const struck = ({ beat, midi, beats }) => ({ beat, midi, beats });
+
 const enough = (notes) => notes.length >= 4;
 
 /** Eine Studio-Spur als Übungsstück; undefined, wenn sie keine Melodie enthält. */
 export function pieceFromTrack({ id, name, inst, events, grid }) {
   const rate = (grid?.bpm ?? 100) / 60;
-  const played = events.filter((e) => e.type === 'note');
-  const notes = melody(played.map((e) => ({ beat: (e.t - (grid?.start ?? 0)) * rate, midi: e.midi, beats: e.dur * rate })));
+  const heard = events.filter((e) => e.type === 'note');
+  const notes = melody(heard.map((e) => ({
+    beat: (e.t - (grid?.start ?? 0)) * rate, midi: e.midi, beats: e.dur * rate,
+    ...(e.bend && { vel: e.vel, bend: e.bend.map(([at, off]) => [Math.round(at * rate * 1e3) / 1e3, off]) }), // nur aus Aufnahmen
+  })));
   if (!enough(notes)) return undefined;
-  const heard = played[0].inst ?? inst;
-  return { id: `spur-${id}`, name, inst: INSTRUMENTS[heard] ? heard : 'org', bpm: rate * 60, rhythm: null, parts: [{ name, notes }], part: 0 };
+  const player = heard[0].inst ?? inst;
+  return { id: `spur-${id}`, name, inst: INSTRUMENTS[player] ? player : 'org', bpm: rate * 60, rhythm: null, parts: [{ name, notes }], part: 0 };
 }
 
 /** Eine gelesene MIDI-Datei als Übungsstück, beginnend mit dem Takt der ersten Note. */
@@ -63,11 +102,13 @@ export function pieceFromMidi({ bpm, quarters, tracks }, name) {
 }
 
 /* Gespeicherte Lieder und Ergebnisse prüfen */
-const isNote = (n) => Boolean(n) && within(n.beat, -LAST, LAST) && within(n.beats, 0, LAST) && n.beats > 0 && within(n.midi, 0, 127);
+const isBend = (bend) => Array.isArray(bend) && bend.length > 0 && bend[0]?.[0] === 0 && bend.every((point) => within(point?.[0], 0, LAST) && within(point[1], -12, 12));
+const isNote = (n) => Boolean(n) && within(n.beat, -LAST, LAST) && within(n.beats, 0, LAST) && n.beats > 0 && within(n.midi, 0, 127)
+  && (n.vel === undefined || within(n.vel, 0, 1)) && (n.bend === undefined || isBend(n.bend));
 const isPart = (part) => typeof part?.name === 'string' && Array.isArray(part.notes) && part.notes.length > 0 && part.notes.every(isNote);
 export const isPiece = (p) => Boolean(p) && typeof p.id === 'string' && typeof p.name === 'string' && isName(p.inst) && Boolean(INSTRUMENTS[p.inst])
   && within(p.bpm, 1, 999) && Array.isArray(p.parts) && p.parts.every(isPart) && Number.isInteger(p.part) && Boolean(p.parts[p.part])
-  && (p.original === undefined || p.original === true) && (p.tune === undefined || within(p.tune, -1, 1));
+  && (p.original === undefined || p.original === true) && (p.search === undefined || within(p.search, 0, 99)) && (p.tune === undefined || within(p.tune, -1, 1));
 export const isResult = (r) => within(r?.stars, 0, 3) && within(r?.share, 0, 1);
 
 /** Fügt nach der Note index eine gleich hohe ein: in die Lücke dahinter, sonst teilen sich beide ihre Länge. */
@@ -76,8 +117,8 @@ export function insertAfter(notes, index) {
   const end = note.beat + note.beats;
   const gap = (notes[index + 1]?.beat ?? end + note.beats) - end;
   const added = gap < CHORD * 2
-    ? [{ ...note, beats: note.beats / 2 }, { ...note, beat: note.beat + note.beats / 2, beats: note.beats / 2 }]
-    : [note, { ...note, beat: end, beats: Math.min(gap, note.beats) }];
+    ? [{ ...note, beats: note.beats / 2 }, { ...struck(note), beat: note.beat + note.beats / 2, beats: note.beats / 2 }]
+    : [note, { ...struck(note), beat: end, beats: Math.min(gap, note.beats) }];
   return [...notes.slice(0, index), ...added, ...notes.slice(index + 1)];
 }
 
@@ -122,10 +163,13 @@ export function fit(notes, maxWhites, minWhites = MIN_WHITES) {
 export class Lesson {
   #origin = 0; // Audio-Zeit, zu der es bei start losgeht
   #last = 0;
-  #handed = 0; // so viele Noten hat upcoming() schon herausgegeben
+  #phrases; // zum Vorspielen
+  #handed = 0; // so viele davon hat upcoming() schon herausgegeben
 
-  constructor(notes, { mode, bpm, start }) {
+  /** inst spielt beim Zuhören. */
+  constructor(notes, { mode, bpm, start, inst = 'org' }) {
     this.notes = notes.map((n) => ({ ...n, state: 'open' }));
+    this.#phrases = phrases(notes, inst);
     this.mode = mode;
     this.rate = bpm / 60; // Schläge pro Sekunde
     this.start = start;
@@ -192,14 +236,14 @@ export class Lesson {
     return note;
   }
 
-  /** Vorspielen: Noten, die bis zur Audio-Zeit until beginnen, je einmal. */
+  /** Vorspielen: was bis zur Audio-Zeit until beginnt, je einmal, mit seinem Beginn when; siehe phrases. */
   upcoming(until) {
     const due = [];
-    for (; this.#handed < this.notes.length; this.#handed++) {
-      const note = this.notes[this.#handed];
-      const when = this.#origin + (note.beat - this.start) / this.rate;
+    for (; this.#handed < this.#phrases.length; this.#handed++) {
+      const phrase = this.#phrases[this.#handed];
+      const when = this.#origin + (phrase.beat - this.start) / this.rate;
       if (when > until) break;
-      due.push({ note, when });
+      due.push({ ...phrase, when });
     }
     return due;
   }
