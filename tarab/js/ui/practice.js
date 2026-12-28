@@ -6,6 +6,7 @@ import { openBusy } from './busy.js';
 import { $, chips } from './dom.js';
 import { octaveShift, pianoRow, touchKeys } from './keys.js';
 import { calm, celebrate } from './motion.js';
+import { initSongMap } from './songmap.js';
 
 const SPEEDS = [1, .75, .5];
 const RUN_UP = 2; // Schläge Anlauf vor dem ersten Ton
@@ -22,9 +23,14 @@ const HINTS = {
   tempo: 'Drück die Taste, wenn die Note unten ankommt.',
 };
 // Was man bei einem geholten Song hört. Beim Üben kommt das Keyboard von den eigenen Fingern, dort geht nur mit oder ohne Original.
-const SOUNDS = { original: 'Original', both: 'Original + Noten', notes: 'Nur Noten' };
+const SOUNDS = { original: 'Original', both: 'Beides', notes: 'Nur Noten' };
 const BEHIND = .55; // Lautstärke des Originals hinter dem eigenen Spiel
 const OFF = .07; // Sekunden, die das Original beim Üben neben den Noten liegen darf
+const SECTION = 12; // so viele Noten hat eine Stelle, die wiederholt wird
+const EXACT = .07; // Sekunden, um die ein Ton im Takt noch genau sitzt
+const SHOWN = 5; // ab so vielen richtigen Tönen in Folge läuft der Zähler mit
+const CHEERS = new Map([[10, ['bilder/muetze.webp', 'Läuft!']], [25, ['bilder/lachend.webp', 'Stark!']], [50, ['bilder/trio.webp', 'Wahnsinn!']]]);
+const GLOW = 620; // Millisekunden, die ein Treffer nachleuchtet
 const PRAISE = [
   ['bilder/ernst.webp', 'Nochmal!'], ['bilder/muetze.webp', 'Wird schon!'], ['bilder/lachend.webp', 'Stark!'], ['bilder/trio.webp', 'Perfekt!'],
 ];
@@ -41,7 +47,9 @@ export function initPractice(app, onResult) {
   let board = null; // Noten und Tasten passend zur Bildschirmbreite
   let lesson = null; // laufende Übung
   let frame = 0;
-  let sparks = [];
+  let effects = []; // Funken, Licht und Worte getroffener Noten
+  let first = 0; // Note, bei der es losgeht
+  let looping = false; // nur die Stelle ab first üben, immer wieder
   let drawn = NaN; // Songposition des gezeichneten Bildes
   let sound = 'original'; // aus SOUNDS
   let original; // Aufnahme des Songs im gewählten Tempo
@@ -101,8 +109,75 @@ export function initPractice(app, onResult) {
       notes, columns, width, height, rhythm, cycle,
       shift: octaveShift(piece.inst, middle) + (piece.tune ?? 0), // so klingt jede Taste, wie das Original gestimmt ist
       perBeat: height / Math.max(2, Math.min(4, height * shortest / 26)), // Pixel pro Schlag: auch kurze Noten bleiben lesbar
-      start: cycle * Math.floor((notes[0].beat - RUN_UP) / cycle),
     };
+    map.draw(notes);
+  }
+
+  /* ---------- Stelle im Song ---------- */
+  const chosen = () => board.notes.slice(first, looping ? first + SECTION : undefined);
+  /** Schlag, bei dem die Übung anläuft. Mit Rhythmus ist das eine Eins, damit der Beat richtig einsetzt. */
+  function runUp() {
+    const start = board.notes[first].beat - RUN_UP;
+    return mode === 'wait' ? start : board.cycle * Math.floor(start / board.cycle);
+  }
+  function clock(beats) {
+    const seconds = Math.max(0, Math.round(beats * 60 / (piece.bpm * speed)));
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  }
+  /** Merkt sich die erste Note ab hier. Ergebnis: Überschrift für die Karte. */
+  function goTo(position) {
+    const index = board.notes.findIndex((n) => n.beat >= position - .01);
+    first = index < 0 ? board.notes.length - 1 : index;
+    return first ? `Ab ${clock(board.notes[first].beat)}` : '';
+  }
+  let resume = false;
+  const map = initSongMap({
+    label: clock,
+    drag(position) {
+      resume ||= Boolean(lesson);
+      halt();
+      $('lesson-card').hidden = true;
+      draw(position, board.notes);
+    },
+    drop(position) {
+      const title = goTo(position);
+      ready(title);
+      if (resume) start();
+      resume = false;
+    },
+  });
+  $('lesson-loop').addEventListener('click', () => {
+    looping = !looping;
+    $('lesson-loop').setAttribute('aria-pressed', looping);
+    const title = lesson ? goTo(lesson.position) : '';
+    ready(title);
+    app.toast(looping ? `Diese ${chosen().length} Noten kommen jetzt immer wieder.` : 'Jetzt läuft wieder der ganze Song.');
+  });
+
+  /* ---------- Serie ---------- */
+  let counted = 0;
+  function showStreak() {
+    const streak = lesson?.streak ?? 0;
+    if (streak === counted) return;
+    counted = streak;
+    const el = $('lesson-streak');
+    el.hidden = streak < SHOWN;
+    if (el.hidden) return;
+    el.firstElementChild.textContent = streak;
+    if (!calm) el.animate({ transform: ['scale(1.3)', 'none'] }, { duration: 180, easing: 'ease-out' });
+  }
+  /** Eine Figur schaut kurz herein. */
+  function cheer(image, word) {
+    const el = $('lesson-cheer');
+    el.querySelector('img').src = image;
+    el.querySelector('b').textContent = word;
+    el.getAnimations().forEach((move) => move.cancel());
+    el.animate([
+      { transform: 'translateX(110%) rotate(12deg)', opacity: 1, easing: 'cubic-bezier(.2, 1.3, .5, 1)' },
+      { transform: 'none', opacity: 1, offset: .25 },
+      { transform: 'none', opacity: 1, offset: .75, easing: 'ease-in' },
+      { transform: 'translateX(110%) rotate(12deg)', opacity: 1 },
+    ], { duration: 1700 });
   }
 
   /* ---------- Bild ---------- */
@@ -123,6 +198,17 @@ export function initPractice(app, onResult) {
 
   // Kelim-Borte: gestufte Dreiecke, ihre breite Seite liegt außen. Ein Rapport länger als die Bahn, damit sie endlos rollen kann.
   const REPEAT = 2 * BRAID;
+  // Lichtstrahl über einer Taste, einmal gemalt und dann nur noch gestreckt
+  const beam = document.createElement('canvas');
+  [beam.width, beam.height] = [1, 128];
+  {
+    const light = beam.getContext('2d');
+    const fade = light.createLinearGradient(0, 0, 0, 128);
+    fade.addColorStop(0, '#f6c06300');
+    fade.addColorStop(1, '#f6c063');
+    light.fillStyle = fade;
+    light.fillRect(0, 0, 1, 128);
+  }
   const braid = document.createElement('canvas');
   function weave(height) {
     [braid.width, braid.height] = [BRAID, height + REPEAT];
@@ -147,6 +233,21 @@ export function initPractice(app, onResult) {
       paint.fillStyle = b % cycle ? '#ffffff14' : '#ffffff40';
       paint.fillRect(0, height - (b - position) * perBeat, width, b % cycle ? 1 : 2);
     }
+    const shine = (key, strength, share = .6) => {
+      const { x, w } = columns.get(key);
+      paint.globalAlpha = strength;
+      paint.drawImage(beam, x, height * (1 - share), w, height * share);
+    };
+    const time = performance.now();
+    effects = effects.filter((e) => time - e.at < GLOW);
+    for (const { key, at } of effects) shine(key, .75 * (1 - (time - at) / GLOW));
+    for (const note of notes) {
+      if (note.beat > position) break;
+      // Was gerade klingt, leuchtet; beim Üben zeigt das Licht, auf welche Taste die Note wartet
+      if (position < note.beat + note.beats && (mode === 'listen' || note.state === 'hit')) shine(note.key, .4);
+      else if (lesson && mode === 'wait' && note.state === 'open') shine(note.key, .55, .35);
+    }
+    paint.globalAlpha = 1;
     paint.textAlign = 'center';
     for (const note of notes) {
       const bottom = height - (note.beat - position) * perBeat;
@@ -165,13 +266,26 @@ export function initPractice(app, onResult) {
       paint.fillText(noteName(note.midi), x + w / 2, bottom - THICK - 4);
     }
     paint.globalAlpha = 1;
-    // Funken, wenn eine Note getroffen wurde
-    const time = performance.now();
-    sparks = sparks.filter((s) => time - s.at < 380);
-    paint.fillStyle = '#f6c063';
-    for (const { x, at } of sparks) {
+    // Funken und, im Takt, wie genau es war
+    for (const { key, at, word } of effects) {
+      const { x: left, w } = columns.get(key);
+      const x = left + w / 2;
+      if (word) {
+        const t = (time - at) / GLOW;
+        paint.globalAlpha = Math.min(1, 2 * (1 - t));
+        paint.font = '400 24px Lalezar, sans-serif';
+        paint.lineWidth = 5;
+        paint.strokeStyle = '#2a0f2d';
+        paint.fillStyle = word === 'Genau!' ? '#f6c063' : '#fdf1dc';
+        const inside = Math.min(width - 38, Math.max(38, x));
+        paint.strokeText(word, inside, height - 60 - 50 * t);
+        paint.fillText(word, inside, height - 60 - 50 * t);
+        paint.globalAlpha = 1;
+      }
       const t = (time - at) / 380;
+      if (t >= 1) continue;
       const size = 9 * (1 - t);
+      paint.fillStyle = '#f6c063';
       for (let i = 0; i < 7; i++) {
         const angle = Math.PI * (1 + i / 6);
         paint.save();
@@ -209,8 +323,14 @@ export function initPractice(app, onResult) {
       light('next', lesson.next ? [lesson.next.key] : []);
       if (mode === 'wait' && original) follow(position);
     }
-    if (position !== drawn || sparks.length) draw(position, notes); // wartet die Übung auf eine Taste, steht das Bild
-    if (lesson.done) finish();
+    showStreak();
+    if (position !== drawn || effects.length) { // wartet die Übung auf eine Taste, steht das Bild
+      draw(position, notes);
+      map.place(position);
+    }
+    if (!lesson.done) return;
+    if (looping && mode !== 'listen') start();
+    else finish();
   }
 
   /** Beim Üben läuft das Original nur, solange die Noten laufen, und wartet mit ihnen auf die richtige Taste. */
@@ -252,7 +372,7 @@ export function initPractice(app, onResult) {
     if (board.rhythm) beat.setRhythm(board.rhythm.id);
     const when = ctx.currentTime + .15;
     const waits = mode === 'wait';
-    lesson = new Lesson(board.notes, { mode, bpm: beat.bpm, start: waits ? board.notes[0].beat - RUN_UP : board.start });
+    lesson = new Lesson(chosen(), { mode, bpm: beat.bpm, start: runUp() });
     lesson.begin(when);
     if (original && !waits) {
       const from = lesson.start / lesson.rate;
@@ -269,7 +389,9 @@ export function initPractice(app, onResult) {
     if (lesson && mode === 'listen') engine.stopAll();
     light('next', []);
     light('down', []);
+    effects = [];
     lesson = null;
+    showStreak();
   }
 
   function card({ image, title, stars, text, button, done = false }) {
@@ -288,20 +410,25 @@ export function initPractice(app, onResult) {
   function ready(title = '') {
     halt();
     showSound();
-    draw(board.start, board.notes);
+    draw(runUp(), chosen());
+    map.place(board.notes[first].beat);
+    map.announce();
+    if (looping) map.mark(chosen()[0].beat, chosen().at(-1).beat + chosen().at(-1).beats);
+    else map.mark();
     card({ title, text: HINTS[mode], button: 'Start' });
   }
 
   function finish() {
     const heardOnly = mode === 'listen';
     const result = lesson.result();
+    const { longest } = lesson;
     silence(1.5); // ausklingen lassen statt abreißen
     halt();
     if (heardOnly) { pick('wait'); ready('Jetzt du!'); return; }
-    const best = onResult(piece, result);
+    const best = first || looping ? false : onResult(piece, result); // nur ganze Durchgänge zählen
     const [image, title] = PRAISE[result.stars];
     const percent = Math.round(result.share * 100);
-    card({ image, title, stars: result.stars, text: `${percent} % getroffen${best ? ', dein bestes Ergebnis' : ''}.`, button: 'Nochmal', done: true });
+    card({ image, title, stars: result.stars, text: `${percent} % getroffen${best ? ', dein bestes Ergebnis' : ''}. Längste Serie: ${longest}.`, button: 'Nochmal', done: true });
     if (result.stars === 3) celebrate($('lesson-card'));
   }
 
@@ -316,8 +443,10 @@ export function initPractice(app, onResult) {
         // Kommt eine Taste im Song in zwei Stimmungen vor (E und E↓), gilt die der nächsten Note
         midi = (note ?? lesson.notes.find((n) => n.state === 'open' && n.key === key))?.midi ?? midi;
         if (note) {
-          const { x, w } = board.columns.get(key);
-          sparks.push({ x: x + w / 2, at: performance.now() });
+          const off = (lesson.position - note.beat) / lesson.rate;
+          const word = mode === 'tempo' ? (Math.abs(off) < EXACT ? 'Genau!' : off < 0 ? 'zu früh' : 'zu spät') : undefined;
+          effects.push({ key, word, at: performance.now() });
+          if (CHEERS.has(lesson.streak)) cheer(...CHEERS.get(lesson.streak));
         } else if (mode !== 'listen') {
           el.classList.add('wrong');
           setTimeout(() => el.classList.remove('wrong'), 260);
@@ -347,7 +476,7 @@ export function initPractice(app, onResult) {
   function showSound() {
     if (!choices().includes(sound)) sound = 'original';
     $('lesson-sound').hidden = !piece.original;
-    $('lesson-sound').textContent = mode === 'listen' ? SOUNDS[sound] : `${sound === 'notes' ? 'Ohne' : 'Mit'} Original`;
+    $('lesson-sound').textContent = mode === 'listen' ? SOUNDS[sound] : `Original ${sound === 'notes' ? 'aus' : 'an'}`;
   }
   $('lesson-sound').addEventListener('click', () => {
     const all = choices();
@@ -355,21 +484,25 @@ export function initPractice(app, onResult) {
     ready();
   });
   $('lesson-start').addEventListener('click', start);
-  $('lesson-restart').addEventListener('click', () => ready());
+  $('lesson-restart').addEventListener('click', () => { first = 0; ready(); });
   $('lesson-other').addEventListener('click', () => history.back());
 
   const visible = () => piece && !$('lesson').hidden;
-  document.addEventListener('visibilitychange', () => { if (document.hidden && lesson) ready(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && lesson) ready(goTo(lesson.position)); });
   addEventListener('resize', () => {
     if (!visible() || canvas.parentElement.clientWidth === board.width) return;
+    const title = lesson ? goTo(lesson.position) : ''; // beim Drehen des Handys geht es an derselben Stelle weiter
     halt();
     layout();
-    ready();
+    ready(title);
   });
 
   return {
     /** Stück auswählen; die Seite selbst öffnet sich über #lesson. */
-    open(next) { piece = next; },
+    open(next) {
+      piece = next;
+      first = 0;
+    },
     show() {
       if (!piece) { location.replace('#learn'); return; }
       app.beat.stop();
@@ -380,6 +513,7 @@ export function initPractice(app, onResult) {
       chips(parts, piece.parts.map((part, i) => ({ id: String(i), name: part.name })), String(piece.part), (i) => {
         halt();
         piece.part = +i;
+        first = 0;
         layout();
         ready();
       });
