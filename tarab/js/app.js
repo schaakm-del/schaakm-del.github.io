@@ -172,10 +172,6 @@ function route() {
     history.replaceState(history.state, '', '#mixer'); // Neuladen soll den Song nicht nochmal öffnen
     app.share.receive(hash);
   }
-  if (hash.startsWith('#spezial=')) {
-    history.replaceState(history.state, '', '#learn'); // der Code soll nicht in der Adresse stehen bleiben
-    app.unlock(hash);
-  }
   const id = location.hash.slice(1);
   show(SCREENS.includes(id) ? id : 'menu');
 }

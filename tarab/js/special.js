@@ -1,6 +1,4 @@
-// „Manuel Spezial“: feste Liste seiner Lieder. Aufnahmen und Melodien gehören den Künstlern, darum stehen hier nur Titel und Länge.
-// Ton und Noten kommen entweder mit seinem Link (private.js) oder aus eigenen Dateien, die an ihrer Länge erkannt werden.
-const LONG = 1.5; // Sekunden, um die eine andere Abschrift desselben Liedes abweichen darf
+// „Manuel Spezial“: feste Liste seiner Lieder. Ton und Noten jedes Teils liegen in privat/ (private.js).
 
 /** cuts = Sekunden, an denen ein neuer Teil beginnt: leise Stellen, höchstens vier Minuten auseinander */
 export const SPECIAL = [
@@ -13,11 +11,8 @@ export const SPECIAL = [
   ...song,
   id: `spezial-${s + 1}`,
   parts: song.cuts.map((from, i) => ({
-    id: `spezial-${s + 1}-${i + 1}`, title: `${song.name}, Teil ${i + 1}`, name: `Teil ${i + 1}`, from, to: song.cuts[i + 1] ?? song.seconds + LONG,
+    id: `spezial-${s + 1}-${i + 1}`, title: `${song.name}, Teil ${i + 1}`, name: `Teil ${i + 1}`, from, to: song.cuts[i + 1] ?? song.seconds,
   })),
 }));
 
 export const PARTS = SPECIAL.flatMap(({ parts }) => parts);
-
-/** Welches der Lieder so lang ist. */
-export const songOf = (seconds) => SPECIAL.find((song) => Math.abs(song.seconds - seconds) <= LONG);

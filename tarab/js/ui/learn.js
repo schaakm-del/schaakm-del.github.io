@@ -183,8 +183,6 @@ export function initLearn(app) {
     },
   });
 
-  app.unlock = special.enter;
-
   function openNew(piece) {
     imports = [...imports, { ...piece, imported: true, original: true }];
     if (!saveJson(IMPORTS_KEY, imports)) app.toast('Der Speicher ist voll. Die Noten bleiben nur bis zum Schließen.');
@@ -202,7 +200,7 @@ export function initLearn(app) {
     const slow = setTimeout(app.toast, 300, 'Einen Moment, das Lied wird geöffnet …');
     const sound = await app.originals.get(id, 1);
     clearTimeout(slow);
-    if (!sound) { app.toast('Das Lied ist nicht mehr da. Lade es nochmal.'); special.refresh(); return; }
+    if (!sound) { app.toast('Das Lied ist nicht mehr da. Tipp es nochmal an.'); special.refresh(); return; }
     await withMelody(app, sound.getChannelData(0), sound.sampleRate, (found) => {
       const piece = pieceFromSound(title, found);
       if (piece) openNew({ ...piece, id });
