@@ -12,6 +12,15 @@ const LAST = 100000; // Schläge: weit hinter dem Ende des längsten Songs; das 
 const CHORD = 0.06; // Schläge: was dichter zusammen liegt, gilt als gleichzeitig
 const TIED = 0.02; // Schläge zwischen zwei Tönen, die ineinander übergehen
 
+const OCTAVES = [-36, -24, -12, 0, 12, 24, 36];
+const WIDE = 7; // Halbtöne: Weiter springt eine Melodie selten
+const AROUND = 9; // Halbtöne: weiter soll sie sich nicht von ihrer Mitte entfernen
+const LEAP = 4; // Kosten je Oktave, die ein Sprung zu weit ist
+const MOVE = 0.3; // Kosten dafür, die Oktave zu wechseln
+const STRAY = 2; // Kosten je Sekunde und Oktave zu weit weg von der Mitte
+const MOVED = 1; // Kosten je Sekunde in einer anderen Oktave: kurze Verwechslungen rücken zurecht, echte Sprünge bleiben
+const APART = 1; // Sekunden: Nach so langer Pause stört kein Sprung mehr
+
 /** [[Tonhöhe oder null, Länge], …] -> [{ beat, midi, beats }] */
 export function fromSequence(sequence, upbeat = 0) {
   let beat = -upbeat;
@@ -40,19 +49,50 @@ export function melody(notes) {
 }
 
 /**
+ * Legt eine gefundene Melodie in eine gemeinsame Lage. Sänger und Vorspiel liegen oft Oktaven auseinander, und manchmal verwechselt
+ * die Suche einen Ton mit seinem Oberton: Ein einzelnes Instrument spränge hin und her. Gesucht sind die Oktaven mit den
+ * wenigsten weiten Sprüngen nahe der Mitte. notes mit Zeiten in Schlägen, rate = Schläge je Sekunde.
+ */
+export function settle(notes, rate) {
+  if (!notes.length) return notes;
+  const sorted = [...notes].sort((a, b) => a.midi - b.midi);
+  let left = notes.reduce((sum, { beats }) => sum + beats, 0) / 2;
+  const { midi: middle } = sorted.find(({ beats }) => (left -= beats) <= 0) ?? sorted.at(-1);
+  const beyond = (distance, free) => Math.max(0, Math.abs(distance) - free) / 12;
+  let costs = OCTAVES.map(() => 0);
+  const from = notes.map((note, i) => {
+    const last = notes[i - 1];
+    const close = last ? Math.max(0, 1 - (note.beat - last.beat - last.beats) / rate / APART) : 0;
+    const ways = OCTAVES.map((octave, o) => OCTAVES.map((before, b) => costs[b] + (o === b ? 0 : MOVE * close)
+      + (last ? LEAP * close * beyond(note.midi + octave - last.midi - before, WIDE) : 0)));
+    const best = ways.map((way) => way.indexOf(Math.min(...way)));
+    costs = ways.map((way, o) => way[best[o]]
+      + note.beats / rate * (STRAY * beyond(note.midi + OCTAVES[o] - middle, AROUND) + (OCTAVES[o] ? MOVED : 0)));
+    return best;
+  });
+  let o = costs.indexOf(Math.min(...costs));
+  const settled = [];
+  for (let i = notes.length - 1; i >= 0; i--) {
+    settled[i] = { ...notes[i], midi: notes[i].midi + OCTAVES[o] };
+    o = from[i][o];
+  }
+  return settled;
+}
+
+/**
  * Wie das Instrument inst die Noten spielt: [{ beat, midi, beats, vel, glides }], glides = [[Schläge ab Beginn, Tonhöhe], …].
  * Noten aus einer Aufnahme folgen ihrem Tonverlauf (bend). Was dort verbunden ist, gleitet ohne neuen Anschlag ineinander,
- * außer auf gezupften Saiten.
+ * außer auf gezupften Saiten. Auch auf wenigen sichtbaren Tasten klingt die Melodie in ihrer wahren Lage (pitch).
  */
 export function phrases(notes, inst) {
   const legato = INSTRUMENTS[inst].kind !== 'pluck';
   const found = [];
   let last;
   for (const note of notes) {
-    const { beat, midi, beats, vel = 0.8, bend = [[0, 0]] } = note;
-    const line = bend.filter(([at], i) => !i || at < beats).map(([at, off]) => [beat + at, midi + off]);
+    const { beat, midi, pitch = midi, beats, vel = 0.8, bend = [[0, 0]] } = note;
+    const line = bend.filter(([at], i) => !i || at < beats).map(([at, off]) => [beat + at, pitch + off]);
     const phrase = found.at(-1);
-    if (legato && note.bend && last?.bend && midi !== last.midi && beat - last.beat - last.beats < TIED) {
+    if (legato && note.bend && last?.bend && pitch !== (last.pitch ?? last.midi) && beat - last.beat - last.beats < TIED) {
       phrase.glides.push(...line.map(([at, height]) => [at - phrase.beat, height]));
       phrase.beats = beat + beats - phrase.beat;
     } else {
@@ -80,11 +120,12 @@ const enough = (notes) => notes.length >= 4;
 export function pieceFromTrack({ id, name, inst, events, grid }) {
   const rate = (grid?.bpm ?? 100) / 60;
   const heard = events.filter((e) => e.type === 'note');
-  const notes = melody(heard.map((e) => ({
+  const line = melody(heard.map((e) => ({
     beat: (e.t - (grid?.start ?? 0)) * rate, midi: e.midi, beats: e.dur * rate,
     ...(e.bend && { vel: e.vel, bend: e.bend.map(([at, off]) => [Math.round(at * rate * 1e3) / 1e3, off]) }), // nur aus Aufnahmen
   })));
-  if (!enough(notes)) return undefined;
+  if (!enough(line)) return undefined;
+  const notes = heard[0].bend ? settle(line, rate) : line;
   const player = heard[0].inst ?? inst;
   return { id: `spur-${id}`, name, inst: INSTRUMENTS[player] ? player : 'org', bpm: rate * 60, rhythm: null, parts: [{ name, notes }], part: 0 };
 }
@@ -122,12 +163,12 @@ export function insertAfter(notes, index) {
   return [...notes.slice(0, index), ...added, ...notes.slice(index + 1)];
 }
 
-/** Tasten zu den Noten; was außerhalb von from bis to liegt, rückt um Oktaven herein. */
+/** Tasten zu den Noten; was außerhalb von from bis to liegt, rückt um Oktaven herein. pitch = Tonhöhe ohne dieses Rücken. */
 export const placeIn = (notes, from, to) => notes.map((note) => {
   let { midi } = note;
   while (keyOf(midi) < from) midi += 12;
   while (keyOf(midi) > to) midi -= 12;
-  return { ...note, midi, key: keyOf(midi) };
+  return { ...note, midi, key: keyOf(midi), pitch: note.midi };
 });
 
 /** Tastenbereich für ein Lied mit den Noten darin. minWhites = so viele weiße Tasten sind mindestens zu sehen. */

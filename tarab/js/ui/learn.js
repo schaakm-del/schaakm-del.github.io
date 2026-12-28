@@ -15,7 +15,7 @@ const RESULTS_KEY = 'tarab.lernen.v1'; // { Song-ID: { stars, share } }
 const IMPORTS_KEY = 'tarab.lieder.v1'; // dazugeholte Songs als Übungsstücke
 const LONGEST_SONG = 240; // Sekunden, in denen die Melodie gesucht wird, auch am Mikrofon
 const NAME_LENGTH = 28;
-const SEARCH = 3; // Stand der Notensuche: Songs mit älteren Noten bekommen beim Öffnen neue angeboten
+const SEARCH = 4; // Stand der Notensuche: Songs mit älteren Noten bekommen beim Öffnen neue angeboten
 const NEWS = 5000; // Millisekunden, nach denen die Liste für alle nach neuen Songs fragt
 const LEVELS = ['', 'leicht', 'mittel', 'schwer'];
 
