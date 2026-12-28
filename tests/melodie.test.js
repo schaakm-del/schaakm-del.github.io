@@ -69,6 +69,15 @@ test('findMelody: Rauschen und bloße Trommelschläge ergeben nichts', async () 
   for (const sound of [steady, beats]) assert.deepEqual(await findMelody(sound, RATE), { notes: [], tune: 0 });
 });
 
+test('findMelody: auch ein leises Vorspiel bekommt seine Noten', async () => {
+  const line = Array.from({ length: 60 }, (_, i) => ({ t: 0.2 + i * 0.35, midi: [62, 65, 67, 65][i % 4], dur: 0.33 }));
+  const sound = render(line, 21.5);
+  const loud = 0.2 + 20 * 0.35; // so lange spielt nur das Keyboard, leise
+  for (let i = 0; i < loud * RATE; i++) sound[i] *= 0.2;
+  const { notes } = await findMelody(sound, RATE);
+  assert.deepEqual(notes.map(({ midi }) => midi), line.map(({ midi }) => midi));
+});
+
 /** Töne, deren Höhe pitch(i, s) in jeder Sekunde s vorgibt; decay = Dezibel je Sekunde, um die sie leiser werden, colour = Stärke der Obertöne. */
 function sing(count, dur, pitch, decay = 0, colour = [1, 0.6, 0.36, 0.22, 0.13, 0.08]) {
   const out = new Float32Array(Math.round((count * dur + 0.4) * RATE));

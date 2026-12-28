@@ -4,13 +4,26 @@ const REACH = 0.012; // so weit darf ein Stück verschoben werden, bis die Welle
 const COARSE = 8; // Schrittweite der groben Suche in Proben
 const BREATH = 400; // Stücke zwischen zwei Pausen für die Oberfläche
 
-/** Ergebnis: Aufnahme in neuer Länge, speed 0,5 = halb so schnell. onProgress meldet den Anteil und darf abbrechen, indem es wirft. */
-export async function stretch(samples, rate, speed, onProgress = () => {}) {
+/** Alle Tonspuren zu einer gemischt */
+export function together(tracks) {
+  if (tracks.length === 1) return tracks[0];
+  const sum = tracks[0].slice();
+  for (const track of tracks.slice(1)) for (let i = 0; i < sum.length; i++) sum[i] += track[i];
+  return sum;
+}
+
+/**
+ * tracks = gleich lange Tonspuren einer Aufnahme; sie bleiben aufeinander. Ergebnis: dieselben Spuren in neuer Länge, speed 0,5 = halb
+ * so schnell. onProgress meldet den Anteil und darf abbrechen, indem es wirft.
+ */
+export async function stretch(tracks, rate, speed, onProgress = () => {}) {
+  const samples = together(tracks);
   const hop = Math.round((FRAME * rate) / 2);
   const size = 2 * hop;
   const reach = Math.round(REACH * rate);
   const fade = Float32Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos((Math.PI * (i + 0.5)) / hop));
-  const out = new Float32Array(Math.floor(samples.length / speed));
+  const length = Math.floor(samples.length / speed);
+  const outs = tracks.map(() => new Float32Array(length));
   const last = samples.length - size;
 
   // Wie gut passt das Stück ab a an die Stelle, an der das vorige Stück weitergegangen wäre?
@@ -25,9 +38,9 @@ export async function stretch(samples, rate, speed, onProgress = () => {}) {
   };
 
   let previous = 0;
-  for (let n = 0, at = 0; at < out.length; n++, at += hop) {
+  for (let n = 0, at = 0; at < length; n++, at += hop) {
     if (n % BREATH === 0) {
-      onProgress(at / out.length);
+      onProgress(at / length);
       await new Promise((resolve) => { setTimeout(resolve); });
     }
     const wanted = Math.round(at * speed);
@@ -49,10 +62,12 @@ export async function stretch(samples, rate, speed, onProgress = () => {}) {
       best = -Infinity;
       seek(Math.max(low, rough - COARSE), Math.min(high, rough + COARSE), 2);
     }
-    const end = Math.min(size, out.length - at);
-    for (let i = 0; i < end; i++) out[at + i] += samples[from + i] * (n || i >= hop ? fade[i] : 1); // das erste Stück beginnt ohne Einblendung
+    const end = Math.min(size, length - at);
+    tracks.forEach((track, c) => {
+      for (let i = 0; i < end; i++) outs[c][at + i] += track[from + i] * (n || i >= hop ? fade[i] : 1); // das erste Stück beginnt ohne Einblendung
+    });
     previous = from;
   }
   onProgress(1);
-  return out;
+  return outs;
 }

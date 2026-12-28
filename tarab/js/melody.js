@@ -1,12 +1,13 @@
 // Melodie-Erkennung: sucht in einer Aufnahme die führende Stimme und macht Noten in Vierteltönen daraus.
 // Weg: Ein kleines neuronales Netz (SwiftF0, ../netz/) hört je Zeitfenster, welche Tonhöhen klingen könnten. Wo es unsicher ist,
-// hilft die Summe der Obertöne. Daraus wird der wahrscheinlichste Verlauf gewählt (Viterbi), wiederholte Töne werden am neuen
-// Anschlag getrennt, und am Ende kommt jede Note auf eine Taste der gefundenen Tonleiter. Dazu gehört, wie die Stimme um die
-// Taste gleitet, wie laut sie ist und welches Instrument ihr ähnelt: Erst damit klingt die Melodie neben der Aufnahme schön.
+// hilft die Summe der Obertöne, und Lautes zählt mehr als Leises. Daraus wird der wahrscheinlichste Verlauf gewählt (Viterbi) und in
+// Noten geteilt, wiederholte Töne werden am neuen Anschlag getrennt. Wenn niemand singt, sucht ein zweiter Durchgang in den Lücken, was
+// dort sonst noch klingt, etwa ein Vorspiel. Am Ende kommt jede Note auf eine Taste der gefundenen Tonleiter. Dazu gehört, wie die
+// Stimme um die Taste gleitet, wie laut sie ist und welches Instrument ihr ähnelt: Erst damit klingt die Melodie neben der Aufnahme schön.
 // Im Browser rechnet das ein Worker, damit die Seite bedienbar bleibt.
 
 import { MAQAMAT } from './theory.js';
-import { suited } from './timbre.js';
+import { glides, suited } from './timbre.js';
 
 /**
  * Dateien des Netzes, vom Ordner der App aus. Geänderte brauchen einen neuen Namen, denn der Service Worker gibt nach einem
@@ -35,6 +36,10 @@ const UNLIKELY = 0.001; // so wahrscheinlich ist jeder Ton mindestens
 const FAINT = 0.001; // darunter zählt eine Tonhöhe des Netzes nicht
 const BLUR = 0.45; // Halbtöne, um die eine Stimme um den Ton schwankt
 const SWITCH = 7; // Kosten eines Tonwechsels: höher = ruhiger, niedriger = mehr Verzierungen
+const STRETCH = 0.3; // dazu je Viertelton Abstand, denn Melodien gehen meist kleine Schritte, die Begleitung liegt weiter weg
+const SLIDE = 2; // Kosten je Viertelton, um den eine Stimme von Fenster zu Fenster gleitet
+const WITHIN = 2; // Vierteltöne, um die eine Note neben dem Weg der Stimme liegen darf
+const EARLY = 1.5; // Fenster, um die das Netz einen neuen Ton zu spät meldet
 const REST = -2.2; // Vorliebe für Pausen, hier eine Abneigung: lieber ein leiser Ton als eine Lücke
 const LEAD = 0.4; // Vorteil je Oktave nach oben, denn die Melodie liegt meist über der Begleitung
 const NEAR = 7; // Halbtöne um die mittlere Lage, in denen jeder Ton gleich viel zählt
@@ -47,6 +52,10 @@ const FADE = 0.8; // so viel weniger zählt jeder weitere Oberton
 const SPREAD = 0.3; // Halbtöne, die ein Teilton nach beiden Seiten streut
 const SECOND = 0.2; // Gewicht der Oberton-Summe neben dem Netz
 const SHARP = 5; // so deutlich setzt sich darin der stärkste Ton ab
+const VOLUME = 0.8; // Gewicht der Lautstärke: Die führende Stimme ist lauter als die Begleitung
+const HUSHED = 0.05; // Anteil am Üblichen: leiser macht keinen Unterschied mehr
+const NEARBY = 6; // aus so vielen Abschnitten davor und danach ergibt sich, was in einer Lücke üblich ist,
+const FAINTEST = 0.25; // aber nie weniger als dieser Anteil dessen, was im ganzen Lied üblich ist
 const CROWD = 2.5; // mehr gleich starke Töne schwächen einander
 const QUIET = 0.2; // leiser als dieser Anteil des Üblichen zählt sie nicht,
 const FULL = 0.7; // ab diesem ganz
@@ -57,6 +66,14 @@ const SEEN = 0.02; // darunter ist keine Tonhöhe zu erkennen
 const OVERTONES = [1, 2, 3, 4, 5, 6].map((h) => 12 * Math.log2(h)); // Halbtöne über dem Grundton
 const FIRM = 5; // so viel mehr als das Netz zählt die Lautstärke dafür, ob ein Ton sicher ist
 const DOUBT = -3; // darunter ist er zu unsicher und fällt weg
+const HOLE = 5; // Fenster: kürzere Lücken überbrückt der Ton davor
+const WIDE = 62; // Fenster, rund 1 s: So lange Lücken sind Vorspiel und Zwischenspiel,
+const PRESENT = 0.35; // dort genügt es, wenn ein Ton im Vergleich zum Üblichen so laut klingt,
+const CLEARLY = 0.6; // zwischen zwei Tönen der Stimme muss er deutlicher sein
+const TONAL = 0.2; // und so deutlich muss das Netz ihn hören, sonst ist es eine Trommel
+const SILENT = 0.15; // leiser als dieser Anteil des Üblichen ist es still
+const BESIDE = 5; // Sekunden neben einer Lücke, deren Noten zeigen, in welcher Lage sie zu füllen ist
+const BRIDGE = 0.13; // Sekunden, die ein Ton länger klingt, wenn sonst eine kleine Lücke bliebe
 const STEADY = 0.35; // Halbtöne: was weniger schwankt, ist ein gerader Ton
 const BEND = 0.12; // Halbtöne zwischen zwei Punkten eines Tonverlaufs
 const ACCENT = 0.4; // so stark folgt die Lautstärke der Aufnahme
@@ -102,10 +119,15 @@ export async function search(samples, rate, onProgress = () => {}) {
   const offset = tuning(frames);
   const evidence = weigh(frames, offset);
   // Erst grob folgen, dann in der gefundenen Lage: Das hält Ausflüge in Obertöne und Begleitung fern
-  const path = follow(evidence, ranges(follow(evidence)));
-  const heard = measure(strokes(sound, segments(path), offset), frames, offset).filter(({ sure }) => sure > DOUBT);
+  const way = follow(evidence, ranges(follow(evidence)));
+  // Der Weg darf gleiten. Noten macht daraus ein letzter Durchgang neben ihm, in dem auch kleine Schritte kosten
+  const path = follow(evidence.map((row, f) => beside(row, way[f])), [], Infinity);
+  const lead = measure(strokes(sound, segments(path), offset), frames, offset, everywhere(frames.map(strongest))).filter(({ sure }) => sure > DOUBT);
   onProgress(1);
-  if (!heard.length) return NOTHING;
+  if (!lead.length) return NOTHING; // nur Geräusch: Auch in den Lücken ist dann keine Melodie
+  // Zwischen gesungenen Zeilen klingt nur die Begleitung: Sie mitzuspielen oder Töne bis dorthin zu halten klänge schief
+  const sung = glides(lead.map(({ dur, line, midi }) => ({ dur, bend: bends(line, midi) })));
+  const heard = sung ? lead : connect([...lead, ...between(lead, sound, frames, evidence, offset)]);
   const { notes, tune } = onKeys(heard, offset);
   const middle = notes.map(({ loud }) => loud).sort((a, b) => a - b)[notes.length >> 1];
   const found = notes.map(({ t, midi, dur, line, loud }) => ({
@@ -203,9 +225,11 @@ function tuning(frames) {
 function weigh(frames, offset) {
   const sums = frames.map(({ partials }) => addOvertones(partials, offset));
   const tops = sums.map((row) => row.reduce((max, v) => Math.max(max, v), 0));
-  const loud = tops.slice().sort((a, b) => a - b)[Math.floor(tops.length * 0.8)]; // nicht der lauteste Schlag, sondern das Übliche
-  return frames.map(({ voiced, tones }, f) => {
+  const loud = typical(tops);
+  const level = typical(frames.map(strongest));
+  return frames.map(({ voiced, tones, partials }, f) => {
     const row = new Float32Array(STATES + 1);
+    const loudest = volumes(partials, offset);
     for (const { midi, share } of tones) {
       const at = (midi - offset - LOW) * 2;
       for (let s = Math.max(0, Math.ceil(at - 4)); s <= Math.min(STATES - 1, at + 4); s++) {
@@ -218,10 +242,39 @@ function weigh(frames, offset) {
       const weight = SECOND * Math.min(1, tops[f] / loud / FULL) * Math.min(1, CROWD / rivals);
       for (let s = 0; s < STATES; s++) row[s] += weight * likely[s];
     }
-    for (let s = 0; s < STATES; s++) row[s] = Math.log(row[s] + UNLIKELY) + (LEAD * (s / 2 + LOW - 60)) / 12;
+    for (let s = 0; s < STATES; s++) {
+      row[s] = Math.log(row[s] + UNLIKELY) + (LEAD * (s / 2 + LOW - 60)) / 12 + VOLUME * Math.log(Math.min(1, loudest[s] / level) + HUSHED);
+    }
     row[STATES] = Math.log(1 - voiced + 1e-6) + REST;
     return row;
   });
+}
+
+/** Was in einer Reihe von Lautstärken üblich ist: nicht der lauteste Schlag, aber auch nicht die Pausen. */
+const typical = (levels) => levels.slice().sort((a, b) => a - b)[Math.floor(levels.length * 0.8)] || 1;
+function everywhere(levels) {
+  const usual = typical(levels);
+  return levels.map(() => usual);
+}
+/** Dasselbe für jedes Fenster aus seiner Umgebung: Ein leises Vorspiel wird an sich selbst gemessen und nicht am Refrain. */
+function nearby(levels) {
+  const least = typical(levels) * FAINTEST;
+  const blocks = Array.from({ length: Math.ceil(levels.length / BLOCK) }, (_, i) => (
+    Math.max(least, typical(levels.slice(Math.max(0, i - NEARBY) * BLOCK, (i + NEARBY + 1) * BLOCK)))));
+  return levels.map((_, f) => blocks[Math.floor(f / BLOCK)]);
+}
+const strongest = ({ partials }) => partials.reduce((max, { level }) => Math.max(max, level), 0);
+
+/** Je Viertelton die Stärke seines lautesten Teiltons. */
+function volumes(partials, offset) {
+  const row = new Float32Array(STATES);
+  for (const { midi, level } of partials) {
+    for (const above of OVERTONES) {
+      const at = (midi - above - offset - LOW) * 2;
+      for (let s = Math.max(0, Math.ceil(at - 2 * NARROW)); s <= Math.min(STATES - 1, at + 2 * NARROW); s++) row[s] = Math.max(row[s], level);
+    }
+  }
+  return row;
 }
 
 /** Oberton-Summe: Jeder Teilton spricht für alle Töne, deren Oberton er sein könnte. Ergebnis je Viertelton. */
@@ -247,21 +300,52 @@ function ranges(path) {
   });
 }
 
-/** Wahrscheinlichster Verlauf: je Fenster ein Viertelton (0..STATES-1) oder -1 für Pause. centers = mittlere Lage je Abschnitt. */
-function follow(evidence, centers = []) {
+/** Belege eines Fensters, beschränkt auf Töne neben state; bei -1 bleibt nur die Pause. */
+function beside(row, state) {
+  return row.map((value, s) => ((state < 0 ? s === STATES : s < STATES && Math.abs(s - state) <= WITHIN) ? value : NEVER));
+}
+const NEVER = -1000;
+
+/**
+ * Wahrscheinlichster Verlauf: je Fenster ein Viertelton (0..STATES-1) oder -1 für Pause. centers = mittlere Lage je Abschnitt,
+ * slide = Kosten je Viertelton beim Gleiten; weiter als bis zu den Kosten eines Tonwechsels gleitet nichts.
+ */
+function follow(evidence, centers = [], slide = SLIDE) {
   const from = evidence.map(() => new Uint8Array(STATES + 1));
   let score = new Float32Array(STATES + 1).fill(-SWITCH, 0, STATES); // vor dem ersten Ton ist Pause
   let next = new Float32Array(STATES + 1);
+  const near = new Uint8Array(STATES); // günstigster Ton, von dem man zu jedem springt,
+  const jump = new Float32Array(STATES); // und sein Wert ohne die festen Kosten
   evidence.forEach((row, f) => {
     const center = centers[Math.floor(f / BLOCK)];
     let best = 0;
-    for (let s = 1; s <= STATES; s++) if (score[s] > score[best]) best = s;
-    const jump = score[best] - SWITCH;
-    for (let s = 0; s <= STATES; s++) {
-      from[f][s] = score[s] >= jump ? s : best;
-      const away = center === undefined || s === STATES ? 0 : Math.max(0, Math.abs(s - center) / 2 - NEAR);
-      next[s] = Math.max(score[s], jump) + row[s] - (FAR * away) / 12;
+    for (let s = 1; s < STATES; s++) if (score[s] > score[best]) best = s;
+    for (let s = 0; s < STATES; s++) {
+      const higher = s > 0 && jump[s - 1] - STRETCH > score[s];
+      jump[s] = higher ? jump[s - 1] - STRETCH : score[s];
+      near[s] = higher ? near[s - 1] : s;
     }
+    for (let s = STATES - 2; s >= 0; s--) {
+      if (jump[s + 1] - STRETCH <= jump[s]) continue;
+      jump[s] = jump[s + 1] - STRETCH;
+      near[s] = near[s + 1];
+    }
+    const silent = score[STATES];
+    for (let s = 0; s < STATES; s++) {
+      let [value, at] = [score[s], s];
+      const take = (v, t) => { if (v > value) [value, at] = [v, t]; };
+      for (let d = 1; d * slide < SWITCH; d++) {
+        if (s >= d) take(score[s - d] - d * slide, s - d);
+        if (s + d < STATES) take(score[s + d] - d * slide, s + d);
+      }
+      take(jump[s] - SWITCH, near[s]);
+      take(silent - SWITCH, STATES);
+      from[f][s] = at;
+      const away = center === undefined ? 0 : Math.max(0, Math.abs(s - center) / 2 - NEAR);
+      next[s] = value + row[s] - (FAR * away) / 12;
+    }
+    from[f][STATES] = silent >= score[best] - SWITCH ? STATES : best;
+    next[STATES] = Math.max(silent, score[best] - SWITCH) + row[STATES];
     [score, next] = [next, score];
   });
   const path = new Int16Array(evidence.length);
@@ -273,12 +357,60 @@ function follow(evidence, centers = []) {
   return path;
 }
 
+/** Lücken zwischen den Noten als [[erstes Fenster, Fenster danach], …], ohne die kurzen Atempausen. */
+function holes(notes, frames) {
+  const found = [];
+  let end = 0;
+  for (const { t, dur } of [...notes, { t: frames * FRAME, dur: 0 }]) {
+    const start = Math.round(t / FRAME);
+    if (start - end >= HOLE) found.push([end, start]);
+    end = Math.round((t + dur) / FRAME);
+  }
+  return found;
+}
+
+/**
+ * Sucht noch einmal, nur in den Lücken: Dort gibt es keine Pause, solange etwas klingt. So bekommen auch Vorspiel und Begleitung
+ * zwischen den Zeilen ihre Töne. Ergebnis wie bei follow, außerhalb der Lücken -1.
+ */
+function fill(gaps, notes, frames, evidence, level) {
+  const path = new Int16Array(frames.length).fill(-1);
+  for (const [from, to] of gaps) {
+    const rows = evidence.slice(from, to).map((row, i) => {
+      const quiet = strongest(frames[from + i]) < SILENT * level[from + i];
+      return row.map((value, s) => (s < STATES ? value : quiet ? 0 : NEVER));
+    });
+    const near = notes.filter(({ t, dur }) => t < to * FRAME + BESIDE && t + dur > from * FRAME - BESIDE).map(({ midi }) => (midi - LOW) * 2);
+    path.set(follow(rows, near.length ? rows.map(() => middleOf(near)) : []), from);
+  }
+  return path;
+}
+
+/** Noten für die Lücken zwischen den Noten in lead, gemessen an dem, was dort üblich ist. */
+function between(lead, sound, frames, evidence, offset) {
+  const gaps = holes(lead, frames.length);
+  const wide = ({ t, dur }) => gaps.some(([from, to]) => to - from >= WIDE && t + dur / 2 > from * FRAME && t + dur / 2 < to * FRAME);
+  const level = nearby(frames.map(strongest));
+  return measure(strokes(sound, segments(fill(gaps, lead, frames, evidence, level)), offset), frames, offset, level)
+    .filter((note) => note.clear > TONAL && note.loud > (wide(note) ? PRESENT : CLEARLY));
+}
+
+/** Ordnet Noten nach der Zeit und lässt jede bis zur nächsten klingen, wo nur ein Augenblick fehlt: Sonst klingt es abgehackt. */
+function connect(notes) {
+  const line = notes.sort((a, b) => a.t - b.t);
+  return line.map((note, i) => {
+    const wait = i + 1 < line.length ? line[i + 1].t - note.t - note.dur : Infinity;
+    return wait > 0 && wait < BRIDGE ? { ...note, dur: note.dur + wait } : note;
+  });
+}
+
 /** Zusammenhängende gleiche Töne. */
 function segments(path) {
   const found = [];
   for (let f = 0, start = 0; f <= path.length; f++) {
     if (f < path.length && path[f] === path[start]) continue;
-    if (path[start] >= 0) found.push({ t: Math.max(0, start - 0.5) * FRAME, end: (f - 0.5) * FRAME, midi: LOW + path[start] / 2 });
+    const last = path[f] >= 0 ? f - EARLY : f - 0.5; // vor einer Pause kommt kein neuer Ton, der früher begänne
+    if (path[start] >= 0) found.push({ t: Math.max(0, start - EARLY) * FRAME, end: last * FRAME, midi: LOW + path[start] / 2 });
     start = f;
   }
   return found;
@@ -305,10 +437,8 @@ function strokes(sound, tones, offset) {
     rises[n].forEach((rise, i) => {
       const at = t + (i - 0.5) * STROKE;
       if (rise < needed || rise < rises[n][i + 1] || end - at < SHORTEST) return;
-      // Das Suchfenster sieht einen Ton schon vor seinem Anschlag: Ein Anschlag gleich am Anfang ist der wirkliche Beginn
-      const first = start === t && at - t < OPENING;
-      if (!first && at - start < GAP) return;
-      if (!first) notes.push({ t: start, midi, dur: at - start });
+      if (at - start < (start === t ? OPENING : GAP)) return;
+      notes.push({ t: start, midi, dur: at - start });
       start = at;
     });
     if (end - start >= SHORTEST) notes.push({ t: start, midi, dur: end - start });
@@ -346,9 +476,7 @@ function levelMeter(sound, hz) {
  * sure = wie sicher das ein Ton der Melodie ist und nicht ein Rest der Begleitung, colour = Stärke jedes Obertons,
  * levels = Lautstärke je Fenster.
  */
-function measure(notes, frames, offset) {
-  const peaks = frames.map(({ partials }) => partials.reduce((max, { level }) => Math.max(max, level), 0)).sort((a, b) => a - b);
-  const usual = peaks[Math.floor(peaks.length * 0.8)] || 1;
+function measure(notes, frames, offset, level) {
   return notes.map(({ t, midi, dur }) => {
     const from = Math.round(t / FRAME);
     const span = frames.slice(from, Math.max(from + 1, Math.round((t + dur) / FRAME)));
@@ -357,7 +485,7 @@ function measure(notes, frames, offset) {
     let loud = 0;
     const colour = OVERTONES.map(() => 0);
     const levels = [];
-    const line = span.map(({ voiced, tones, partials }) => {
+    const line = span.map(({ voiced, tones, partials }, i) => {
       let share = 0;
       let away = 0;
       for (const tone of tones) {
@@ -368,14 +496,14 @@ function measure(notes, frames, offset) {
       }
       clear += voiced * share;
       sum += voiced * away;
-      const parts = OVERTONES.map((at) => partials.reduce((max, partial) => (Math.abs(partial.midi - offset - midi - at) < NARROW ? Math.max(max, partial.level) : max), 0) / usual);
-      parts.forEach((level, h) => { colour[h] += level; });
-      levels.push(parts.reduce((sum, level) => sum + level, 0));
+      const parts = OVERTONES.map((at) => partials.reduce((max, partial) => (Math.abs(partial.midi - offset - midi - at) < NARROW ? Math.max(max, partial.level) : max), 0) / level[from + i]);
+      parts.forEach((part, h) => { colour[h] += part; });
+      levels.push(parts.reduce((total, part) => total + part, 0));
       loud += Math.max(...parts);
       return share > SEEN ? midi + away / share : NaN;
     });
     const sure = Math.log(clear / span.length + 0.01) + FIRM * Math.log(loud / span.length + 0.01);
-    return { t, dur, midi: clear > 0.3 ? midi + sum / clear : midi, line, loud: loud / span.length, sure, colour, levels };
+    return { t, dur, midi: clear > 0.3 ? midi + sum / clear : midi, line, clear: clear / span.length, loud: loud / span.length, sure, colour, levels };
   });
 }
 

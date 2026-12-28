@@ -165,6 +165,7 @@
         <strong id="lesson-verdict" role="status"></strong>
         <p id="lesson-stars" class="stars" role="img" hidden><i></i><i></i><i></i></p>
         <p id="lesson-hint"></p>
+        <p id="lesson-sound">Klang: <b></b></p>
         <button id="lesson-start" class="big">Start</button>
         <button id="lesson-other" class="link" hidden>Anderer Song</button>
         <button id="lesson-restart" class="link" hidden>Von vorn</button>
@@ -269,10 +270,11 @@
   <dialog id="instruments"><h2>Instrumente</h2><p id="inst-text"></p><div id="inst-families"></div><button id="inst-done" class="big">Damit spielen</button></dialog>
 
   <dialog id="options"><h2>Einstellungen</h2>
+    <div id="opt-original"><h3>Klang</h3><div class="chips" id="opt-sound" role="radiogroup" aria-label="Klang"></div></div>
+    <div id="opt-player"><h3>Instrument</h3><div class="chips"><button id="opt-inst"></button></div></div>
     <h3>Tempo</h3><div class="chips" id="opt-speed" role="radiogroup" aria-label="Tempo"></div>
-    <div id="opt-original"><h3>Original-Lied</h3><div class="chips" id="opt-sound" role="radiogroup" aria-label="Original-Lied"></div></div>
+    <h3>Noten</h3><div class="chips" id="opt-notes" role="radiogroup" aria-label="Noten"></div>
     <h3>Wiederholen</h3><div class="chips" id="opt-loop" role="radiogroup" aria-label="Wiederholen"></div>
-    <h3>Instrument</h3><div class="chips"><button id="opt-inst"></button></div>
     <button id="opt-done" class="big">Fertig</button>
     <button id="opt-fix" class="link">Falsche Note verbessern</button></dialog>
 

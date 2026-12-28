@@ -27,11 +27,12 @@ export function initSpecial({ originals, toast }, stars) {
 
   /** Sorgt dafür, dass der Ton eines Teils auf dem Handy liegt. Ergebnis: false, wenn nicht; die Meldung steht dann schon da. */
   async function bring(id) {
-    if (stored.has(id)) return true;
+    const { sound } = PARTS.find((part) => part.id === id);
+    if (stored.has(sound)) return true;
     const { signal } = openBusy('Das Lied wird geladen …');
     try {
-      await originals.addFile(id, await getPrivate(`${id}.mp3`, signal));
-      stored.add(id);
+      await originals.addFile(sound, await getPrivate(`${sound}.mp3`, signal));
+      stored.add(sound);
       return true;
     } catch (error) {
       if (signal.aborted) return false;

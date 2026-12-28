@@ -7,6 +7,7 @@ import { isBlack, keyOf } from './theory.js';
 import { guessMelody } from './midi.js';
 
 export const WINDOW = 0.2; // Sekunden, die ein Ton im Takt daneben liegen darf
+const EARLY = 0.4; // Sekunden, die man einer wartenden Note zuvorkommen darf, ohne dass die Übung dorthin springt
 const MIN_WHITES = 8; // mindestens eine Oktave zeigen
 const LAST = 100000; // Schläge: weit hinter dem Ende des längsten Songs; das Zeichnen zählt sie einzeln ab
 const CHORD = 0.06; // Schläge: was dichter zusammen liegt, gilt als gleichzeitig
@@ -110,6 +111,28 @@ export const LEAD = 0.03;
 export const played = ({ midi, beats, vel, glides }, inst, shift, rate) => ({
   type: 'note', inst, midi: midi + shift, dur: beats / rate, vel, glides: glides.map(([at, height]) => [at / rate, height + shift]),
 });
+
+/**
+ * Noten, die man auf dem Handy noch spielen kann: Zwischen zwei Anschlägen liegen mindestens apart Schläge. Es bleiben die mit der
+ * größten gemeinsamen Länge. Was wegfällt, war meist nur ein Splitter der Erkennung oder eine Verzierung; so lange klingt die Note davor.
+ */
+export function playable(notes, apart) {
+  const best = [{ worth: 0 }]; // best[i] = beste Auswahl aus den ersten i Noten
+  let free = 0; // so viele Noten liegen weit genug vor der betrachteten
+  notes.forEach((note, i) => {
+    while (free < i && note.beat - notes[free].beat >= apart - 1e-6) free++;
+    const worth = best[free].worth + Math.min(note.beats, apart) + note.beats / 100;
+    best.push(worth >= best[i].worth ? { worth, index: i, before: best[free] } : best[i]);
+  });
+  const kept = [];
+  for (let choice = best.at(-1), next = notes.length; choice.before; choice = choice.before) {
+    const end = Math.max(...notes.slice(choice.index, next).map(({ beat, beats }) => beat + beats));
+    const note = notes[choice.index];
+    kept.unshift({ ...note, beats: Math.min(end, notes[next]?.beat ?? end) - note.beat });
+    next = choice.index;
+  }
+  return kept;
+}
 
 /** Die Note ohne das, was an der Aufnahme gemessen ist: neu gesetzt oder verschoben gilt es nicht mehr. */
 export const struck = ({ beat, midi, beats }) => ({ beat, midi, beats });
@@ -217,6 +240,7 @@ export class Lesson {
     this.position = start;
     this.wrong = 0;
     this.streak = 0; // richtige Töne in Folge
+    this.sings = true; // Klingt die Stimme zum Mitspielen? Nach einem Fehler schweigt sie bis zum nächsten Treffer.
     this.longest = 0;
     this.end = Math.max(...notes.map((n) => n.beat + n.beats));
   }
@@ -250,6 +274,7 @@ export class Lesson {
       if (note.state !== 'open') continue;
       note.state = 'missed';
       this.streak = 0;
+      this.sings = false;
     }
   }
 
@@ -267,13 +292,17 @@ export class Lesson {
         .sort((a, b) => distance(a) - distance(b))[0];
     }
     if (!note) {
-      if (this.next) this.wrong += 1;
+      if (this.next) {
+        this.wrong += 1;
+        this.sings = false;
+      }
       this.streak = 0;
       return undefined;
     }
     note.state = 'hit';
+    this.sings = true;
     this.longest = Math.max(this.longest, ++this.streak);
-    if (this.mode === 'wait') this.position = Math.max(this.position, note.beat); // wer schneller ist, muss nicht warten
+    if (this.mode === 'wait' && note.beat - this.position > EARLY * this.rate) this.position = note.beat; // wer schneller ist, muss nicht warten
     return note;
   }
 

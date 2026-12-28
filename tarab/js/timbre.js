@@ -17,7 +17,7 @@ const SLIDING = 'mijwiz'; // das einzige Instrument, das beim Gleiten nicht mit 
  * dann das Verklingen. Bass und Fläche fehlen, sie taugen nicht für Melodien.
  */
 export const TRAITS = {
-  org: ['0001111', '0011111', '0011111'],
+  org: ['0021321', '0011221', '0122331'],
   orgMijwiz: ['0102230', '0123022', '0113111'],
   orgZamr: ['0110121', '0112321', '0112321'],
   orgStreicher: ['0101220', '0011121', '0111210'],
@@ -46,12 +46,17 @@ const KEYBOARDS = Object.keys(TRAITS).filter((inst) => INSTRUMENTS[inst].family 
  */
 export function suited(notes, frame) {
   const heard = traits(notes, frame);
-  const time = notes.reduce((sum, { dur }) => sum + dur, 0);
-  const moving = notes.reduce((sum, { dur, bend }) => (reach(bend) > SLIDE ? sum + dur : sum), 0);
   const distance = (inst) => Math.min(...TRAITS[inst].map((digits) => heard.reduce((sum, step, i) => sum + (step - Number(digits[i])) ** 2, 0)));
   const closest = (names) => names.reduce((best, inst) => (distance(inst) < distance(best) ? inst : best));
   const nearest = closest(Object.keys(TRAITS));
-  return moving < SUNG * time || nearest === SLIDING ? nearest : closest(KEYBOARDS);
+  return !glides(notes) || nearest === SLIDING ? nearest : closest(KEYBOARDS);
+}
+
+/** Gleitet die Stimme so viel wie beim Singen? notes = [{ dur, bend }]. Von den Instrumenten tut das nur die Zurna. */
+export function glides(notes) {
+  const time = notes.reduce((sum, { dur }) => sum + dur, 0);
+  const moving = notes.reduce((sum, { dur, bend }) => (reach(bend) > SLIDE ? sum + dur : sum), 0);
+  return moving >= SUNG * time;
 }
 
 const reach = (bend) => Math.max(...bend.map(([, off]) => off)) - Math.min(...bend.map(([, off]) => off));
