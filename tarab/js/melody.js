@@ -5,6 +5,9 @@
 
 import { MAQAMAT } from './theory.js';
 
+/** Dateien des Netzes, vom Ordner der App aus. */
+export const NET = ['netz/netz.wasm', 'netz/tonhoehe.bin'];
+
 const RATE = 16000; // Hz, so erwartet es das Netz
 const HOP = 256; // Proben zwischen zwei Fenstern, 16 ms
 const FRAME = HOP / RATE;
@@ -64,7 +67,7 @@ export async function search(samples, rate, onProgress = () => {}) {
   // Erst grob folgen, dann in der gefundenen Lage und Tonleiter: Das hält Ausflüge in Obertöne und Begleitung fern
   const heard = follow(evidence, offset).filter((state) => state >= 0);
   if (!heard.length) return NOTHING;
-  const path = follow(evidence, offset, { center: heard.toSorted()[heard.length >> 1], scale: scaleOf(heard) });
+  const path = follow(evidence, offset, { center: heard.slice().sort()[heard.length >> 1], scale: scaleOf(heard) });
   const { notes, tune } = onPlainKeys(strokes(sound, segments(path), offset), offset);
   onProgress(1);
   return { notes: notes.map(({ t, midi, dur }) => ({ t: round(t), midi, dur: round(dur) })), tune: round(tune) };
@@ -99,12 +102,12 @@ function resample(samples, rate) {
 async function listen(sound, onProgress) {
   const frames = Math.ceil(sound.length / HOP);
   const out = new Float32Array(frames * VALUES);
-  const load = async (name) => {
-    const response = await fetch(new URL(`../netz/${name}`, import.meta.url));
-    if (!response.ok) throw new Error(`HTTP ${response.status}: ${name}`);
+  const load = async (file) => {
+    const response = await fetch(new URL(`../${file}`, import.meta.url));
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${file}`);
     return response.arrayBuffer();
   };
-  const [code, weights] = await Promise.all([load('netz.wasm'), load('tonhoehe.bin')]);
+  const [code, weights] = await Promise.all(NET.map(load));
   const { instance: { exports: net } } = await WebAssembly.instantiate(code, { mathe: Math });
   const place = (data, address) => new Float32Array(net.memory.buffer, address, data.length).set(data);
   place(new Float32Array(weights), net.prepare(weights.byteLength / 4, PIECE + 16));

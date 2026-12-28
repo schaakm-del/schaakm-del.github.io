@@ -5,6 +5,7 @@ import { Originals } from './originals.js';
 import { Studio } from './studio.js';
 import { RHYTHMS } from './theory.js';
 import { CREDITS } from './samples.js';
+import { NET } from './melody.js';
 import { keepOffline } from './offline.js';
 import { $ } from './ui/dom.js';
 import { calm, danceSteps, pose, still, tilt } from './ui/motion.js';
@@ -393,7 +394,7 @@ async function boot() {
   // Filme erst danach, damit sie den Klängen beim Laden nicht die Leitung nehmen
   sounds.complete.then(() => {
     watchFilms();
-    keepOffline([STREET, ...SLEEPERS.map(([name]) => `bilder/${name}.webp`)]);
+    keepOffline([STREET, ...NET, ...SLEEPERS.map(([name]) => `bilder/${name}.webp`)]);
   }, (error) => {
     console.error('Einige Klänge fehlen:', error);
     toast('Einige Klänge sind nicht angekommen. Lade die Seite nochmal.');
