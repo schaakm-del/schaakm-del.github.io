@@ -24,7 +24,7 @@ const VIBRATO = {
   orgStreicher: { cents: 13, hz: 5.6, from: 0.2, full: 0.5 },
   orgSynth: { cents: 17, hz: 5.8, from: 0.18, full: 0.45 },
 };
-const SILENT_NOTE = { glide() {}, stop() {}, cut() {} };
+export const SILENT_NOTE = { glide() {}, stop() {}, cut() {} };
 
 const jitter = (range) => (Math.random() * 2 - 1) * range;
 const ratio = (semitones) => 2 ** (semitones / 12);
@@ -274,12 +274,23 @@ export class Engine extends EventTarget {
     return { stop: (at = this.ctx.currentTime) => voice.release(Math.max(at, when + 0.02), 0.18) };
   }
 
-  /** Spielt eine fertige Aufnahme ab der Stelle from (Sekunden). */
-  tape(buffer, { from = 0, when = this.ctx.currentTime, level = 1 }) {
+  /**
+   * Spielt eine fertige Aufnahme ab der Stelle from (Sekunden), alle Kanäle in der Mitte. Wer mitspielt, gibt ihr mit sing(false) und
+   * sing(true) das Wort: solo = nur der letzte Kanal schweigt dann, sonst klingt die ganze Aufnahme dumpf wie aus dem Nebenraum.
+   */
+  tape(buffer, { from = 0, when = this.ctx.currentTime, level = 1, solo = false, sings = true }) {
     const { ctx } = this;
     const late = Math.max(0, ctx.currentTime - when); // schon verpasste Zeit wird übersprungen, damit die Stelle stimmt
     const gain = node(ctx, 'Gain', { gain: 0 }, this.#tape);
-    const source = node(ctx, 'BufferSource', { buffer }, gain);
+    const [clear, away] = [{ gain: 1, frequency: 20000 }, solo ? { gain: 0, frequency: 20000 } : { gain: 0.4, frequency: 500 }];
+    const at = sings ? clear : away;
+    const tone = node(ctx, 'BiquadFilter', { type: 'lowpass', frequency: at.frequency }, gain);
+    const gate = node(ctx, 'Gain', { gain: at.gain }, tone);
+    const source = node(ctx, 'BufferSource', { buffer });
+    const tracks = node(ctx, 'ChannelSplitter', {});
+    source.connect(tracks);
+    const last = buffer.numberOfChannels - 1;
+    for (let c = 0; c <= last; c++) tracks.connect(solo && c < last ? gain : gate, c);
     const start = when + late;
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(level, start + 0.015);
@@ -288,6 +299,13 @@ export class Engine extends EventTarget {
     return {
       /** Stelle der Aufnahme zur Audio-Zeit at */
       at: (at) => from + at - when,
+      sing(on) {
+        if (on === sings) return;
+        sings = on;
+        const to = on ? clear : away;
+        gate.gain.setTargetAtTime(to.gain, ctx.currentTime, on ? 0.008 : 0.05);
+        tone.frequency.setTargetAtTime(to.frequency, ctx.currentTime, on ? 0.008 : 0.05);
+      },
       stop(fade = 0.05) {
         const now = Math.max(ctx.currentTime, start);
         gain.gain.cancelScheduledValues(now);

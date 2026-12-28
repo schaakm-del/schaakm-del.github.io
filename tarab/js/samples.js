@@ -6,16 +6,16 @@
 export const FAMILIES = { keys: 'Tasten und Bass', wind: 'Bläser', pluck: 'Gezupft und geschlagen', bow: 'Gestrichen' };
 
 export const INSTRUMENTS = {
-  // gerechnet: Rohrblatt-Lead vom Bühnen-Keyboard, auch im Original elektronisch; zwei Rohre über einer Streicherlage, die den Ton rund macht
+  // gerechnet: nach den Obertönen des Keyboards in den Liedern des Nutzers, weich und mit leichter Schwebung
   org: { name: "Party-Keyboard", ar: "أورغ", family: 'keys', kind: 'sustain', gain: 1.25, reverb: 0.2, echo: 0.2, release: 0.09, zones: [
-    { file: 'orgel-g3.mp3', midi: 54.99, loop: [0.27, 1.47] },
-    { file: 'orgel-b3.mp3', midi: 58.98, loop: [0.27, 1.47] },
-    { file: 'orgel-ds4.mp3', midi: 62.98, loop: [0.27, 1.47] },
-    { file: 'orgel-g4.mp3', midi: 66.99, loop: [0.27, 1.47] },
-    { file: 'orgel-b4.mp3', midi: 71.01, loop: [0.27, 1.47] },
-    { file: 'orgel-ds5.mp3', midi: 75.01, loop: [0.27, 1.47] },
-    { file: 'orgel-g5.mp3', midi: 79.00, loop: [0.27, 1.47] },
-    { file: 'orgel-b5.mp3', midi: 83.00, loop: [0.27, 1.47] },
+    { file: 'party-g3.mp3', midi: 54.99, loop: [0.27, 1.47] },
+    { file: 'party-b3.mp3', midi: 58.98, loop: [0.27, 1.47] },
+    { file: 'party-ds4.mp3', midi: 62.98, loop: [0.27, 1.47] },
+    { file: 'party-g4.mp3', midi: 66.99, loop: [0.27, 1.47] },
+    { file: 'party-b4.mp3', midi: 71.01, loop: [0.27, 1.47] },
+    { file: 'party-ds5.mp3', midi: 75.01, loop: [0.27, 1.47] },
+    { file: 'party-g5.mp3', midi: 79.00, loop: [0.27, 1.47] },
+    { file: 'party-b5.mp3', midi: 83.00, loop: [0.27, 1.47] },
   ] },
   // gerechnet: vier Bühnen-Keyboards zur Auswahl; alle Bewegung (Schwebung, Zittern, Rauschen) wiederholt sich genau mit der Schleife
   // zwei verstimmte Rohre mit schlagendem Blatt, rau und schwebend

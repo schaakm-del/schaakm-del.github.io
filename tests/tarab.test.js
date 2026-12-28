@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { MAQAMAT, PHRASES, RHYTHMS, TRACKS, keyOf, noteName, parseTrack, pianoNote, scaleNote } from '../tarab/js/theory.js';
 import { CLIPS, HITS, INSTRUMENTS } from '../tarab/js/samples.js';
 import { SONGS } from '../tarab/js/songs.js';
-import { Lesson, fit, insertAfter, fromSequence, isPiece, melody, phrases, pieceFromMidi, pieceFromTrack, played } from '../tarab/js/lesson.js';
+import { Lesson, fit, insertAfter, fromSequence, isPiece, melody, phrases, pieceFromMidi, pieceFromTrack, playable, played } from '../tarab/js/lesson.js';
 import { parseMidi } from '../tarab/js/midi.js';
 import { Beat } from '../tarab/js/beat.js';
 import { Studio, encodeWav } from '../tarab/js/studio.js';
@@ -474,6 +474,38 @@ test('Lesson üben: wartet auf die richtige Taste und zählt Fehler', () => {
   assert.ok(lesson.done);
   assert.deepEqual(lesson.result(), { share: 2 / 3, stars: 1 });
   assert.equal(lesson.longest, 2);
+});
+
+test('Lesson üben: Wer knapp zu früh drückt, bringt das Lied nicht zum Springen', () => {
+  const lesson = new Lesson(NOTES, { mode: 'wait', bpm: 60, start: -2 });
+  lesson.begin(100);
+  lesson.advance(101.7);
+  assert.ok(lesson.press(62));
+  assert.ok(Math.abs(lesson.position + 0.3) < 1e-9);
+  lesson.advance(102.5); // läuft durch die gedrückte Note hindurch
+  assert.ok(Math.abs(lesson.position - 0.5) < 1e-9);
+});
+
+test('Lesson: Die Stimme zum Mitspielen schweigt nach einem Fehler bis zum nächsten Treffer', () => {
+  const lesson = new Lesson(NOTES, { mode: 'tempo', bpm: 60, start: -1 });
+  lesson.begin(0);
+  assert.ok(lesson.sings); // das Vorspiel gehört dazu
+  lesson.advance(1.3); // Note 1 verpasst
+  assert.ok(!lesson.sings);
+  lesson.advance(2);
+  assert.ok(lesson.press(64));
+  assert.ok(lesson.sings);
+});
+
+test('playable: Läufe bleiben, Splitter dazwischen fallen weg, und die Note davor klingt weiter', () => {
+  const run = [0, 0.15, 0.3, 0.45].map((beat, i) => ({ beat, midi: 60 + i, beats: 0.15 }));
+  const plain = (notes) => notes.map(({ beat, midi, beats }) => [beat, midi, Math.round(beats * 100) / 100]);
+  assert.deepEqual(plain(playable(run, 0.12)), plain(run));
+  const split = [{ beat: 0, midi: 60, beats: 0.5 }, { beat: 0.5, midi: 67, beats: 0.05 }, { beat: 0.55, midi: 62, beats: 0.45 }];
+  assert.deepEqual(plain(playable(split, 0.12)), [[0, 60, 0.55], [0.55, 62, 0.45]]);
+  const few = playable(run, 0.3);
+  assert.ok(few.every((note, i) => !i || note.beat - few[i - 1].beat >= 0.3 - 1e-6));
+  assert.deepEqual(playable([], 0.12), []);
 });
 
 test('Lesson im Takt: nur rechtzeitige Töne zählen', () => {

@@ -25,15 +25,18 @@ function fakeStore() {
 
 test('stretch: länger, aber gleiche Tonhöhe und Lautstärke', async () => {
   for (const speed of [0.75, 0.5]) {
-    const slow = await stretch(sine(440, 4), RATE, speed);
+    const [slow, high] = await stretch([sine(400, 4), sine(800, 4)], RATE, speed);
     assert.equal(slow.length, Math.floor((4 * RATE) / speed));
-    for (const at of [1, 3]) assert.ok(Math.abs(level(slow, 440, at) - 0.5) < 0.05, `${speed} bei ${at} s: ${level(slow, 440, at)}`);
+    for (const at of [1, 3]) {
+      assert.ok(Math.abs(level(slow, 400, at) - 0.5) < 0.05, `${speed} bei ${at} s: ${level(slow, 400, at)}`);
+      assert.ok(Math.abs(level(high, 800, at) - 0.5) < 0.05, `zweite Spur, ${speed} bei ${at} s: ${level(high, 800, at)}`);
+    }
   }
 });
 
 test('stretch: lässt sich abbrechen und verträgt winzige Aufnahmen', async () => {
-  await assert.rejects(stretch(sine(440, 4), RATE, 0.5, () => { throw new Error('genug'); }), /genug/);
-  assert.equal((await stretch(new Float32Array(20), RATE, 0.5)).length, 40);
+  await assert.rejects(stretch([sine(440, 4)], RATE, 0.5, () => { throw new Error('genug'); }), /genug/);
+  assert.equal((await stretch([new Float32Array(20)], RATE, 0.5))[0].length, 40);
 });
 
 test('Originals: übersteht den Neustart, räumt auf und meldet Fehlendes', async () => {
@@ -53,6 +56,17 @@ test('Originals: übersteht den Neustart, räumt auf und meldet Fehlendes', asyn
   console.warn = () => {};
   assert.equal(await later.get('import-1', 1), undefined);
   console.warn = warn;
+});
+
+test('Originals: Aus einer MP3 kommen beide Tonspuren, zusammen sind sie das Lied', async () => {
+  const [rest, keys] = [sine(330, 1), sine(660, 1)];
+  const sound = { length: RATE, sampleRate: RATE, numberOfChannels: 2, getChannelData: (c) => [rest, keys][c] };
+  const originals = new Originals({ ...ctx, decodeAudioData: async () => sound }, fakeStore());
+  await originals.addFile('spezial-1-1-spuren', new ArrayBuffer(8));
+  assert.equal(await originals.get('spezial-1-1-spuren', 1), sound);
+  const { samples, rate } = await originals.whole('spezial-1-1-spuren');
+  assert.equal(rate, RATE);
+  for (const hz of [330, 660]) assert.ok(Math.abs(level(samples, hz, 0) - 0.5) < 0.01, `${hz} Hz fehlt`);
 });
 
 test('Originals: laute und leise Aufnahmen kommen gleich laut', async () => {

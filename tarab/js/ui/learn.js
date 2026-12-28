@@ -3,7 +3,7 @@ import { SONGS } from '../songs.js';
 import { fromSequence, isPiece, isResult, pieceFromMidi, pieceFromTrack } from '../lesson.js';
 import { parseMidi } from '../midi.js';
 import { getSong, isOnline, listSongs, log, publish, withdraw } from '../online.js';
-import { PARTS } from '../special.js';
+import { PARTS, soundOf } from '../special.js';
 import { loadJson, saveJson } from '../storage.js';
 import { $, chips, escape } from './dom.js';
 import { initPractice } from './practice.js';
@@ -15,7 +15,7 @@ const RESULTS_KEY = 'tarab.lernen.v1'; // { Song-ID: { stars, share } }
 const IMPORTS_KEY = 'tarab.lieder.v1'; // dazugeholte Songs als Übungsstücke
 const LONGEST_SONG = 240; // Sekunden, in denen die Melodie gesucht wird, auch am Mikrofon
 const NAME_LENGTH = 28;
-const SEARCH = 4; // Stand der Notensuche: Songs mit älteren Noten bekommen beim Öffnen neue angeboten
+const SEARCH = 5; // Stand der Notensuche: Songs mit älteren Noten bekommen beim Öffnen neue angeboten
 const NEWS = 5000; // Millisekunden, nach denen die Liste für alle nach neuen Songs fragt
 const LEVELS = ['', 'leicht', 'mittel', 'schwer'];
 
@@ -35,7 +35,7 @@ export function initLearn(app) {
   let shared = []; // Songs von allen: { id, title, name }
   let news;
   // Lieder aus „Manuel Spezial“ bleiben auch ohne Noten liegen
-  const tidy = () => app.originals.tidy(new Set([...imports.filter((p) => p.original), ...PARTS].map((p) => p.id)));
+  const tidy = () => app.originals.tidy(new Set([...imports.filter((p) => p.original), ...PARTS].map((p) => soundOf(p.id))));
   tidy();
 
   const practice = initPractice(app, (piece, result) => {
@@ -151,8 +151,8 @@ export function initLearn(app) {
     if (piece.original && (piece.search ?? 1) < SEARCH) {
       const wanted = (special.has(piece.id) && !piece.edited) || confirm('Tarab erkennt Songs jetzt besser und wählt ein passendes Instrument. Noten neu suchen? Noten, die du selbst verbessert hast, werden dabei ersetzt.');
       const ready = wanted && await special.notes(piece.id);
-      const sound = wanted && !ready && await app.originals.get(piece.id, 1);
-      const better = ready || sound && await withMelody(app, sound.getChannelData(0), sound.sampleRate, (found) => pieceFromSound(piece.name, found));
+      const sound = wanted && !ready && await app.originals.whole(soundOf(piece.id));
+      const better = ready || sound && await withMelody(app, sound.samples, sound.rate, (found) => pieceFromSound(piece.name, found));
       if (better) Object.assign(piece, better, { id: piece.id, edited: false });
       if (better || !sound) piece.search = SEARCH; // abgebrochen oder gescheitert: beim nächsten Öffnen nochmal fragen
       saveJson(IMPORTS_KEY, imports);
@@ -209,12 +209,12 @@ export function initLearn(app) {
     if (known) { renew(known); return; }
     const ready = await special.notes(id);
     if (ready) { openNew({ ...ready, id }); return; }
-    const { title } = PARTS.find((part) => part.id === id);
+    const { title, sound: file } = PARTS.find((part) => part.id === id);
     const slow = setTimeout(app.toast, 300, 'Einen Moment, das Lied wird geöffnet …');
-    const sound = await app.originals.get(id, 1);
+    const sound = await app.originals.whole(file);
     clearTimeout(slow);
     if (!sound) { app.toast('Das Lied ist nicht mehr da. Tipp es nochmal an.'); special.refresh(); return; }
-    await withMelody(app, sound.getChannelData(0), sound.sampleRate, (found) => {
+    await withMelody(app, sound.samples, sound.rate, (found) => {
       const piece = pieceFromSound(title, found);
       if (piece) openNew({ ...piece, id });
       else app.toast('Hier war keine klare Melodie zu hören.');

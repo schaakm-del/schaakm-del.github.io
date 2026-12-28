@@ -1,4 +1,5 @@
 // „Manuel Spezial“: feste Liste seiner Lieder. Ton und Noten jedes Teils liegen in privat/ (private.js).
+// Der Ton (sound) ist eine MP3 mit zwei Spuren: links das Lied ohne Keyboard, rechts nur das Keyboard.
 
 /** cuts = Sekunden, an denen ein neuer Teil beginnt: leise Stellen, höchstens vier Minuten auseinander */
 export const SPECIAL = [
@@ -11,8 +12,11 @@ export const SPECIAL = [
   ...song,
   id: `spezial-${s + 1}`,
   parts: song.cuts.map((from, i) => ({
-    id: `spezial-${s + 1}-${i + 1}`, title: `${song.name}, Teil ${i + 1}`, name: `Teil ${i + 1}`, from, to: song.cuts[i + 1] ?? song.seconds,
+    id: `spezial-${s + 1}-${i + 1}`, title: `${song.name}, Teil ${i + 1}`, name: `Teil ${i + 1}`, sound: `spezial-${s + 1}-${i + 1}-spuren`, from, to: song.cuts[i + 1] ?? song.seconds,
   })),
 }));
 
 export const PARTS = SPECIAL.flatMap(({ parts }) => parts);
+
+/** Kennung, unter der die Aufnahme zu einem Stück abgelegt ist. */
+export const soundOf = (id) => PARTS.find((part) => part.id === id)?.sound ?? id;

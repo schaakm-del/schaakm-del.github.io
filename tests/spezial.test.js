@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { isPiece } from '../tarab/js/lesson.js';
 import { getPrivate } from '../tarab/js/private.js';
 import { INSTRUMENTS } from '../tarab/js/samples.js';
-import { PARTS, SPECIAL } from '../tarab/js/special.js';
+import { PARTS, SPECIAL, soundOf } from '../tarab/js/special.js';
 import { isOwnId } from '../tarab/js/storage.js';
 
 const TARAB = new URL('../tarab/', import.meta.url);
@@ -17,7 +17,9 @@ test('Manuel Spezial: Teile schließen lückenlos an, keiner ist zu lang zum Üb
     parts.forEach(({ to }, i) => assert.equal(to, parts[i + 1]?.from ?? seconds));
     for (const { title, from, to } of parts) assert.ok(to - from <= 240.5, title);
   }
-  assert.ok(PARTS.every(({ id }) => isOwnId(id)));
+  assert.ok(PARTS.every(({ id, sound }) => isOwnId(id) && isOwnId(sound)));
+  assert.equal(soundOf(PARTS[0].id), PARTS[0].sound);
+  assert.equal(soundOf('import-1'), 'import-1');
   assert.equal(new Set(PARTS.map(({ id }) => id)).size, PARTS.length);
 });
 
@@ -30,8 +32,8 @@ function played({ notes }, bpm, end) {
 
 test('Manuel Spezial: Zu jedem Teil gibt es Noten und eine MP3, beide öffnen sich', async (t) => {
   t.mock.method(globalThis, 'fetch', async (path) => new Response(readFileSync(new URL(path, TARAB))));
-  assert.deepEqual(readdirSync(new URL('privat/', TARAB)).sort(), PARTS.flatMap(({ id }) => [`${id}.json.bin`, `${id}.mp3.bin`]).sort());
-  for (const { id, title, from, to } of PARTS) {
+  assert.deepEqual(readdirSync(new URL('privat/', TARAB)).sort(), PARTS.flatMap(({ id, sound }) => [`${id}.json.bin`, `${sound}.mp3.bin`]).sort());
+  for (const { id, title, sound, from, to } of PARTS) {
     const piece = JSON.parse(new TextDecoder().decode(await getPrivate(`${id}.json`)));
     assert.ok(isPiece(piece), id);
     assert.equal(piece.name, title);
@@ -40,7 +42,7 @@ test('Manuel Spezial: Zu jedem Teil gibt es Noten und eine MP3, beide öffnen si
     assert.equal(INSTRUMENTS[piece.inst].family, 'keys');
     const whole = played(piece.parts[1], piece.bpm, to - from);
     assert.ok(whole.share > 0.85 && whole.wait < 6, `${id}: Noten in ${whole.share} der Zeit, ${whole.wait} s ohne`);
-    const [first, second] = new Uint8Array(await getPrivate(`${id}.mp3`));
+    const [first, second] = new Uint8Array(await getPrivate(`${sound}.mp3`));
     assert.ok(first === 0xff && second >= 0xe0, `${id}: kein MP3-Anfang`);
   }
 });
