@@ -180,7 +180,7 @@ export class Engine extends EventTarget {
     ceiling.connect(this.analyser);
     const half = node(ctx, 'Gain', { gain: 0.5 }, ceiling); // Kennlinie deckt -2..2 ab
     const limiter = node(ctx, 'DynamicsCompressor', { threshold: -2, knee: 2, ratio: 20, attack: 0.002, release: 0.12 }, half);
-    const trim = node(ctx, 'Gain', { gain: 0.88 }, limiter); // gleicht die automatische Anhebung der Kompressoren aus; so viel Druck wie auf fertigen Aufnahmen
+    const trim = node(ctx, 'Gain', { gain: 0.7 }, limiter); // gleicht die automatische Anhebung der Kompressoren aus
     this.#tape = trim; // fertige Musik ist schon abgemischt und braucht nur den Schutz vor Übersteuern
     const glue = node(ctx, 'DynamicsCompressor', { threshold: -12, knee: 12, ratio: 1.5, attack: 0.03, release: 0.18 }, trim);
     const air = node(ctx, 'BiquadFilter', { type: 'highshelf', frequency: 7500, gain: 1.2 }, glue);

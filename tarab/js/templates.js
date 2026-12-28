@@ -46,19 +46,20 @@ const LEADS = {
  * Übergang, b = Wechselspiel (ein Takt voll, einer fast leer), r = ein Wirbel schwillt an.
  * Läufe: „Stufe/Schläge“ in Stufen des Maqams, ohne Länge gilt die vorige; „.“ = Pause, „0+4“ = Zusammenklang, „|“ = Taktstrich,
  * „~4“ = kurz zur nächsten Stufe und zurück, „*4“ = Triller mit ihr.
- * Statt einer Stufe geht auch ein Schlag aus HITS oder ein Ruf aus CLIPS. octave verschiebt in die Lage des Instruments.
+ * Statt einer Stufe geht auch ein Schlag aus HITS oder ein Ruf aus CLIPS. octave verschiebt in die Lage des Instruments. volume an der Vorlage
+ * selbst ist die Lautstärke des Beats.
  */
 export const TEMPLATES = [
   {
     // Aufbau wie ein Lied vom Hochzeitskeyboard: Wirbel, freies Vorspiel, Wechselspiel, Strophe, Keyboard allein, Strophe, Finale
-    id: 'schwer', name: 'Hochzeits-Dabke', ar: 'دبكة العرس', maqam: 'bayati', rhythm: 'schwer', beat: 'r-rbbxyxfbxyxfxyxfyf',
+    id: 'schwer', name: 'Hochzeits-Dabke', ar: 'دبكة العرس', maqam: 'bayati', rhythm: 'schwer', volume: 1.3, beat: 'r-rbbxyxfbxyxfxyxfyf',
     lines: [
-      { inst: 'bass', octave: -2, form: '-DDCC--ABCABABABABAB', volume: 0.6,
+      { inst: 'bass', octave: -2, form: '-DDCC--ABCABABABABAB', volume: 0.78,
         A: '0/1 ./.5 0/.5 0/1 -3/.5 -1 | -1/1 ./.5 -1/.5 0/1 -3/.5 -1',
         B: '3/1 ./.5 3/.5 3/1 2/.5 1 | 0/1 ./.5 0/.5 0/1 -3/.5 -1',
         C: '0/1 ./.5 0/.5 0/1 ./1 | ./4',
         D: '0/8' },
-      { inst: 'org', volume: 0.75, form: '-ABCDEFEFCGHIJEFEFGJ',
+      { inst: 'org', volume: 0.98, form: '-ABCDEFEFCGHIJEFEFGJ',
         A: '<4/2 5/.25 4 3 4 ~3/1 | 2/.25 3 2 1 >0/3',
         B: '<7/1.5 6/.25 7 8 7 6 5 ~4/1 | 5/.25 4 3 2 3 2 1 2 *0/2',
         C: './4 | 0/.25 1 2 3 4 3 2 1 2 3 2 1 >0/1',
@@ -66,31 +67,31 @@ export const TEMPLATES = [
         E: './4 | ./2 4/.25 5 4 3 2 3 ~2/.5',
         F: './4 | ./2 3/.25 2 1 2 1 0 >0/.5',
         ...LEADS.schwer },
-      { inst: 'mijwiz', form: '----------GHIJ----GJ', volume: 0.35, ...LEADS.schwer },
-      { name: 'Gesangslinie', inst: 'violin', form: '-----ABAB-----ABAB--', volume: 1,
+      { inst: 'mijwiz', form: '----------GHIJ----GJ', volume: 0.45, ...LEADS.schwer },
+      { name: 'Gesangslinie', inst: 'violin', form: '-----ABAB-----ABAB--', volume: 1.3,
         A: '0/.5 2 3/.75 2/.25 ~3/1 2/.5 1 | 2/.25 3 2 1 ~1/1 ./2',
         B: '<4/1 4/.5 5 ~4/1 3/.5 2 | 3/.25 2 1 2 >0/1 ./2' },
-      { inst: 'orgFlaeche', octave: -1, form: '-CCDDABABDABABABABAB', volume: 0.6,
+      { inst: 'orgFlaeche', octave: -1, form: '-CCDDABABDABABABABAB', volume: 0.78,
         A: '0+4+7+9/4 | -1+3+6+10/2 0+4+7+9/2',
         B: '-4+3+7+10/4 | 0+4+7+9/4',
         C: '0+4+7+9/8',
         D: '0+4+7/2 ./2 | ./4' },
-      { name: 'Rufe', form: 'A--B-----B---C---A-B', volume: 0.7, A: 'jubel/8', B: './3 ruf/1 ./2 pfiff/2', C: './3 ruf/1 ./4' },
+      { name: 'Rufe', form: 'A--B-----B---C---A-B', volume: 0.91, A: 'jubel/8', B: './3 ruf/1 ./2 pfiff/2', C: './3 ruf/1 ./4' },
     ],
   },
   {
-    id: 'schnell', name: 'Schnelle Dabke', ar: 'دبكة سريعة', maqam: 'rast', rhythm: 'schnell', beat: 'hryfxyxfyfxyxfbbxyxfxyxfxfyf',
+    id: 'schnell', name: 'Schnelle Dabke', ar: 'دبكة سريعة', maqam: 'rast', rhythm: 'schnell', volume: 0.85, beat: 'hryfxyxfyfxyxfbbxyxfxyxfxfyf',
     lines: [
       { inst: 'bass', octave: -2, form: '--ABABABABABABCCABAAABABABAA', volume: 0.7,
         A: '0/.5 0 0 -3 0 0 0 -3 | -3 -3 -3 1 0 0 -3 -1',
         B: '3/.5 3 3 0 3 3 2 1 | 0 0 0 -3 0 0 -3 -1',
         C: '0/.5 ./.5 0 0 ./2 | ./4' },
-      { inst: 'orgMijwiz', volume: 1.1, form: 'RTRSEFEFRSEFEFCDGHIJEFEFRSGJ', ...LEADS.schnell,
+      { inst: 'orgMijwiz', volume: 1.35, form: 'RTRSEFEFRSEFEFCDGHIJEFEFRSGJ', ...LEADS.schnell,
         T: '0/.25 1 2 3 4 3 2 1 2 3 4 5 6 5 4 5 | *4/4',
         E: './4 | ./2 4/.25 3 2 3 2 1 >0/.5',
         F: './4 | ./1.5 -1/.25 0 2/.25 1 0 1 ~0/1' },
       { inst: 'mijwiz', form: '--RS----RS----CDGHIJ----RSGJ', volume: 0.4, ...LEADS.schnell },
-      { name: 'Gesangslinie', inst: 'violin', form: '----ABAB--ABCB------ABCB----', volume: 1.1,
+      { name: 'Gesangslinie', inst: 'violin', form: '----ABAB--ABCB------ABCB----', volume: 1.4,
         A: '0/.5 0 1 2 ~2/1 1/.5 2 | 3/.5 2/.25 3 ~1/1 ./2',
         B: '3/.5 4 5 4 ~3/1 2/.5 3 | 2/.5 1/.25 2 >0/1 ./2',
         C: '<7/1 6/.5 5 ~4/1 5/.5 6 | 5/.5 4/.25 3 ~4/1 ./2' },
@@ -113,7 +114,7 @@ export const TEMPLATES = [
         B: '3/.5 3/1 0/.5 3/1 1 | 0/.5 0/1 -3/.5 0/1 -3/.5 -1',
         C: '0/.5 0/1 -3/.5 0/1 ./1 | ./4',
         D: '0/8' },
-      { inst: 'orgZamr', volume: 1.05, form: 'O-P-QTRSEFEFRSEFEFMNGHIJRJ', ...LEADS.aufbruch,
+      { inst: 'orgZamr', volume: 1.4, form: 'O-P-QTRSEFEFRSEFEFMNGHIJRJ', ...LEADS.aufbruch,
         O: '<4/1.5 3/.25 2 ~3/.5 2 1 2 | 1/.25 2 1 0 >0/3',
         P: './1 2/.25 3 4 5 *4/2 | 5/.25 4 3 2 3 2 1 0 >0/2',
         Q: './1 4/.25 5 6 7 ~8/.5 7 ~7/1 | 6/.25 7 6 5 4 5 4 3 *4/2',
@@ -121,7 +122,7 @@ export const TEMPLATES = [
         E: './4 | ./2 4/.25 3 2 3 2 1 >0/.5',
         F: './4 | ./2 3/.25 4 3 2 1 2 ~0/.5' },
       { inst: 'mijwiz', form: '------RS----RS----MNGHIJRJ', volume: 0.4, ...LEADS.aufbruch },
-      { name: 'Gesangslinie', inst: 'violin', form: '-V-W----ABCB--ABCB--------', volume: 1.1,
+      { name: 'Gesangslinie', inst: 'violin', form: '-V-W----ABCB--ABCB--------', volume: 1.4,
         V: '<4/3 5/.5 4 | 3/.5 4 3 2 >2/1.5 ./.5',
         W: '<7/2 8/.5 7 6 5 | ~4/1 5/.25 4 3 2 3/.5 2/.25 1 >0/1',
         A: '4/.5 4 3 2 ~3/1 2/.5 1 | 3/.5 2/.25 3 ~1/1 ./2',
@@ -218,7 +219,7 @@ export function buildTemplate(template) {
   const maqam = MAQAMAT.find((m) => m.id === template.maqam);
   const rhythm = RHYTHMS.find((r) => r.id === template.rhythm);
   const second = 60 / rhythm.bpm; // je Schlag
-  const beat = { name: 'Beat', events: beatEvents(rhythm, template.beat), grid: { start: 0, bpm: rhythm.bpm } };
+  const beat = { name: 'Beat', volume: template.volume ?? 1, events: beatEvents(rhythm, template.beat), grid: { start: 0, bpm: rhythm.bpm } };
   const lines = template.lines.map((line) => ({
     name: line.name ?? INSTRUMENTS[line.inst].name,
     volume: line.volume ?? 1,
