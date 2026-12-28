@@ -28,7 +28,7 @@ export function initLearn(app) {
     results[piece.id] = result;
     saveJson(RESULTS_KEY, results);
     return Boolean(best);
-  });
+  }, () => saveJson(IMPORTS_KEY, imports)); // das geänderte Stück ist eins davon
 
   // Die Melodie als kleines Notenbild
   function melody({ parts, part }) {

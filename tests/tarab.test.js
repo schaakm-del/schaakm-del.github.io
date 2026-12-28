@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { MAQAMAT, PHRASES, RHYTHMS, TRACKS, keyOf, noteName, parseTrack, pianoNote, scaleNote } from '../tarab/js/theory.js';
 import { CLIPS, HITS, INSTRUMENTS } from '../tarab/js/samples.js';
 import { SONGS } from '../tarab/js/songs.js';
-import { Lesson, fit, fromSequence, melody, pieceFromMidi, pieceFromTrack } from '../tarab/js/lesson.js';
+import { Lesson, fit, insertAfter, fromSequence, melody, pieceFromMidi, pieceFromTrack } from '../tarab/js/lesson.js';
 import { parseMidi } from '../tarab/js/midi.js';
 import { Beat } from '../tarab/js/beat.js';
 import { Studio, encodeWav } from '../tarab/js/studio.js';
@@ -532,6 +532,15 @@ test('Aufnahme als Übung: nur Spuren mit Melodie', () => {
   const track = { id: 3, name: 'Oud', inst: 'oud', events: [event(0.5, 50), event(1, 52), event(1.5, 53.5), event(2, 55)], grid: { start: 0.5, bpm: 120 } };
   assert.deepEqual(pieceFromTrack(track).parts[0].notes.map((n) => n.beat), [0, 1, 2, 3]);
   assert.equal(pieceFromTrack({ ...track, events: track.events.slice(0, 2) }), undefined);
+});
+
+test('Noten verbessern: Einfügen nutzt die Lücke, sonst teilen sich beide Töne die Länge', () => {
+  const notes = [{ beat: 0, midi: 60, beats: 1 }, { beat: 1, midi: 62, beats: 0.5 }, { beat: 2, midi: 64, beats: 1 }];
+  assert.deepEqual(insertAfter(notes, 0).slice(0, 2), [{ beat: 0, midi: 60, beats: 0.5 }, { beat: 0.5, midi: 60, beats: 0.5 }]);
+  assert.deepEqual(insertAfter(notes, 1)[2], { beat: 1.5, midi: 62, beats: 0.5 });
+  assert.deepEqual(insertAfter(notes, 2)[3], { beat: 3, midi: 64, beats: 1 });
+  assert.equal(notes.length, 3);
+  for (let i = 0; i < 3; i++) assert.ok(insertAfter(notes, i).every((n, k, all) => !k || n.beat >= all[k - 1].beat + all[k - 1].beats));
 });
 
 test('Startseite: lädt jedes Modul vor, damit ein Update keine alten Dateien mischt', () => {
