@@ -3,10 +3,12 @@ import { SONGS } from '../songs.js';
 import { fromSequence, isPiece, isResult, pieceFromMidi, pieceFromTrack } from '../lesson.js';
 import { parseMidi } from '../midi.js';
 import { getSong, isOnline, listSongs, log, publish, withdraw } from '../online.js';
+import { PARTS } from '../special.js';
 import { loadJson, saveJson } from '../storage.js';
 import { $, escape } from './dom.js';
 import { initPractice } from './practice.js';
 import { initTake, readSound, shorten, titleOf, withMelody } from './sound-input.js';
+import { initSpecial } from './special.js';
 import { initYoutube } from './youtube.js';
 
 const RESULTS_KEY = 'tarab.lernen.v1'; // { Song-ID: { stars, share } }
@@ -32,7 +34,9 @@ export function initLearn(app) {
   let recordings = [];
   let shared = []; // Songs von allen: { id, title, name }
   let news;
-  app.originals.tidy(new Set(imports.filter((p) => p.original).map((p) => p.id)));
+  // Lieder aus „Manuel Spezial“ bleiben auch ohne Noten liegen
+  const tidy = () => app.originals.tidy(new Set([...imports.filter((p) => p.original), ...PARTS].map((p) => p.id)));
+  tidy();
 
   const practice = initPractice(app, (piece, result) => {
     log(`Übung fertig: ${piece.name}, ${result.stars} von 3 Sternen, ${Math.round(result.share * 100)} %`);
@@ -64,7 +68,8 @@ export function initLearn(app) {
   function render() {
     recordings = app.studio.tracks.map(pieceFromTrack).filter(Boolean);
     $('song-list').innerHTML = [...BUILT_IN].sort((a, b) => a.level - b.level).map(row).join('');
-    $('import-list').innerHTML = imports.map(row).join('');
+    $('import-list').innerHTML = imports.filter((p) => !special.has(p.id)).map(row).join('');
+    special.render();
     $('own-list').innerHTML = recordings.map(row).join('');
     $('own-hint').hidden = recordings.length > 0;
     renderShared();
@@ -138,6 +143,7 @@ export function initLearn(app) {
   $('learn').addEventListener('click', (e) => {
     const { id, remove } = e.target.closest('button')?.dataset ?? {};
     if (id?.startsWith('alle-')) openShared(id.slice(5));
+    else if (special.has(id)) openPart(id);
     else if (id) renew([...BUILT_IN, ...imports, ...recordings].find((p) => p.id === id));
     if (!remove) return;
     const gone = imports.find((p) => p.id === remove);
@@ -145,7 +151,7 @@ export function initLearn(app) {
     if (gone.shared) withdraw(gone.shared).catch(() => app.toast('Kein Netz: Bei den anderen bleibt der Song stehen.'));
     imports = imports.filter((p) => p.id !== remove);
     saveJson(IMPORTS_KEY, imports);
-    app.originals.tidy(new Set(imports.map((p) => p.id)));
+    tidy();
     render();
   });
 
@@ -166,6 +172,34 @@ export function initLearn(app) {
     if (piece) await add(piece, { samples, rate });
     else app.toast('Hier war keine klare Melodie zu hören. Nimm eine Stelle, an der ein Instrument oder eine Stimme vorn liegt.');
   });
+
+  const special = initSpecial(app, {
+    row,
+    noted: (id) => imports.find((piece) => piece.id === id),
+    onRemove(ids) {
+      imports = imports.filter((piece) => !ids.includes(piece.id));
+      saveJson(IMPORTS_KEY, imports);
+    },
+  });
+
+  /** Ein Teil aus „Manuel Spezial“: Seine Noten entstehen beim ersten Öffnen. Er geht nicht an alle, die Melodie gehört den Künstlern. */
+  async function openPart(id) {
+    const known = imports.find((piece) => piece.id === id);
+    if (known) { renew(known); return; }
+    const { title } = PARTS.find((part) => part.id === id);
+    const slow = setTimeout(app.toast, 300, 'Einen Moment, das Lied wird geöffnet …');
+    const sound = await app.originals.get(id, 1);
+    clearTimeout(slow);
+    if (!sound) { app.toast('Das Lied ist nicht mehr da. Lade es nochmal.'); special.refresh(); return; }
+    await withMelody(app, sound.getChannelData(0), sound.sampleRate, (found) => {
+      const piece = pieceFromSound(title, found);
+      if (!piece) { app.toast('Hier war keine klare Melodie zu hören.'); return; }
+      imports = [...imports, { ...piece, id, imported: true, original: true }];
+      if (!saveJson(IMPORTS_KEY, imports)) app.toast('Der Speicher ist voll. Die Noten bleiben nur bis zum Schließen.');
+      open(imports.at(-1));
+    });
+  }
+
   const choose = (name, samples, rate) => app.cut(name, samples, rate, { longest: LONGEST_SONG, action: 'Noten machen', onSave: learnSound });
 
   const take = initTake(app, {
@@ -209,6 +243,7 @@ export function initLearn(app) {
     learn: {
       show() {
         render();
+        special.refresh();
         refreshShared();
         news = setInterval(refreshShared, NEWS);
       },

@@ -28,6 +28,9 @@
 <link rel="modulepreload" href="js/midi.js">
 <link rel="modulepreload" href="js/offline.js">
 <link rel="modulepreload" href="js/online.js">
+<link rel="modulepreload" href="js/mp3.js">
+<link rel="modulepreload" href="js/special.js">
+<link rel="modulepreload" href="js/ui/special.js">
 <link rel="modulepreload" href="js/originals.js">
 <link rel="modulepreload" href="js/own-boards.js">
 <link rel="modulepreload" href="js/recorder.js">
@@ -132,6 +135,10 @@
       <div class="song-ways"><label class="big file">Song öffnen<input id="song-file" type="file" accept="audio/*,video/*,.mp3,.m4a,.wav,.ogg,.mp4,.mov,.mid,.midi,.kar"></label><button id="song-tube" class="big">YouTube-Link</button><button id="song-hear" class="big quiet" aria-pressed="false"></button></div>
       <ul id="import-list"></ul>
       <div id="shared" hidden><h3>Von allen</h3><p id="shared-hint">Noch hat niemand einen Song geöffnet. Mach den Anfang!</p><ul id="shared-list"></ul></div>
+      <h3>Manuel Spezial</h3>
+      <p id="special-hint">Seine fünf Lieder. Die Aufnahmen gehören den Sängern und sind deshalb nicht mitgeliefert. Wähl die Dateien einmal auf deinem Handy aus, dann bleiben sie hier.</p>
+      <label id="special-load" class="big file">Lieder laden<input id="special-file" type="file" multiple accept="audio/*,.mp3"></label>
+      <ul id="special-list"></ul>
       <h3>Volkslieder</h3>
       <ul id="song-list"></ul>
       <h3>Deine Aufnahmen</h3>
