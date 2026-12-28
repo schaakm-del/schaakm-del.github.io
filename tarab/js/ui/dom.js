@@ -5,30 +5,41 @@ export const $ = (id) => document.getElementById(id);
 export const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const DECIDE = 45; // Millisekunden, in denen ein Wischen erkannt wird
+const HOLD = 400; // Millisekunden nach dem Tippen, ab denen ein liegender Finger als Halten zählt
 const SLIP = 8; // so viele Pixel darf ein Finger beim Tippen verrutschen
 
-/** Tippen in wischbaren Flächen: reagiert schon beim Aufsetzen, auch mit mehreren Fingern, aber nicht beim Scrollen. */
-export function quickTaps(root, selector, onTap) {
-  const waiting = new Map(); // pointerId -> { target, x, y, timer }
-  const drop = ({ pointerId }) => {
-    clearTimeout(waiting.get(pointerId)?.timer);
-    waiting.delete(pointerId);
+/**
+ * Tippen in wischbaren Flächen: reagiert schon beim Aufsetzen, auch mit mehreren Fingern, aber nicht beim Scrollen.
+ * Liefert onTap wahr und bleibt der Finger liegen, folgt onHold.
+ */
+export function quickTaps(root, selector, onTap, onHold) {
+  const fingers = new Map(); // pointerId -> { target, x, y, timer, tapped }
+  const lift = ({ pointerId }) => {
+    const finger = fingers.get(pointerId);
+    fingers.delete(pointerId);
+    clearTimeout(finger?.timer);
+    return finger;
   };
-  const fire = (e) => {
-    const target = waiting.get(e.pointerId)?.target;
-    drop(e);
-    if (target) onTap(target);
+  const tap = (finger) => {
+    finger.tapped = true;
+    if (onTap(finger.target) && onHold) finger.timer = setTimeout(onHold, HOLD, finger.target);
   };
   root.addEventListener('pointerdown', (e) => {
     const target = e.target.closest(selector);
-    if (target && e.button === 0) waiting.set(e.pointerId, { target, x: e.clientX, y: e.clientY, timer: setTimeout(fire, DECIDE, e) });
+    if (!target || e.button !== 0) return;
+    const finger = { target, x: e.clientX, y: e.clientY };
+    finger.timer = setTimeout(tap, DECIDE, finger);
+    fingers.set(e.pointerId, finger);
   });
   root.addEventListener('pointermove', (e) => {
-    const start = waiting.get(e.pointerId);
-    if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > SLIP) drop(e);
+    const finger = fingers.get(e.pointerId);
+    if (finger && Math.hypot(e.clientX - finger.x, e.clientY - finger.y) > SLIP) lift(e);
   });
-  root.addEventListener('pointerup', fire);
-  root.addEventListener('pointercancel', drop);
+  root.addEventListener('pointerup', (e) => {
+    const finger = lift(e);
+    if (finger && !finger.tapped) onTap(finger.target);
+  });
+  root.addEventListener('pointercancel', lift);
   root.addEventListener('click', (e) => { // detail 0: per Tastatur oder Vorlesehilfe ausgelöst
     const target = e.detail === 0 && e.target.closest(selector);
     if (target) onTap(target);

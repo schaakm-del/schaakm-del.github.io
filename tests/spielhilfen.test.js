@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { MAQAMAT, chord, nextTone, scaleNote } from '../tarab/js/theory.js';
 import { Beat } from '../tarab/js/beat.js';
 import { Studio } from '../tarab/js/studio.js';
-import { HeldNotes, trillStep } from '../tarab/js/held.js';
+import { HeldNotes, flutter, trillStep } from '../tarab/js/held.js';
 import { bendOf } from '../tarab/js/ui/keys.js';
 
 const maqam = (id) => MAQAMAT.find((m) => m.id === id);
@@ -79,6 +79,52 @@ test('Triller: wechselt mit dem nächsten Leiterton im Raster, auf dem Schlag kl
     assert.equal(midi, Math.round(count) % 2 ? 66 : 63);
     assert.ok(ease > 0);
   }
+});
+
+test('Wirbel: Schläge im Raster des Beats, der betonte auf dem Schlag, nach dem Anhalten Ruhe', (t) => {
+  setup(t);
+  beat.start();
+  advance(t, 0.4);
+  const strikes = [];
+  const stop = flutter(engine.ctx, studio, (when, odd) => strikes.push({ when, odd }));
+  advance(t, 1);
+  const step = trillStep(beat.bpm);
+  const grid = beat.nextGrid();
+  assert.ok(strikes.length > 12);
+  for (const { when, odd } of strikes) {
+    const count = (grid - when) / step;
+    near(count, Math.round(count), 'Raster');
+    assert.equal(odd, Math.round(count) % 2 !== 0);
+  }
+  const planned = stop();
+  near(planned - strikes.at(-1).when, step);
+  const count = strikes.length;
+  advance(t, 0.5);
+  assert.equal(strikes.length, count);
+});
+
+test('grid(after): erster Schlag ab einem Zeitpunkt, auch genau darauf; ohne Beat der Zeitpunkt selbst', (t) => {
+  setup(t);
+  near(studio.grid(12.3).when, 12.3);
+  beat.start();
+  advance(t, 0.3);
+  const next = beat.nextGrid();
+  const span = 60 / beat.bpm;
+  near(studio.grid(next + 3 * span - 0.02).when, next + 3 * span);
+  near(studio.grid(next + 3 * span + 0.02).when, next + 4 * span);
+});
+
+test('Aufnahme: vorausgeplante Schläge stehen auf ihrer Zeit', (t) => {
+  setup(t);
+  studio.add('Stimme', [{ type: 'hit', id: 'dum', t: 0, vel: 1 }]);
+  studio.record();
+  advance(t, 0.5);
+  const when = engine.ctx.currentTime + 0.05;
+  studio.capture.hit('tek', 0.85, when);
+  advance(t, 0.5);
+  const { origin } = studio;
+  studio.stop();
+  near(studio.tracks[1].events[0].t, when - origin);
 });
 
 test('Triller: endet auf der Taste, und Gleiten kurz danach behält das letzte Wort', (t) => {

@@ -96,7 +96,7 @@ test('Ablage: 16 Bit hin und zurück, Übersicht mit einer Ziffer je Abschnitt',
 
 test('Studio: Stimme ist eine normale Spur, Regler wirken auch mitten im Ton', (t) => {
   t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
-  const { id } = studio.addVoice(voiceEvent({ t: 0, at: 0 }));
+  const { id } = studio.add('Stimme', [voiceEvent({ t: 0, at: 0 })]);
   assert.equal(studio.tracks[0].name, 'Stimme');
   assert.ok(studio.length >= 4);
   studio.play();
@@ -148,7 +148,7 @@ test('Studio: mit Gesang bleibt die Pause vor dem ersten Ton erhalten', (t) => {
 });
 
 test('Studio: speichert Stimmen und verwirft beschädigte', () => {
-  studio.addVoice(voiceEvent());
+  studio.add('Stimme', [voiceEvent()]);
   const stored = localStorage.getItem('tarab.song.v1');
   setup(stored);
   assert.equal(studio.tracks[0].events[0].id, 'a');
@@ -161,8 +161,8 @@ test('Ablage: lädt beim Start, räumt Verwaistes auf und entfernt Spuren ohne T
   const store = new FakeStore();
   await store.put({ id: 'a', rate: RATE, pcm: Int16Array.of(1, 2) });
   await store.put({ id: 'verwaist', rate: RATE, pcm: Int16Array.of(1) });
-  studio.addVoice(voiceEvent());
-  studio.addVoice(voiceEvent({ id: 'fehlt' }));
+  studio.add('Stimme', [voiceEvent()]);
+  studio.add('Stimme', [voiceEvent({ id: 'fehlt' })]);
   assert.deepEqual(await new VoiceLibrary(engine, studio, store).restore(), { lost: 1, locked: false });
   await settle();
   assert.deepEqual(studio.tracks.map((x) => x.events[0].id), ['a']);
@@ -175,9 +175,9 @@ test('Ablage: Löschen und „Neu“ löschen auch die Tondaten', async () => {
   const library = new VoiceLibrary(engine, studio, store);
   for (const id of ['a', 'b', 'c']) {
     assert.equal(await library.add(id, tone(0.1), RATE), true);
-    studio.addVoice(voiceEvent({ id }));
+    studio.add('Stimme', [voiceEvent({ id })]);
   }
-  assert.equal(store.data.size, 1 + 2, 'vor addVoice darf nichts verschwinden');
+  assert.equal(store.data.size, 1 + 2, 'vor add darf nichts verschwinden');
   studio.remove(studio.tracks[0].id);
   await settle();
   assert.deepEqual(await store.ids(), ['b', 'c']);
@@ -191,7 +191,7 @@ test('Ablage: gesperrter Speicher behält die Spuren und meldet es', async (t) =
   t.mock.method(console, 'warn', () => {});
   const fail = async () => { throw new Error('gesperrt'); };
   const library = new VoiceLibrary(engine, studio, { ids: fail, put: fail, delete: fail });
-  studio.addVoice(voiceEvent());
+  studio.add('Stimme', [voiceEvent()]);
   assert.deepEqual(await library.restore(), { lost: 0, locked: true });
   assert.equal(studio.tracks.length, 1);
   assert.equal(await library.add('neu', tone(0.1), RATE), false);
