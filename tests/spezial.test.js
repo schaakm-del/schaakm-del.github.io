@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { isPiece } from '../tarab/js/lesson.js';
 import { getPrivate } from '../tarab/js/private.js';
+import { INSTRUMENTS } from '../tarab/js/samples.js';
 import { PARTS, SPECIAL } from '../tarab/js/special.js';
 import { isOwnId } from '../tarab/js/storage.js';
 
@@ -20,13 +21,25 @@ test('Manuel Spezial: Teile schließen lückenlos an, keiner ist zu lang zum Üb
   assert.equal(new Set(PARTS.map(({ id }) => id)).size, PARTS.length);
 });
 
+/** Anteil der Zeit in Sekunden bis end, in der eine Note klingt, und die längste Zeit ohne Note. */
+function played({ notes }, bpm, end) {
+  const spans = notes.map(({ beat, beats }) => [beat * 60 / bpm, (beat + beats) * 60 / bpm]);
+  const waits = [...spans, [end]].map(([from], i) => from - (spans[i - 1]?.[1] ?? 0));
+  return { share: spans.reduce((sum, [from, to]) => sum + to - from, 0) / end, wait: Math.max(...waits) };
+}
+
 test('Manuel Spezial: Zu jedem Teil gibt es Noten und eine MP3, beide öffnen sich', async (t) => {
   t.mock.method(globalThis, 'fetch', async (path) => new Response(readFileSync(new URL(path, TARAB))));
   assert.deepEqual(readdirSync(new URL('privat/', TARAB)).sort(), PARTS.flatMap(({ id }) => [`${id}.json.bin`, `${id}.mp3.bin`]).sort());
-  for (const { id, title } of PARTS) {
+  for (const { id, title, from, to } of PARTS) {
     const piece = JSON.parse(new TextDecoder().decode(await getPrivate(`${id}.json`)));
     assert.ok(isPiece(piece), id);
     assert.equal(piece.name, title);
+    assert.deepEqual(piece.parts.map(({ name }) => name), ['Keyboard', 'Ganzes Lied']);
+    assert.equal(piece.part, 0);
+    assert.equal(INSTRUMENTS[piece.inst].family, 'keys');
+    const whole = played(piece.parts[1], piece.bpm, to - from);
+    assert.ok(whole.share > 0.85 && whole.wait < 6, `${id}: Noten in ${whole.share} der Zeit, ${whole.wait} s ohne`);
     const [first, second] = new Uint8Array(await getPrivate(`${id}.mp3`));
     assert.ok(first === 0xff && second >= 0xe0, `${id}: kein MP3-Anfang`);
   }

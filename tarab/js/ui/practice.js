@@ -122,7 +122,7 @@ export function initPractice(app, onResult, onChange) {
   }
 
   /** Halbtöne, um die ein Instrument neben den Tasten klingt: in seiner Lage und so gestimmt wie das Original. */
-  const shiftFor = (inst, notes) => octaveShift(inst, notes.reduce((sum, n) => sum + n.midi, 0) / notes.length) + (piece.tune ?? 0);
+  const shiftFor = (inst, notes) => octaveShift(inst, notes.reduce((sum, n) => sum + n.pitch, 0) / notes.length) + (piece.tune ?? 0);
 
   /* ---------- Stelle im Song ---------- */
   const chosen = () => board.notes.slice(first, looping ? first + SECTION : undefined);

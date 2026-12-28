@@ -101,14 +101,13 @@ test('findMelody: gibt den Weg einer gleitenden Stimme wieder', async () => {
   assert.ok(notes.every((n) => n.vel >= 0.5 && n.vel <= 1));
 });
 
-test('findMelody: wählt Saiten für verklingende Töne, Bläser für gleitende Stimmen', async () => {
+test('findMelody: wählt Saiten für verklingende Töne, ein Keyboard für gleitende Stimmen', async () => {
   const oud = [1, 1, 0.5, 1, 0.5, 0.5];
   const still = (i) => [62, 65, 67, 69][i % 4];
   const slide = (i, s) => still(i) - 0.9 * Math.max(0, 1 - s / 0.3);
   const suited = async (pitch, decay) => (await findMelody(sing(12, 0.6, pitch, decay, oud), RATE)).inst;
   assert.equal(await suited(still, 50), 'oud');
   assert.equal(INSTRUMENTS[await suited(still, 0)].kind, 'sustain');
-  assert.equal(await suited(slide, 50), 'ney');
-  assert.equal(await suited((i, s) => slide(i, s) - 12, 50), 'clarinet');
+  for (const octave of [0, -12]) assert.equal(INSTRUMENTS[await suited((i, s) => slide(i, s) + octave, 50)].family, 'keys');
   for (const [inst, rows] of Object.entries(TRAITS)) assert.ok(INSTRUMENTS[inst] && rows.every((row) => /^\d{7}$/.test(row)), inst);
 });

@@ -1,5 +1,8 @@
 // Welches Instrument der App passt zu einer Aufnahme? Verglichen wird, wie stark die Obertöne der führenden Stimme sind und wie
-// schnell ihre Töne verklingen. Gesang begleitet ein weicher Bläser, denn scharfe Klänge reiben sich an den Obertönen einer Stimme.
+// schnell ihre Töne verklingen. Was jemand singt, spielt ein Keyboard mit wie in den Liedern selbst: Ein Bläser klänge wie eine
+// zweite Stimme daneben.
+
+import { INSTRUMENTS } from './samples.js';
 
 const HIGH = 6; // so viele Obertöne zählen, samt Grundton
 const FALL = 10; // Dezibel je Sekunde und Stufe beim Verklingen
@@ -8,7 +11,6 @@ const ENOUGH = 0.1; // Sekunden: kürzere Töne zählen nicht
 const SLIDE = 0.35; // Halbtöne: So weit bewegt sich eine Stimme in einem Ton,
 const SUNG = 0.2; // und wenn sie das in diesem Anteil der Zeit tut, singt jemand
 const SLIDING = 'mijwiz'; // das einzige Instrument, das beim Gleiten nicht mit Gesang zu verwechseln ist: die Zurna
-const HIGH_VOICE = 60; // ab dieser mittleren Tonhöhe passt die Ney, darunter die Klarinette
 
 /**
  * Gemessen an den Klängen der App in je drei Lagen, in Stufen von 0 bis 9: sechs Obertöne, jede Stufe halb so stark wie die davor,
@@ -35,6 +37,8 @@ export const TRAITS = {
   cello: ['1101050', '1011110', '1000210'],
 };
 
+const KEYBOARDS = Object.keys(TRAITS).filter((inst) => INSTRUMENTS[inst].family === 'keys');
+
 /**
  * notes = [{ midi, dur, colour, levels, bend }]: Obertöne, Lautstärke je Fenster von frame Sekunden (beides als Wurzel der Amplitude, so
  * misst es netz.wasm) und Tonverlauf.
@@ -45,9 +49,9 @@ export function suited(notes, frame) {
   const time = notes.reduce((sum, { dur }) => sum + dur, 0);
   const moving = notes.reduce((sum, { dur, bend }) => (reach(bend) > SLIDE ? sum + dur : sum), 0);
   const distance = (inst) => Math.min(...TRAITS[inst].map((digits) => heard.reduce((sum, step, i) => sum + (step - Number(digits[i])) ** 2, 0)));
-  const nearest = Object.keys(TRAITS).reduce((best, inst) => (distance(inst) < distance(best) ? inst : best));
-  if (moving < SUNG * time || nearest === SLIDING) return nearest;
-  return middle(notes.map(({ midi, dur }) => [midi, dur])) < HIGH_VOICE ? 'clarinet' : 'ney';
+  const closest = (names) => names.reduce((best, inst) => (distance(inst) < distance(best) ? inst : best));
+  const nearest = closest(Object.keys(TRAITS));
+  return moving < SUNG * time || nearest === SLIDING ? nearest : closest(KEYBOARDS);
 }
 
 const reach = (bend) => Math.max(...bend.map(([, off]) => off)) - Math.min(...bend.map(([, off]) => off));
