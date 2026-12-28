@@ -7,6 +7,7 @@ import { openBusy } from './busy.js';
 import { $ } from './dom.js';
 
 const MAX_FILE = 40e6; // Byte
+const MAX_VIDEO = 200e6; // Byte; das Bild macht fast alles davon aus, gebraucht wird nur der Ton
 const MAX_LENGTH = 20 * 60; // Sekunden; entpackt belegt Ton ein Vielfaches der Datei, 20 Minuten in Stereo sind schon rund 460 MB
 const SURELY_SHORT = 5e6; // Byte; so klein ist auch schlecht aufgelöster Ton kaum länger, das Nachsehen lohnt nicht
 const HEAD_TIMEOUT = 3000;
@@ -16,6 +17,8 @@ export const shorten = (name, longest) => (name.length > longest ? name.slice(0,
 
 /** Lesbarer Name aus einem Dateinamen. */
 export const titleOf = (file, longest) => shorten(file.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ').trim(), longest);
+
+const isVideo = (file) => file.type.startsWith('video/');
 
 /** Spieldauer in Sekunden, ohne die Datei zu entpacken; NaN, wenn der Browser sie nicht nennt. */
 async function lengthOf(file) {
@@ -32,9 +35,10 @@ async function lengthOf(file) {
   return duration;
 }
 
-/** Tondatei als eine Spur: { samples, rate }. Fehler tragen eine Meldung für den Nutzer. */
+/** Der Ton einer Tondatei oder eines Videos als eine Spur: { samples, rate }. Fehler tragen eine Meldung für den Nutzer. */
 export async function readSound({ ctx, toast }, file) {
-  if (file.size > MAX_FILE) throw new Error('Die Datei ist zu groß. Höchstens 40 MB.');
+  const most = isVideo(file) ? MAX_VIDEO : MAX_FILE;
+  if (file.size > most) throw new Error(`Die Datei ist zu groß. Höchstens ${most / 1e6} MB.`);
   const slow = setTimeout(toast, 300, 'Einen Moment, die Datei wird gelesen …');
   try {
     const length = file.size > SURELY_SHORT ? await lengthOf(file) : 0;
@@ -49,7 +53,7 @@ async function decode(ctx, file) {
     const buffer = await ctx.decodeAudioData(await file.arrayBuffer());
     return { samples: toMono(buffer), rate: buffer.sampleRate };
   } catch (cause) {
-    throw new Error('Diese Datei kann dein Browser nicht abspielen. Nimm MP3, M4A oder WAV.', { cause });
+    throw new Error(isVideo(file) ? 'In diesem Video findet dein Browser keinen Ton.' : 'Diese Datei kann dein Browser nicht abspielen. Nimm MP3, M4A oder WAV.', { cause });
   }
 }
 
