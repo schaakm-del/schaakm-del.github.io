@@ -21,7 +21,7 @@ export function initShare(app) {
     $('share-close').textContent = close;
     if (!dialog.open) dialog.showModal();
   }
-  const say = (text) => { $('share-text').textContent = text; }; // Hinweise am unteren Rand lägen hinter dem Fenster
+  const say = (text) => { $('share-text').textContent = text; };
   const closing = ([label, action]) => [label, () => { dialog.close(); action(); }];
 
   /* ---------- Verschicken ---------- */

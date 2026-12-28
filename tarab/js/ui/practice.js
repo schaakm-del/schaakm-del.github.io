@@ -120,6 +120,18 @@ export function initPractice(app, onResult) {
     const start = board.notes[first].beat - RUN_UP;
     return mode === 'wait' ? start : board.cycle * Math.floor(start / board.cycle);
   }
+  /** Zeigt Bahn und Songleiste an der Stelle, an der es losgeht. */
+  function showPlace() {
+    draw(runUp(), chosen());
+    map.place(board.notes[first].beat);
+    map.announce();
+    markLoop();
+  }
+  function markLoop() {
+    if (!looping) { map.mark(); return; }
+    const last = chosen().at(-1);
+    map.mark(board.notes[first].beat, last.beat + last.beats);
+  }
   function clock(beats) {
     const seconds = Math.max(0, Math.round(beats * 60 / (piece.bpm * speed)));
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -151,7 +163,6 @@ export function initPractice(app, onResult) {
     $('lesson-loop').setAttribute('aria-pressed', looping);
     const title = lesson ? goTo(lesson.position) : '';
     ready(title);
-    app.toast(looping ? `Diese ${chosen().length} Noten kommen jetzt immer wieder.` : 'Jetzt läuft wieder der ganze Song.');
   });
 
   /* ---------- Serie ---------- */
@@ -173,10 +184,10 @@ export function initPractice(app, onResult) {
     el.querySelector('b').textContent = word;
     el.getAnimations().forEach((move) => move.cancel());
     el.animate([
-      { transform: 'translateX(110%) rotate(12deg)', opacity: 1, easing: 'cubic-bezier(.2, 1.3, .5, 1)' },
-      { transform: 'none', opacity: 1, offset: .25 },
-      { transform: 'none', opacity: 1, offset: .75, easing: 'ease-in' },
-      { transform: 'translateX(110%) rotate(12deg)', opacity: 1 },
+      { transform: 'translateX(130%) rotate(24deg)', opacity: 1, easing: 'cubic-bezier(.2, 1.3, .5, 1)' },
+      { transform: 'rotate(4deg)', opacity: 1, offset: .25 },
+      { transform: 'rotate(4deg)', opacity: 1, offset: .75, easing: 'ease-in' },
+      { transform: 'translateX(130%) rotate(24deg)', opacity: 1 },
     ], { duration: 1700 });
   }
 
@@ -329,7 +340,7 @@ export function initPractice(app, onResult) {
       map.place(position);
     }
     if (!lesson.done) return;
-    if (looping && mode !== 'listen') start();
+    if (looping) start();
     else finish();
   }
 
@@ -410,12 +421,8 @@ export function initPractice(app, onResult) {
   function ready(title = '') {
     halt();
     showSound();
-    draw(runUp(), chosen());
-    map.place(board.notes[first].beat);
-    map.announce();
-    if (looping) map.mark(chosen()[0].beat, chosen().at(-1).beat + chosen().at(-1).beats);
-    else map.mark();
-    card({ title, text: HINTS[mode], button: 'Start' });
+    showPlace();
+    card({ title, text: looping ? `Diese ${chosen().length} Noten kommen immer wieder, bis sie sitzen. Eine andere Stelle wählst du oben in der Leiste.` : HINTS[mode], button: 'Start' });
   }
 
   function finish() {
@@ -425,10 +432,10 @@ export function initPractice(app, onResult) {
     silence(1.5); // ausklingen lassen statt abreißen
     halt();
     if (heardOnly) { pick('wait'); ready('Jetzt du!'); return; }
-    const best = first || looping ? false : onResult(piece, result); // nur ganze Durchgänge zählen
+    const best = first ? false : onResult(piece, result); // nur ganze Durchgänge zählen
     const [image, title] = PRAISE[result.stars];
     const percent = Math.round(result.share * 100);
-    card({ image, title, stars: result.stars, text: `${percent} % getroffen${best ? ', dein bestes Ergebnis' : ''}. Längste Serie: ${longest}.`, button: 'Nochmal', done: true });
+    card({ image, title, stars: result.stars, text: `${percent} % getroffen${best ? ', dein bestes Ergebnis' : ''}.${longest > 1 ? ` Längste Serie: ${longest}.` : ''}`, button: 'Nochmal', done: true });
     if (result.stars === 3) celebrate($('lesson-card'));
   }
 
@@ -445,6 +452,7 @@ export function initPractice(app, onResult) {
         if (note) {
           const off = (lesson.position - note.beat) / lesson.rate;
           const word = mode === 'tempo' ? (Math.abs(off) < EXACT ? 'Genau!' : off < 0 ? 'zu früh' : 'zu spät') : undefined;
+          for (const effect of effects) effect.word = undefined; // nur das neueste Wort, sonst stehen sie übereinander
           effects.push({ key, word, at: performance.now() });
           if (CHEERS.has(lesson.streak)) cheer(...CHEERS.get(lesson.streak));
         } else if (mode !== 'listen') {
@@ -488,13 +496,21 @@ export function initPractice(app, onResult) {
   $('lesson-other').addEventListener('click', () => history.back());
 
   const visible = () => piece && !$('lesson').hidden;
-  document.addEventListener('visibilitychange', () => { if (document.hidden && lesson) ready(goTo(lesson.position)); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || !lesson) return;
+    if (mode === 'wait') silence(); // wartende Noten warten auch hier
+    else ready(goTo(lesson.position));
+  });
   addEventListener('resize', () => {
     if (!visible() || canvas.parentElement.clientWidth === board.width) return;
-    const title = lesson ? goTo(lesson.position) : ''; // beim Drehen des Handys geht es an derselben Stelle weiter
-    halt();
+    light('next', []);
+    light('down', []);
     layout();
-    ready(title);
+    if (!lesson) { showPlace(); return; } // Start oder Ergebnis bleiben stehen
+    const moved = chosen();
+    lesson.notes.forEach((note, i) => Object.assign(note, moved[i])); // andere Tasten, Gespieltes bleibt gespielt
+    markLoop();
+    drawn = NaN; // auch zeichnen, wenn die Übung gerade wartet
   });
 
   return {

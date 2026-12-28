@@ -9,27 +9,30 @@ export function initSongMap({ drag, drop, label }) {
   const canvas = root.querySelector('canvas');
   const paint = canvas.getContext('2d');
   const [passed, section, head] = root.querySelectorAll('i');
-  let width = 0;
   let from = 0;
   let to = 1;
   let now = 0;
   let finger;
 
-  const x = (beat) => Math.min(1, Math.max(0, (beat - from) / (to - from))) * width;
+  // Alles in Anteilen der Breite: Sie ändert sich, wenn der Knopf daneben anders heißt
+  const share = (beat) => Math.min(1, Math.max(0, (beat - from) / (to - from)));
 
   function place(beat) {
     now = Math.min(to, Math.max(from, beat));
-    head.style.transform = `translateX(${x(now)}px)`;
-    passed.style.transform = `scaleX(${x(now) / width || 0})`;
+    head.style.transform = `translateX(${share(now) * 100}%)`;
+    passed.style.transform = `scaleX(${share(now)})`;
   }
 
   /** Für Bildschirmleser; während der Übung nicht bei jedem Bild. */
   function announce() {
-    root.setAttribute('aria-valuenow', Math.round((now - from) / (to - from) * 100));
+    root.setAttribute('aria-valuenow', Math.round(share(now) * 100));
     root.setAttribute('aria-valuetext', label(now));
   }
 
-  const beatAt = (e) => from + (e.clientX - root.getBoundingClientRect().left) / width * (to - from);
+  function beatAt(e) {
+    const { left, width } = root.getBoundingClientRect();
+    return from + (e.clientX - left) / width * (to - from);
+  }
   root.addEventListener('pointerdown', (e) => {
     if (finger !== undefined) return;
     finger = e.pointerId;
@@ -60,8 +63,8 @@ export function initSongMap({ drag, drop, label }) {
   return {
     /** Zeichnet das Stück; muss nach jeder Größenänderung neu kommen. */
     draw(notes) {
-      width = root.clientWidth;
-      const height = root.clientHeight;
+      const { clientWidth: width, clientHeight: height } = root;
+      const x = (beat) => share(beat) * width;
       const scale = Math.min(2, devicePixelRatio || 1);
       from = notes[0].beat;
       to = Math.max(...notes.map((n) => n.beat + n.beats));
@@ -78,7 +81,7 @@ export function initSongMap({ drag, drop, label }) {
     /** Hebt die Stelle hervor, die wiederholt wird; ohne Angabe verschwindet die Markierung. */
     mark(start, end) {
       section.hidden = start === undefined;
-      if (!section.hidden) Object.assign(section.style, { left: `${x(start)}px`, width: `${x(end) - x(start)}px` });
+      if (!section.hidden) Object.assign(section.style, { left: `${share(start) * 100}%`, width: `${(share(end) - share(start)) * 100}%` });
     },
   };
 }

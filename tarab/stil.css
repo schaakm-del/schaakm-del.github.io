@@ -1,5 +1,6 @@
 /* Schriften: Lalezar © 2015 The Lalezar Project Authors, Readex Pro © 2018 The Readex Pro Project Authors, SIL OFL 1.1 */
-@font-face { font-family: Lalezar; src: url(schrift/lalezar-latein.woff2) format("woff2"); font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122; }
+/* Lalezar zeichnet „…“ (U+2026) als einzelnen Punkt, das Zeichen kommt deshalb aus der Ersatzschrift */
+@font-face { font-family: Lalezar; src: url(schrift/lalezar-latein.woff2) format("woff2"); font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-2025, U+2027-206F, U+20AC, U+2122; }
 @font-face { font-family: Lalezar; src: url(schrift/lalezar-arabisch.woff2) format("woff2"); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; }
 @font-face { font-family: Readex; src: url(schrift/readex-latein.woff2) format("woff2"); font-weight: 160 700; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122; }
 @font-face { font-family: Readex; src: url(schrift/readex-arabisch.woff2) format("woff2"); font-weight: 160 700; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; }
@@ -40,12 +41,13 @@ a { color: inherit; text-decoration: none; }
 h1, h2, .tile b { font-family: var(--display); font-weight: 400; line-height: 1; }
 img { display: block; max-width: 100%; -webkit-user-drag: none; }
 :focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
+h2:focus { outline: 0; } /* bekommt den Fokus nur, damit Vorlesehilfen und Tastatur dort weitermachen */
 .big { min-height: 52px; padding: 8px 24px; border-radius: 6px; background: var(--saffron); color: var(--ink); font: 400 24px/1 var(--display); display: inline-grid; grid-auto-flow: column; gap: 10px; place-content: center; align-items: center; }
 .big:active { translate: 0 2px; }
 .link { min-height: 44px; padding: 0 8px; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
 .hint { font-size: 14px; padding: 0 16px; }
 
-.screen { position: absolute; inset: 0; display: flex; flex-direction: column; padding: var(--safe-t) var(--safe-r) 0 var(--safe-l); }
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; padding: var(--safe-t) var(--safe-r) 0 var(--safe-l); scroll-padding-bottom: calc(var(--bar) + var(--safe-b)); } /* mit der Tastatur Angewähltes bleibt über der Leiste */
 
 /* ---------- Fotos und Filme ---------- */
 .photo { position: relative; overflow: hidden; }
@@ -134,14 +136,14 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 #rug { --ground: var(--walnut); }
 .bar { display: flex; align-items: center; gap: 6px; padding: 6px 12px 0 4px; }
 .bar h2 { flex: 1; font-size: 27px; display: flex; gap: .4em; align-items: baseline; }
-.bar h2 span { font-size: .8em; opacity: .75; }
+.bar h2 span { font-size: .8em; opacity: .85; }
 .back { flex: none; width: 48px; height: 48px; display: grid; place-items: center; }
 .back::before { content: ""; width: 13px; height: 13px; border: solid currentColor; border-width: 0 0 4px 4px; rotate: 45deg; translate: 3px 0; }
 
 .chips { flex: none; display: flex; gap: 8px; overflow-x: auto; padding: 0 14px; scrollbar-width: none; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding: 14px; }
 .chips::-webkit-scrollbar { display: none; }
 .chips button { flex: none; min-height: 44px; padding: 5px 14px; border-radius: 6px; background: #0003; display: flex; gap: 8px; align-items: center; scroll-snap-align: start; font-weight: 500; }
-.chips button span { font: 400 17px/1.2 var(--display); opacity: .75; }
+.chips button span { font: 400 17px/1.2 var(--display); opacity: .85; }
 .chips button[aria-checked=true] { background: var(--cloth); color: var(--ink); }
 .chips button[aria-checked=true] span { opacity: 1; color: var(--madder); }
 
@@ -166,11 +168,12 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 }
 
 .tools { display: flex; gap: 10px; justify-content: space-between; padding: 0 14px; }
-.switch, .stepper { display: flex; align-items: center; background: #0003; border-radius: 6px; padding: 3px; }
-.switch button { min-height: 40px; padding: 0 16px; border-radius: 4px; }
+.switch, .stepper { display: flex; align-items: center; background: #0003; border-radius: 6px; padding: 1px; }
+.switch button { min-height: 44px; padding: 0 14px; border: 2px solid transparent; border-radius: 6px; background-clip: padding-box; white-space: nowrap; } /* der Rand zählt zur Trefferfläche */
 .switch button[aria-checked=true] { background: var(--saffron); color: var(--ink); font-weight: 600; }
-.stepper button { width: 44px; height: 40px; font-size: 24px; line-height: 1; }
-.stepper output { font-size: 14px; min-width: 76px; text-align: center; }
+.stepper button { flex: none; width: 44px; height: 44px; font-size: 24px; line-height: 1; }
+.stepper button:disabled { opacity: .35; }
+.stepper output { font-size: 14px; min-width: 76px; text-align: center; white-space: nowrap; }
 .touch { touch-action: none; }
 
 /* ---------- Tasten ---------- */
@@ -191,6 +194,7 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 .key.black small { display: none; }
 /* Gedrückt kippt die Taste um ihre hintere Kante nach unten, beim Tonbeugen folgt sie dem Finger. Schwarze kippen flacher, damit sie über den weißen bleiben. */
 .key.down { transform: perspective(480px) rotateX(calc(var(--press, -8deg) + var(--bend, 0) * 3deg)); background: var(--tea); color: var(--ink); filter: none; }
+.key.black.down:not(.off) { background: var(--tea); }
 .key.down::after { transform: scale(1.045, 1.07); }
 .key.black { --press: -6deg; }
 
@@ -213,8 +217,6 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 .stars i.on { background: var(--saffron); }
 
 #lesson { padding-bottom: var(--safe-b); }
-#lesson h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
-#lesson .switch button { padding: 0 12px; font-size: 15px; }
 /* Songleiste: Original an oder aus, das ganze Stück zum Springen, Stelle wiederholen */
 .song-line { display: flex; gap: 8px; padding: 0 14px; }
 .song-line button { flex: none; min-width: 46px; min-height: 44px; padding: 0 10px; font-size: 14px; background: #0003; border-radius: 6px; display: grid; place-items: center; }
@@ -225,7 +227,9 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 #lesson-map i { position: absolute; inset: 0; pointer-events: none; }
 #lesson-map i:nth-of-type(1) { background: #eda43a5c; transform: scaleX(0); transform-origin: 0 50%; }
 #lesson-map i:nth-of-type(2) { right: auto; border: solid var(--saffron); border-width: 2px 3px; }
-#lesson-map i:nth-of-type(3) { right: auto; width: 4px; margin-left: -2px; background: var(--saffron); }
+#lesson-map i:nth-of-type(3) { margin: 0 2px 0 -2px; border-left: 4px solid var(--saffron); }
+#lesson h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: clamp(19px, 5.9vw, 27px); line-height: 1.1; overflow-wrap: anywhere; }
+#lesson .switch button { padding: 0 10px; font-size: 15px; }
 #lesson-speed { padding: 0 12px; font-size: 14px; background: #0003; border-radius: 6px; white-space: nowrap; }
 .lane-box { flex: 1; min-height: 0; margin: 0 6px -8px; position: relative; isolation: isolate; overflow: hidden; background: #0003; }
 #lane { position: absolute; bottom: 0; left: 50%; translate: -50% 0; transform-origin: 50% 100%; background: #0003; }
@@ -233,9 +237,10 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 .lane-box::after { content: ""; position: absolute; inset: 0 0 76%; background: linear-gradient(#35133a, transparent); pointer-events: none; }
 #lesson-streak { position: absolute; z-index: 1; top: 10px; left: 26px; padding: 2px 12px; background: var(--saffron); color: var(--ink); font-weight: 600; font-size: 14px; transform-origin: 0 50%; pointer-events: none; }
 #lesson-streak b { font: 400 30px/1.1 var(--display); }
-#lesson-cheer { position: absolute; z-index: 1; right: 0; bottom: 0; width: 46%; max-width: 210px; display: grid; justify-items: end; opacity: 0; pointer-events: none; }
-#lesson-cheer b { font: 400 26px/1 var(--display); padding: 6px 12px; background: var(--cloth); color: var(--ink); margin-right: 14px; }
-#lesson-cheer img { width: 100%; }
+/* Zuspruch oben am fernen Ende der Bahn, dort verdeckt er keine Note, die gerade dran ist */
+#lesson-cheer { position: absolute; z-index: 1; right: 14px; top: 10px; width: 118px; overflow: hidden; background: var(--saffron); border: 4px solid var(--cloth); display: grid; opacity: 0; pointer-events: none; }
+#lesson-cheer img { height: 96px; width: 100%; object-fit: cover; object-position: 50% 20%; }
+#lesson-cheer b { font: 400 22px/1 var(--display); padding: 5px 0 2px; background: var(--cloth); color: var(--ink); text-align: center; }
 #lesson-card { position: absolute; z-index: 1; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 14px; text-align: center; background: #2a0f2dcc; }
 #lesson-card img { flex: 0 1 auto; min-height: 0; max-height: 40%; animation: bob 1.6s ease-in-out infinite; transform-origin: 50% 100%; }
 #lesson-card strong { font: 400 42px/1 var(--display); }
@@ -254,7 +259,7 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 #lesson-keys .row { gap: 2px; }
 #lesson-keys .key.off { filter: saturate(.5) brightness(.6); }
 .key.next { animation: next .7s ease-in-out infinite alternate; }
-@keyframes next { to { background: var(--saffron); color: var(--ink); } }
+@keyframes next { from { background: #fbd48c; color: var(--ink); } to { background: var(--tea); color: var(--ink); } } /* beide Enden deckend, sonst wird die Taste dazwischen dunkel */
 #lesson-keys .key.wrong { background: #d2404c; color: var(--cloth); filter: none; }
 
 /* ---------- Trommelfell ---------- */
@@ -271,15 +276,16 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 @keyframes ripple { from { scale: .3; opacity: 1; } to { scale: 2.4; opacity: 0; } }
 
 /* ---------- Beat-Teppich ---------- */
-.carpet { flex: 1; min-height: 0; margin: 16px 14px 14px; display: flex; flex-direction: column; background: #6d1420; border: 7px solid var(--cloth); border-block-width: 0; position: relative; box-shadow: inset 0 0 0 3px var(--ink); }
+#rug { overflow-y: auto; } /* auf niedrigen Bildschirmen scrollt er, statt die Knoten zu Strichen zu drücken */
+.carpet { flex: 1 0 auto; margin: 16px 14px 14px; display: flex; flex-direction: column; background: #6d1420; border: 7px solid var(--cloth); border-block-width: 0; position: relative; box-shadow: inset 0 0 0 3px var(--ink); }
 /* Fransen oben und unten */
 .carpet::before, .carpet::after { content: ""; position: absolute; left: -7px; right: -7px; height: 12px; background: repeating-linear-gradient(90deg, var(--cloth) 0 3px, transparent 3px 7px); }
 .carpet::before { bottom: 100%; }
 .carpet::after { top: 100%; }
 #rug-head { flex: none; display: grid; grid-template-columns: repeat(var(--tracks), 1fr); padding: 8px 3px 5px; background: var(--cloth); color: var(--ink); text-align: center; }
-#rug-head button { padding: 0; min-height: 40px; display: grid; align-content: center; font: 400 clamp(11px, 3.3vw, 15px)/1.05 var(--display); overflow: hidden; }
+#rug-head button { padding: 0; min-height: 44px; display: grid; align-content: center; font: 400 clamp(11px, 3.3vw, 15px)/1.05 var(--display); overflow: hidden; }
 #rug-head small { font: 500 11px/1.1 Readex, sans-serif; }
-#rug-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--tracks), 1fr); grid-auto-rows: 1fr; padding: 3px; touch-action: none; }
+#rug-grid { flex: 1 0 auto; display: grid; grid-template-columns: repeat(var(--tracks), 1fr); grid-auto-rows: minmax(20px, 1fr); padding: 3px; touch-action: pan-y; }
 .knot { position: relative; border-radius: 0; background: #0000; border-bottom: 1px solid #0003; }
 .knot.beat { background: #ffffff12; }
 .knot::before { content: ""; position: absolute; inset: 0; margin: auto; width: 6px; height: 6px; rotate: 45deg; background: #ffffff30; }
@@ -314,8 +320,9 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 .round::before { content: ""; border: solid transparent; border-width: 12px 0 12px 19px; border-left-color: currentColor; margin-left: 5px; }
 .playing > .round::before { width: 20px; height: 20px; border: 0; margin: 0; background: currentColor; }
 .deck .big { font-size: 20px; padding-inline: 16px; }
+.deck :disabled { opacity: .4; }
 .deck .link { grid-column: 1 / -1; margin: -10px 0 -8px; }
-.time b { font: 400 22px/1.2 var(--display); }
+.time b { font: 400 22px/1.2 var(--display); white-space: nowrap; }
 .track-line { height: 8px; background: #0005; overflow: hidden; }
 .track-line i { display: block; height: 100%; width: 100%; background: var(--saffron); transform: scaleX(0); transform-origin: 0 50%; }
 #song-tracks { list-style: none; padding: 0 14px; display: grid; gap: 8px; }
@@ -325,7 +332,7 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 #song-tracks [data-act=mute] { background: var(--saffron); color: var(--ink); font-weight: 600; }
 #song-tracks [data-act=mute][aria-pressed=true] { background: #0004; color: inherit; }
 #song-tracks canvas { width: 100%; height: 22px; grid-column: 1 / -1; }
-#song-tracks input { grid-column: 1 / -1; height: 32px; }
+#song-tracks input { grid-column: 1 / -1; margin-block: -6px; }
 #keep-song { margin: 0 14px; padding: 12px 14px; text-align: left; font-size: 14px; line-height: 1.45; background: #0003; border-radius: 6px; }
 #song-paste { align-self: center; }
 #song-empty { padding: 0 14px 16px; display: grid; gap: 10px; }
@@ -361,7 +368,8 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 .options button { flex: 1; min-height: 50px; padding: 4px 6px; border-radius: 6px; background: #0003; font-size: 14px; font-weight: 500; line-height: 1.2; }
 .options small { display: block; font-size: 13px; font-weight: 400; opacity: .85; }
 .options button[aria-pressed=true] { background: var(--cloth); color: var(--ink); }
-.options button[aria-disabled=true] { opacity: .55; }
+.options button[aria-disabled=true] { background: none; box-shadow: inset 0 0 0 2px #0003; }
+.options button[aria-disabled=true][aria-pressed=true] { background: #fdf1dccc; }
 #sing > .hint { flex: none; padding-bottom: 16px; text-align: center; font-size: 13px; }
 
 /* ---------- Eigene Boards ---------- */
@@ -387,7 +395,7 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 .big.quiet { background: #fff2; color: var(--cloth); }
 
 /* ---------- Beat und Aufnahme ---------- */
-#transport { position: absolute; inset: auto 0 0; z-index: 5; height: calc(var(--bar) + var(--safe-b)); padding: 0 calc(var(--safe-r) + 6px) var(--safe-b) calc(var(--safe-l) + 6px); background: var(--cloth); color: var(--ink); display: grid; grid-template-columns: 1.1fr 1.2fr 1fr; }
+#transport { position: absolute; inset: auto 0 0; z-index: 5; height: calc(var(--bar) + var(--safe-b)); padding: 0 calc(var(--safe-r) + 6px) var(--safe-b) calc(var(--safe-l) + 6px); background: var(--cloth); color: var(--ink); display: grid; grid-template-columns: 1.25fr 1.15fr 1fr; }
 #transport::before { content: ""; position: absolute; inset: -8px 0 auto; height: 8px; background: var(--kilim) 50% 0 / 16px 8px repeat-x; }
 #transport > * { display: flex; align-items: center; gap: 9px; padding: 0 8px; text-align: left; }
 #transport b { display: block; font: 400 19px/1.1 var(--display); }
@@ -404,19 +412,36 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 #to-mixer i { background: var(--teal) linear-gradient(var(--cloth), var(--cloth)) 50% 32% / 16px 3px no-repeat; }
 #to-mixer i::before { content: ""; width: 16px; height: 9px; border: solid var(--cloth); border-width: 3px 0; translate: 0 2px; }
 
-@media (max-width: 385px) {
+@media (max-width: 436px) {
   #transport { padding-inline: calc(var(--safe-l) + 2px) calc(var(--safe-r) + 2px); }
-  #transport > * { gap: 6px; padding: 0 5px; }
+  #transport > * { gap: 5px; padding: 0 5px; }
   #transport b { font-size: 17px; }
   #transport i { width: 32px; height: 32px; }
+}
+@media (max-width: 385px) {
+  #transport > * { padding: 0 4px; }
+  #transport small { font-size: 12px; }
   .pad { padding-inline: 3px; font-size: 13px; }
+  #keyboard .bar h2 span { display: none; }
+  .switch button { padding: 0 9px; }
+  .stepper output { min-width: 68px; }
+  #lesson .switch button, #lesson-speed { padding: 0 7px; font-size: 14px; }
 }
 @media (max-width: 350px) {
-  #keyboard .bar h2 span { display: none; }
-  .switch button { padding: 0 6px; font-size: 15px; }
-  .stepper output { min-width: 66px; }
-  #lesson .tools { gap: 6px; }
-  #lesson .switch button, #lesson-speed { padding: 0 6px; font-size: 13px; white-space: nowrap; }
+  :is(#rug, #board) .bar h2 span { display: none; }
+  .tools { gap: 6px; }
+  .switch button { padding: 0 5px; font-size: 15px; }
+  #lesson .switch button, #lesson-speed { padding: 0 4px; font-size: 13px; }
+  .deck { gap: 10px; }
+  .deck .big { padding-inline: 12px; }
+  .time b { font-size: 18px; }
+  #take button { padding: 0 5px; }
+  #take b { font-size: 18px; }
+  #transport { grid-template-columns: 1.2fr 1.2fr 1fr; }
+  #transport > * { gap: 4px; padding: 0 3px; }
+  #transport b { font-size: 16px; }
+  #transport i { width: 26px; height: 26px; }
+  #record i::before { width: 14px; height: 14px; }
 }
 
 /* ---------- Zwischenbild: Teppichhälften schließen und öffnen sich ---------- */
@@ -452,7 +477,7 @@ dialog h2 { font-size: 30px; margin-bottom: 10px; }
 #inst-families .chips { flex-wrap: wrap; overflow: visible; padding: 0; }
 #inst-families button { background: #fff2; }
 #inst-families button[aria-checked=true] { background: var(--cloth); }
-#inst-done { position: sticky; bottom: 0; width: 100%; margin-top: 18px; }
+#inst-done { position: sticky; bottom: 0; width: 100%; margin-top: 18px; box-shadow: 0 18px var(--walnut); } /* der Schatten deckt den Rand darunter ab */
 dialog .photo { height: min(52dvh, 440px); aspect-ratio: 3 / 4; max-width: 100%; margin: 0 auto 14px; }
 dialog p { margin-bottom: 10px; }
 dialog :is(ul, ol) { padding-left: 18px; margin-bottom: 12px; }
@@ -462,6 +487,7 @@ dialog li a { text-decoration: underline; }
 progress { width: 100%; height: 14px; accent-color: var(--saffron); }
 .busy-actions { display: grid; gap: 10px; margin-top: 12px; }
 #toast { pointer-events: none; position: absolute; z-index: 30; left: calc(var(--safe-l) + 16px); right: calc(var(--safe-r) + 16px); bottom: calc(var(--bar) + var(--safe-b) + 22px); padding: 12px 16px; background: var(--ink); color: var(--cloth); border-radius: 6px; text-align: center; animation: pop .2s; }
+dialog #toast { position: fixed; bottom: calc(var(--safe-b) + 22px); margin: 0; }
 
 /* Querformat auf dem Handy: volle Breite, Tasten nebeneinander */
 /* Aufgeklapptes iPhone und kleine Tablets: ganze Breite nutzen, Menü dreispaltig */
@@ -485,24 +511,34 @@ progress { width: 100%; height: 14px; accent-color: var(--saffron); }
   #keyboard .bar { position: absolute; z-index: 2; padding: 0; }
   #keyboard .bar :is(h2, .link) { display: none; }
   #keyboard .chips { margin-left: 48px; }
-  #keyboard .chips button { min-height: 38px; }
   #keys { flex: 1; height: auto; grid-template: 1fr / 1fr 1fr; padding-bottom: 14px; }
   #keys .row:first-child { order: 1; } /* hohe Oktave nach rechts */
   #lesson { gap: 5px; }
   #lesson-keys { height: 36dvh; }
+  /* Ergebnis nebeneinander, untereinander passte es nicht in die Bahn */
+  #lesson-card { flex-flow: row wrap; align-content: center; gap: 6px 18px; padding: 4px 14px; }
+  #lesson-card img { display: none; }
+  #lesson-card strong { font-size: 32px; }
+  #lesson-card .stars i { width: 28px; height: 28px; }
   /* Trommel: Titel und Auswahl teilen sich eine Zeile, der Rest gehört dem Fell */
   #drums .stage { display: none; }
   #drums { gap: 2px; }
   #drums .bar { position: absolute; z-index: 2; padding: 0; }
   #drums .bar h2 { display: none; }
   #drums .chips { margin-left: 48px; }
-  #drums .chips button { min-height: 38px; }
   #skin { margin-block: 0 14px; }
-  /* Teppich: feste Reihenhöhe und Scrollen, sonst wären die Reihen nur wenige Pixel hoch */
-  #rug { overflow-y: auto; }
-  #rug > * { flex: none; }
-  #rug-grid { grid-auto-rows: 28px; touch-action: pan-y; }
+  #rug-grid { grid-auto-rows: 28px; }
   #mixer .stage { flex-basis: 40dvh; }
+}
+
+/* Übung quer: Titel und Umschalter teilen sich eine Zeile, der Rest gehört der Bahn */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 660px) {
+  #lesson { display: grid; grid-template: auto auto auto minmax(0, 1fr) auto / 1fr auto; }
+  #lesson .tools { align-self: center; }
+  #lesson-parts { grid-area: 2 / 1 / auto / -1; }
+  .song-line { grid-area: 3 / 1 / auto / -1; }
+  .lane-box { grid-area: 4 / 1 / auto / -1; }
+  #lesson-keys { grid-area: 5 / 1 / auto / -1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
