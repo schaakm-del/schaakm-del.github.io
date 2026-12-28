@@ -14,7 +14,7 @@ export function initMixer(app) {
   let file = null;
   let link = null;
 
-  let lanes = []; // je Spur: { track, knot, passed, head, next }
+  let lanes = []; // je Spur: { track, spool, passed, head, starts, next }
   let sliding = false; // der Finger zieht gerade an einer Spur
   let shown = 0; // gezeigte Songsekunde
 
@@ -63,7 +63,7 @@ export function initMixer(app) {
       row.classList.toggle('muted', track.muted);
       const color = YARN[(track.id - 1) % YARN.length];
       row.style.setProperty('--yarn', color);
-      row.innerHTML = `<i class="knot" aria-hidden="true"></i><b></b><button data-act="mute" aria-pressed="${track.muted}">${track.muted ? 'Aus' : 'An'}</button><button data-act="remove" >Löschen</button><div class="lane" aria-hidden="true"><canvas></canvas><i></i><i></i></div><input type="range" min="0" max="1.5" step="0.05" value="${track.volume}">`;
+      row.innerHTML = `<i class="spool" aria-hidden="true"></i><b></b><button data-act="mute" aria-pressed="${track.muted}">${track.muted ? 'Aus' : 'An'}</button><button data-act="remove" >Löschen</button><div class="lane" aria-hidden="true"><canvas></canvas><i></i><i></i></div><input type="range" min="0" max="1.5" step="0.05" value="${track.volume}">`;
       row.querySelector('b').textContent = track.name;
       row.querySelector('[data-act=mute]').setAttribute('aria-label', `${track.name} stummschalten`);
       row.querySelector('[data-act=remove]').setAttribute('aria-label', `${track.name} löschen`);
@@ -73,7 +73,7 @@ export function initMixer(app) {
       const lane = row.querySelector('.lane');
       const [passed, head] = lane.querySelectorAll('i');
       scrub(lane, jump);
-      lanes.push({ track, knot: row.querySelector('.knot'), passed, head, next: 0, starts: track.events.map((e) => e.t).sort((a, b) => a - b) });
+      lanes.push({ track, spool: row.querySelector('.spool'), passed, head, next: 0, starts: track.events.map((e) => e.t).sort((a, b) => a - b) });
     }
     const empty = !studio.tracks.length;
     $('song-empty').hidden = !empty;
@@ -107,13 +107,13 @@ export function initMixer(app) {
     shown = seconds;
   }
 
-  // Der Knoten neben dem Namen hüpft bei jedem Ton der Spur
+  // Das Garn neben dem Namen hüpft bei jedem Ton der Spur
   function blink(lane, seconds) {
     if (seconds < shown) lane.next = 0;
     const before = lane.next;
     while (lane.starts[lane.next] <= seconds) lane.next += 1;
     if (calm || sliding || !studio.playing || lane.track.muted || lane.next === before || seconds - lane.starts[lane.next - 1] > .1) return;
-    lane.knot.animate({ transform: ['scale(1.7) rotate(45deg)', 'none'], filter: ['brightness(1.5)', 'none'] }, { duration: 220, easing: 'ease-out' });
+    lane.spool.animate({ transform: ['scale(1.7) rotate(45deg)', 'none'], filter: ['brightness(1.5)', 'none'] }, { duration: 220, easing: 'ease-out' });
   }
 
   // Antippen oder Ziehen springt an die Stelle und spielt dort weiter

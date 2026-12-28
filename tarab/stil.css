@@ -219,6 +219,16 @@ h2:focus { outline: 0; } /* bekommt den Fokus nur, damit Vorlesehilfen und Tasta
 .songs ul { list-style: none; padding: 0; display: grid; gap: 8px; }
 .songs li { display: flex; align-items: stretch; background: #0003; border-radius: 6px; }
 .songs .big { cursor: pointer; }
+/* Der Spieler sitzt hinter den Tasten, die Noten fallen hinter ihm */
+#learn .stage { height: clamp(130px, 23dvh, 210px); margin: -4px -14px 0; isolation: isolate; }
+#learn .stage::after { content: ""; position: absolute; inset: auto 0 0; height: 36px; background:
+  linear-gradient(90deg, transparent 0% 10.1%, var(--ink) 10.1% 18.5%, transparent 18.5% 24.4%, var(--ink) 24.4% 32.8%, transparent 32.8% 52.9%, var(--ink) 52.9% 61.3%, transparent 61.3% 67.2%, var(--ink) 67.2% 75.6%, transparent 75.6% 81.5%, var(--ink) 81.5% 89.9%, transparent 89.9%) 0 0 / 50% 58% repeat-x,
+  linear-gradient(90deg, var(--cloth) calc(100% - 2px), var(--ink) 0) 0 0 / 7.142857% 100%; }
+#learn .puppet { height: calc(100% - 16px); margin-bottom: 14px; }
+#learn .fall { inset: 24px 0 10px; }
+#learn .fall::after { display: none; }
+.melody { grid-column: 1 / -1; width: 100%; height: 24px; margin-top: 6px; opacity: .85; }
+.melody path { fill: none; stroke: var(--saffron); stroke-width: 3; vector-effect: non-scaling-stroke; }
 .song-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .song-ways .big { padding-inline: 8px; font-size: 20px; text-align: center; }
 .song { flex: 1; min-height: 64px; padding: 10px 14px; text-align: left; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; }
@@ -308,6 +318,8 @@ h2:focus { outline: 0; } /* bekommt den Fokus nur, damit Vorlesehilfen und Tasta
 .knot[data-v="0.5"]::before { width: 48%; height: 52%; opacity: .8; }
 .knot.now { background: #ffffff3d; }
 .knot.now::before { filter: brightness(1.35); }
+.knot.now:is([data-v="1"], [data-v="0.5"])::before { animation: knot .24s ease-out; } /* springt im Schlag auf */
+@keyframes knot { from { scale: 1.45; } }
 .tempo { flex: none; display: flex; align-items: center; gap: 12px; padding: 6px 16px 10px; font-size: 14px; }
 .tempo output { min-width: 62px; text-align: right; }
 input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-action: pan-y; }
@@ -342,7 +354,7 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 #song-tracks { list-style: none; padding: 0 14px; display: grid; gap: 8px; }
 #song-seek { height: 44px; margin-block: -8px -14px; display: grid; align-items: center; cursor: pointer; touch-action: none; }
 #song-tracks li { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 4px 8px; padding: 8px 6px 8px 14px; background: #0003; border-radius: 6px; }
-#song-tracks .knot { width: 16px; height: 16px; margin-right: 2px; background: var(--yarn); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+#song-tracks .spool { width: 16px; height: 16px; margin-right: 2px; background: var(--yarn); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 #song-tracks li.muted { opacity: .55; }
 #song-tracks button { min-width: 52px; height: 44px; padding: 0 10px; font-size: 14px; border-radius: 6px; }
 #song-tracks [data-act=mute] { background: var(--saffron); color: var(--ink); font-weight: 600; }
@@ -549,6 +561,7 @@ dialog #toast { position: fixed; bottom: calc(var(--safe-b) + 22px); margin: 0; 
   #skin { margin-block: 0 14px; }
   #rug-grid { grid-auto-rows: 28px; }
   #mixer .stage { flex-basis: 40dvh; }
+  #learn .stage { height: 40dvh; }
 }
 
 /* Übung quer: Titel und Umschalter teilen sich eine Zeile, der Rest gehört der Bahn */

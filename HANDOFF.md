@@ -13,7 +13,7 @@
 - Geholte Songs: Die Aufnahme bleibt auf dem Gerät und läuft mit den Noten mit (`originals.js`), langsamer in gleicher Tonhöhe (`stretch.js`). `tune` im Stück stimmt das Keyboard auf sie ein
 - Safari malt `preserve-3d` neben `will-change` an der falschen Stelle, obwohl die Maße stimmen: nur ein Foto des Fensters zeigt es
 - Party-Stil: Übergänge je Rhythmus (`fills` in `theory.js`), Aufbau ganzer Lieder in `templates.js`, Echo der Keyboards im Tempo (`engine.tempo`). Vorbild sind Tempo, Klang und Aufbau der Lieder des Nutzers, die Melodien sind eigene
-- Aufnahme speichert Ereignisse statt Audio, der Export rechnet mit derselben Engine eine WAV
+- Aufnahme speichert Ereignisse statt Audio, der Export rechnet mit derselben Engine eine WAV. `studio.play(from)` startet an jeder Stelle, Klingendes setzt mittendrin ein
 - Laden: Trommeln, Bass und Party-Keyboard zuerst, der Rest im Hintergrund, Gebrauchtes vorgezogen (`engine.prefer`)
 - Jedes neue Modul gehört in die `modulepreload`-Liste (Test prüft das): `notfall.js` und `sw.js` arbeiten damit
 - `sw.js`: Seite, Skripte und Stile liegen als ein „Stand“ in einem Eintrag, damit sich nie etwas mischt. Jedes Öffnen fragt den Server, höchstens 4 Sekunden. **Nie löschen**, sonst behalten Handys den alten; Abschalten wie oben in der Datei beschrieben
