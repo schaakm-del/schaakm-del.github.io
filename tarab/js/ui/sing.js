@@ -1,13 +1,20 @@
 // Singen: über Beat und Spuren singen. Die Stimme wird trocken aufgenommen, Echo und Hall kommen beim Abspielen dazu.
 import { openMic, micProblem } from '../recorder.js';
+import { INSTRUMENTS } from '../samples.js';
 import { isName, loadJson, saveJson, within } from '../storage.js';
 import { VOICE_FX, measureTake, placeVoice, voiceShape } from '../voice.js';
 import { VoiceLibrary } from '../voice-store.js';
 import { $, chips } from './dom.js';
+import { octaveShift } from './keys.js';
+import { rise } from './motion.js';
+import { withMelody } from './sound-input.js';
 
 const SETTINGS_KEY = 'tarab.stimme.v1';
 const MONITOR_GAIN = 4; // solange noch keine Aufnahme die Lautstärke verraten hat
 const TOO_LOUD = 0.97;
+const STRONG = 0.6; // ab diesem Anteil des Pegels steigen Knoten auf
+const WOOL = ['#fdf1dc', '#eda43a', '#49b3a6', '#7f9be0'];
+const TASTE = 8; // Sekunden Kostprobe je Instrument
 const SINGING = 'Sing! Zum Beenden nochmal tippen.';
 const isSettings = (s) => Boolean(s) && isName(s.fx) && Boolean(VOICE_FX[s.fx]) && within(s.echo, 0, 1) && within(s.shift, -1, 1) && typeof s.headphones === 'boolean' && within(s.gain, 0, 99);
 const percent = (v) => `${Math.round(v * 100)} %`;
@@ -17,12 +24,15 @@ export function initSing(app) {
   const library = new VoiceLibrary(engine, studio);
   const settings = loadJson(SETTINGS_KEY, { fx: 'stage', echo: VOICE_FX.stage.echo, shift: 0, headphones: false, gain: MONITOR_GAIN }, isSettings);
   const remember = () => saveJson(SETTINGS_KEY, settings); // gesperrter Speicher: gilt bis zum Schließen
+  const stage = $('sing').querySelector('.stage');
   let state = 'idle'; // idle -> asking -> recording -> saving -> idle
   let session = null; // laufende Aufnahme: { mic, origin, lost }
   let left = false; // Seite verlassen, während noch nach dem Mikrofon gefragt wurde
   let monitor = null; // Kanalzug zum Mithören
   let listening = false; // Mithören gewünscht; nie gespeichert, weil es ohne Kopfhörer pfeift
   let editing = null; // Spur, deren Klang gerade eingestellt wird
+  let player = Object.keys(INSTRUMENTS)[0]; // spielt die gesungene Melodie nach
+  let risen = 0; // Zeitpunkt des letzten aufgestiegenen Knotens
   let warned = 0; // Zeitpunkt des letzten zu lauten Tons, solange die Warnung steht
 
   /* ---------- Anzeige ---------- */
@@ -52,7 +62,12 @@ export function initSing(app) {
     const share = peak > 0 ? Math.min(1, Math.max(0, 1 + 20 * Math.log10(peak) / 54)) : 0;
     $('mic-level').style.transform = `scaleX(${share})`;
     $('mic-level').classList.toggle('loud', peak > TOO_LOUD);
+    Object.assign($('mic-ring').style, { transform: `scale(${1 + share * .7})`, opacity: share * .5 });
     const now = performance.now();
+    if (share > STRONG && now - risen > 180) {
+      risen = now;
+      rise(stage, stage.clientWidth * (.15 + .7 * Math.random()), WOOL[Math.floor(Math.random() * WOOL.length)]);
+    }
     if (peak > TOO_LOUD) {
       if (!warned) say('Zu laut! Geh ein Stück weg vom Mikrofon.');
       warned = now;
@@ -160,9 +175,9 @@ export function initSing(app) {
       settings.gain = measured.gain;
       remember();
       const saving = library.add(id, voice, rate);
-      editing = studio.addVoice({
+      editing = studio.add('Stimme', [{
         type: 'voice', id, ...place, ...placeVoice(place), fx: settings.fx, echo: settings.echo, beat: tempo, gain: measured.gain, shape: voiceShape(voice),
-      });
+      }]);
       const saved = await saving && studio.saved;
       setState('idle');
       if (!saved) report('Der Speicher ist voll oder gesperrt. Teile den Song im Studio, bevor du die App schließt.', true);
@@ -180,6 +195,30 @@ export function initSing(app) {
   function toggle() {
     if (state === 'recording') studio.stop(); // weiter in finish(), genau wie beim Zeitlimit oder einem Anruf
     else if (state === 'idle') start();
+  }
+
+  /* ---------- Melodie nachspielen lassen ---------- */
+  /** Sucht die Töne der offenen Aufnahme und lässt sie auf Wunsch von einem Instrument mitspielen. */
+  async function doublePlay() {
+    studio.stop();
+    const { id, t, skip, dur } = editing.events[0];
+    const { buffer } = engine.sounds.get(id);
+    const notes = await withMelody(app, buffer.getChannelData(0), buffer.sampleRate, (found) => found.notes.filter((n) => n.t >= skip && n.t < skip + dur));
+    if (!notes) return;
+    if (!notes.length) { say('Hier war keine klare Melodie zu hören. Sing ein paar Töne länger und versuch es nochmal.', true); return; }
+
+    const center = notes.map((n) => n.midi).sort((a, b) => a - b)[notes.length >> 1];
+    const play = (inst, from) => notes.map((n) => ({ type: 'note', inst, midi: n.midi + octaveShift(inst, center), t: Math.round((n.t - from) * 1e3) / 1e3, dur: n.dur, vel: .8, glides: [] }));
+    app.pickInstrument({
+      selected: player, text: 'Wer soll deine Melodie spielen? Tippe eins an und hör rein.', action: 'Dazunehmen',
+      sample: (inst) => play(inst, notes[0].t).filter((e) => e.t < TASTE),
+      onDone(inst) {
+        player = inst;
+        studio.add(INSTRUMENTS[inst].name, play(inst, skip - t));
+        studio.play();
+        say(`${INSTRUMENTS[inst].name} spielt mit. Im Studio stellst du die Lautstärke ein oder schaltest deine Stimme stumm.`);
+      },
+    });
   }
 
   /* ---------- Bedienung ---------- */
@@ -211,6 +250,7 @@ export function initSing(app) {
     render();
   });
   $('take-play').addEventListener('click', () => (studio.playing ? studio.stop() : studio.play()));
+  $('take-double').addEventListener('click', doublePlay);
   $('take-remove').addEventListener('click', () => { studio.remove(editing.id); say('Gelöscht. Auf ein Neues!'); });
   $('take-done').addEventListener('click', () => { editing = null; studio.stop(); render(); say(idleHint()); });
   $('take-shift').addEventListener('change', () => {

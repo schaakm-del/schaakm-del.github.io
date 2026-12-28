@@ -4,7 +4,7 @@ import { MAQAMAT, scaleNote, pianoNote, nextTone } from '../theory.js';
 import { HeldNotes } from '../held.js';
 import { loadJson, saveJson } from '../storage.js';
 import { $, chips } from './dom.js';
-import { initInstruments } from './instruments.js';
+import { instrumentItems } from './instruments.js';
 import { keyHtml, octaveShift, pianoRow, touchKeys } from './keys.js';
 import { rise } from './motion.js';
 
@@ -100,12 +100,18 @@ export function initKeyboard(app) {
   });
 
   /* Auswahl */
-  initInstruments(app, inst, (id) => {
+  function pickInst(id) {
     inst = id;
     octave = 0;
     render();
     app.engine.prefer([{ type: 'note', inst }])?.catch(() => { /* gemeldet beim Laden */ });
-  }, () => SAMPLE.map(([step, t, dur]) => ({ type: 'note', inst, midi: scaleNote(app.maqam, step) + shift(), t, dur, vel: .8 })));
+  }
+  const selectInst = chips($('inst-chips'), instrumentItems(), inst, pickInst);
+  $('inst-all').addEventListener('click', () => app.pickInstrument({
+    selected: inst, text: 'Tippe eins an und hör rein.', action: 'Damit spielen',
+    sample: () => SAMPLE.map(([step, t, dur]) => ({ type: 'note', inst, midi: scaleNote(app.maqam, step) + shift(), t, dur, vel: .8 })),
+    onPick(id) { selectInst(id); pickInst(id); },
+  }));
   const selectMaqam = chips($('maqam-chips'), MAQAMAT, app.maqam.id, (id) => { app.maqam = MAQAMAT.find((m) => m.id === id); render(); });
   $('mode-easy').addEventListener('click', () => { mode = 'easy'; render(); });
   $('mode-piano').addEventListener('click', () => { mode = 'piano'; render(); });

@@ -84,11 +84,11 @@ export class Beat extends EventTarget {
     this.#changed();
   }
 
-  /** Zeitpunkt des nächsten Schlags; gestoppt: sofort. */
-  nextGrid() {
-    if (!this.playing) return this.#now;
-    const stepNow = this.#nextStep + (this.#now + 0.005 - this.#nextTime) / this.stepDuration;
-    const step = Math.max(0, Math.ceil(stepNow / this.perBeat)) * this.perBeat;
+  /** Zeitpunkt des ersten Schlags ab after, sonst des nächsten; gestoppt: ohne Warten. */
+  nextGrid(after) {
+    if (!this.playing) return after ?? this.#now;
+    const steps = this.#nextStep + ((after ?? this.#now + 0.005) - this.#nextTime) / this.stepDuration;
+    const step = Math.max(0, Math.ceil(steps / this.perBeat)) * this.perBeat;
     return this.#nextTime + (step - this.#nextStep) * this.stepDuration;
   }
 

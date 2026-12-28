@@ -86,13 +86,14 @@ export class Studio extends EventTarget {
         },
       };
     },
-    hit: (id, vel = 0.9) => {
-      this.#engine.hit(id, this.#now, vel);
-      this.#take?.events.push({ t: this.#playedAt(), type: 'hit', id, vel: round(vel) });
+    /** when = vorausgeplante Audio-Zeit, sonst sofort */
+    hit: (id, vel = 0.9, when) => {
+      this.#engine.hit(id, when ?? this.#now, vel);
+      this.#take?.events.push({ t: this.#songTime(when), type: 'hit', id, vel: round(vel) });
     },
-    clip: (id) => {
-      const clip = this.#engine.clip(id, this.#now);
-      const event = { t: this.#playedAt(), type: 'clip', id, dur: null };
+    clip: (id, when) => {
+      const clip = this.#engine.clip(id, when ?? this.#now);
+      const event = { t: this.#songTime(when), type: 'clip', id, dur: null };
       this.#take?.events.push(event);
       return {
         stop: () => {
@@ -101,15 +102,15 @@ export class Studio extends EventTarget {
         },
       };
     },
-    /** Läufe setzen auf dem nächsten Schlag ein, wenn ein Beat läuft. */
-    phrase: (id, maqam) => {
-      const { when, bpm } = this.grid();
+    /** Läufe setzen auf dem nächsten Schlag ein, wenn ein Beat läuft; after = frühestens dann. */
+    phrase: (id, maqam, after) => {
+      const { when, bpm } = this.grid(after);
       const phrase = this.#engine.phrase(id, maqam, when, bpm);
       const take = this.#take;
       const events = take ? phrase.events.map((e) => ({ ...e, t: Math.max(0, when - this.#origin + e.t) })) : []; // auch wer im Vorlauf tippt, beginnt bei null
       take?.events.push(...events);
       return {
-        duration: phrase.duration,
+        end: when + phrase.duration,
         stop: () => {
           phrase.stop();
           if (take !== this.#take || !take) return;
@@ -195,9 +196,9 @@ export class Studio extends EventTarget {
     this.#saveTimer = setTimeout(() => this.#save(), 300);
   }
 
-  /** Eine fertige Gesangsaufnahme wird eine eigene Spur. */
-  addVoice(event) {
-    const track = this.#addTrack('Stimme', 'voice', [event]);
+  /** Neue Spur aus fertigen Ereignissen, etwa einer Gesangsaufnahme. */
+  add(name, events) {
+    const track = this.#addTrack(name, mainSound(events), events);
     this.#save();
     this.#changed();
     return track;
@@ -287,6 +288,10 @@ export class Studio extends EventTarget {
     return round(Math.max(0, this.#now - this.#origin - (outputLatency || baseLatency || 0)));
   }
 
+  #songTime(when) {
+    return when === undefined ? this.#playedAt() : round(Math.max(0, when - this.#origin));
+  }
+
   #track(id) {
     return this.tracks.find((t) => t.id === id);
   }
@@ -305,14 +310,14 @@ export class Studio extends EventTarget {
     return this.tracks.flatMap((track) => track.events.map((event) => ({ track, event }))).sort(byTime);
   }
 
-  /** Nächster Schlag des hörbaren Beats, live oder als Spur; ohne Beat: sofort. */
-  grid() {
-    if (this.#beat.playing) return { when: this.#beat.nextGrid(), bpm: this.#beat.bpm };
+  /** Erster Schlag des hörbaren Beats ab after, live oder als Spur, sonst der nächste; ohne Beat: ohne Warten. */
+  grid(after) {
+    if (this.#beat.playing) return { when: this.#beat.nextGrid(after), bpm: this.#beat.bpm };
     const grid = (this.playing || this.recording) && this.tracks.find((t) => t.grid)?.grid;
-    if (!grid) return { when: this.#now, bpm: this.#beat.bpm };
+    if (!grid) return { when: after ?? this.#now, bpm: this.#beat.bpm };
     const beat = 60 / grid.bpm;
     const start = this.#origin + grid.start;
-    return { when: start + Math.max(0, Math.ceil((this.#now + 0.005 - start) / beat)) * beat, bpm: grid.bpm };
+    return { when: start + Math.max(0, Math.ceil(((after ?? this.#now + 0.005) - start) / beat)) * beat, bpm: grid.bpm };
   }
 
   #run(from = 0) {

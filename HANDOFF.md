@@ -20,13 +20,14 @@
 - iPhone: `--safe-*` hält Dynamic Island und Home-Balken frei; kein `black-translucent` (Streifen unten), `only dark` gegen Umfärben. Safari löscht Gespeichertes nach 7 Tagen ohne Besuch, vom Home-Bildschirm aus nicht: `ui/install.js` erklärt das. Die App dort beginnt leer, Songs kommen über „Song-Link einfügen“ hinein
 - 3D und Tanz (`ui/motion.js`): nur `transform` und `opacity`, bei „Bewegung reduzieren“ still. Trefferflächen von Tasten und Trommeln kippen nicht mit
 - Mikrofon nur, solange die App zu sehen ist
+- Halten: Trommel wirbelt, Soundboard wiederholt, beides im Raster des Beats (`flutter`, `studio.grid(after)`). Gesungenes wird auf Wunsch zur Instrumentenspur (`sing.js` mit `melody.js`)
 - Fotos ohne EXIF/GPS; Abgebildete haben laut Nutzer zugestimmt
 
 **Geschenkspiel:** Auslosung per `crypto.getRandomValues`, Geschenk steht vor dem Klick nirgends im Seiteninhalt, Ergebnis je Gerät in `localStorage`
 
 **Dateien** (`tarab/js/`)
-- `app.js` Laden, Seitenwechsel, Leiste; `ui/` die Seiten, `ui/practice.js` Übung, `ui/songmap.js` ihre Songleiste, `ui/busy.js` Wartefenster, `ui/instruments.js` Instrumentenauswahl
-- `engine.js` Klang, `samples.js` Aufnahmen, `beat.js` Beat, `theory.js` Tonleitern und Rhythmen, `held.js` Triller und Beugen, `studio.js` Spuren und Export
+- `app.js` Laden, Seitenwechsel, Leiste; `ui/` die Seiten, `ui/practice.js` Übung, `ui/songmap.js` ihre Songleiste, `ui/busy.js` Wartefenster, `ui/instruments.js` Fenster mit allen Instrumenten
+- `engine.js` Klang, `samples.js` Aufnahmen, `beat.js` Beat, `theory.js` Tonleitern und Rhythmen, `held.js` Triller, Wirbel und Beugen, `studio.js` Spuren und Export
 - `lesson.js` Lernlogik, `melody.js` Noten aus Ton (rechnet im Worker mit dem kleinen Netz aus `../netz/`, `netz.wasm` entsteht aus `netz.c`), `originals.js` und `stretch.js` mitlaufende Aufnahme, `midi.js`, `songs.js`, `templates.js`, `share.js`
 - `recorder.js` Mikrofon, `voice.js` Effekte, `voice-store.js` Ablage, `own-boards.js`, `offline.js`
 - `tests/`: ein Test je Bereich

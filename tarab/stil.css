@@ -329,8 +329,10 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 .bubble { position: absolute; right: 14px; top: 8px; padding: 8px 14px; border-radius: 16px 16px 16px 2px; background: var(--cloth); font: 400 24px/1.2 var(--display); animation: pop .25s cubic-bezier(.3, 1.6, .6, 1); }
 @keyframes pop { from { scale: 0; } }
 #pads { flex: none; max-height: 58dvh; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: max-content; gap: 8px; padding: 0 12px 12px; }
-.pad { position: relative; overflow: hidden; min-height: 78px; padding: 8px 6px 20px; border-radius: 6px; background: var(--yarn); color: var(--on-yarn, var(--cloth)); display: grid; align-content: center; justify-items: center; gap: 2px; font-size: 14px; font-weight: 500; line-height: 1.15; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
+.pad { position: relative; isolation: isolate; overflow: hidden; min-height: 78px; padding: 8px 6px 20px; border-radius: 6px; background: var(--yarn); color: var(--on-yarn, var(--cloth)); display: grid; align-content: center; justify-items: center; gap: 2px; font-size: 14px; font-weight: 500; line-height: 1.15; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
 .pad span { font: 400 22px/1.1 var(--display); }
+.pad::before { content: ""; position: absolute; z-index: -1; inset: 0; background: #fff4; transform: scaleX(0); transform-origin: 0 50%; } /* füllt sich, solange der Klang läuft */
+.pad.loop { outline: 3px dashed var(--on-yarn, var(--cloth)); outline-offset: -6px; }
 .pad::after { content: ""; position: absolute; inset: auto 0 0; height: 12px; background: var(--kilim) 50% 0 / 24px 12px repeat-x; }
 .pad:active, .pad.on { scale: .96; filter: brightness(1.18); }
 .pad.on::after { animation: run .5s linear infinite; }
@@ -380,8 +382,9 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 #sing { overflow-y: auto; }
 #sing .stage { flex: 1 1 80px; }
 .mic-deck { flex: none; display: grid; justify-items: center; gap: 8px; padding: 0 16px; text-align: center; }
-#mic { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: var(--madder); border: 5px solid var(--cloth); transition: scale .15s; }
+#mic { position: relative; isolation: isolate; width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: var(--madder); border: 5px solid var(--cloth); transition: scale .15s; }
 #mic:active { scale: .95; }
+#mic-ring { position: absolute; z-index: -1; inset: -5px; border-radius: 50%; background: var(--cloth); opacity: 0; transition: transform .08s linear, opacity .08s linear; }
 #mic svg { width: 44px; height: 44px; }
 #mic[aria-pressed=true] { background: var(--cloth); color: var(--madder); animation: pulse 1.1s ease-in-out infinite; }
 [data-state=asking] #mic, [data-state=saving] #mic { opacity: .55; }
@@ -394,6 +397,7 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 #take b { font: 400 20px/1.1 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #take button { min-height: 44px; padding: 0 10px; border-radius: 6px; font-size: 14px; }
 #take-play { background: var(--saffron); color: var(--ink); font-weight: 600; }
+#take #take-double { grid-column: 1 / -1; margin: 6px 8px 0 -8px; background: var(--cloth); color: var(--ink); font-size: 15px; font-weight: 600; }
 #take .tempo { grid-column: 1 / -1; padding: 0 8px 0 0; }
 #sing > .tempo { padding-block: 0; }
 .options { flex: none; display: flex; gap: 8px; padding: 0 14px; }
@@ -553,7 +557,7 @@ dialog #toast { position: fixed; bottom: calc(var(--safe-b) + 22px); margin: 0; 
   #lesson-card strong { font-size: 32px; }
   #lesson-card .stars i { width: 28px; height: 28px; }
   /* Trommel: Titel und Auswahl teilen sich eine Zeile, der Rest gehört dem Fell */
-  #drums .stage { display: none; }
+  #drums :is(.stage, .hint) { display: none; }
   #drums { gap: 2px; }
   #drums .bar { position: absolute; z-index: 2; padding: 0; }
   #drums .bar h2 { display: none; }
