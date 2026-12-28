@@ -38,6 +38,8 @@ export const micConstraints = (headphones) => ({
   audio: { echoCancellation: !headphones, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
 });
 
+let openMics = 0; // Beim schnellen Neustart überlappen sich zwei; erst das letzte gibt den Ton wieder frei
+
 function setSession(type) {
   try {
     if (navigator.audioSession) navigator.audioSession.type = type; // iPhone: sonst bleibt das Mikrofon stumm bzw. der Ton leise
@@ -65,6 +67,7 @@ export async function openMic(ctx, { headphones, onLevel = () => {}, onLost = ()
   if (!navigator.mediaDevices?.getUserMedia) throw problem('unsupported');
   if (!ctx.audioWorklet) throw problem('old');
 
+  openMics += 1;
   setSession('play-and-record');
   let stream;
   let source;
@@ -80,7 +83,8 @@ export async function openMic(ctx, { headphones, onLevel = () => {}, onLost = ()
     stream?.getTracks().forEach((track) => track.stop());
     source?.disconnect();
     node?.disconnect();
-    setSession('playback');
+    openMics -= 1;
+    if (!openMics) setSession('playback');
     if (ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => { /* gelingt beim nächsten Tippen */ });
   }
 
