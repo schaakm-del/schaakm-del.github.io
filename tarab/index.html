@@ -121,8 +121,9 @@
   <section id="learn" class="screen play" hidden>
     <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Lernen <span lang="ar">تعلّم</span></h2></header>
     <div class="songs">
+      <div class="stage"><i class="fall" aria-hidden="true"></i><i class="lights" aria-hidden="true"></i><img class="puppet" src="bilder/lachend.webp" alt=""></div>
       <h3>Dein Lieblingssong</h3>
-      <p>Öffne einen Song (MP3, M4A, WAV, MIDI) oder spiel ihn auf einem anderen Gerät ab. Die App sucht die Melodie und macht fallende Noten daraus. Alles bleibt auf deinem Handy.</p>
+      <p>Öffne einen Song (MP3, M4A, WAV, MIDI) oder spiel ihn auf einem anderen Gerät ab. Die App macht fallende Noten daraus. Alles bleibt auf deinem Handy.</p>
       <div class="song-ways"><label class="big file">Song öffnen<input id="song-file" type="file" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.ogg,.mid,.midi,.kar"></label><button id="song-hear" class="big quiet" aria-pressed="false"></button></div>
       <ul id="import-list"></ul>
       <h3>Volkslieder</h3>
@@ -215,8 +216,9 @@
   <section id="mixer" class="screen play" hidden>
     <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Studio <span lang="ar">استوديو</span></h2><button id="song-clear" class="link">Neu</button></header>
     <div class="stage"><i class="lights" aria-hidden="true"></i><img class="puppet" src="bilder/trio.webp" alt=""></div>
-    <div class="deck"><button id="song-play" class="round" aria-label="Song abspielen"></button><div class="time"><b id="song-time">0:00</b><div class="track-line"><i id="song-pos"></i></div></div><button id="song-export" class="big">Song teilen</button><button id="song-link" class="link">Link teilen zum Weiterbauen</button></div>
+    <div class="deck"><button id="song-play" class="round" aria-label="Song abspielen"></button><div class="time"><b id="song-time">0:00</b><div id="song-seek" role="slider" tabindex="0" aria-label="Stelle im Song" aria-valuemin="0" aria-valuemax="100"><div class="track-line"><i id="song-pos"></i></div></div></div><button id="song-export" class="big">Song teilen</button><button id="song-link" class="link">Link teilen zum Weiterbauen</button></div>
     <button id="keep-song" hidden><b>Safari löscht Songs</b>, wenn du Tarab sieben Tage nicht öffnest. <u>So bleiben sie da</u></button>
+    <p id="song-hint" class="hint">Tippe in eine Spur, dann spielt der Song ab dieser Stelle.</p>
     <ul id="song-tracks"></ul>
     <button id="song-paste" class="link">Song-Link einfügen</button>
     <div id="song-empty"><p><b>Noch nichts aufgenommen.</b> Tippe unten auf Aufnahme, wechsle zu einem Instrument und spiel los. Jede Aufnahme wird eine eigene Spur.</p><p><b>Oder fang mit einer Vorlage an:</b></p><div id="song-templates"></div><div class="photo" data-film="bett"><img src="bilder/bett.webp" alt="Ein Freund ist mit dem Handy in der Hand eingeschlafen" loading="lazy"></div></div>
@@ -255,7 +257,7 @@
     <form id="cut-form"><label for="cut-name">Name</label><input id="cut-name" maxlength="28" autocomplete="off" enterkeyhint="done"><div class="cut-actions"><button type="button" id="cut-play" class="big quiet">Anhören</button><button id="cut-save" class="big"></button></div></form>
     <button id="cut-cancel" class="link">Abbrechen</button>
   </dialog>
-  <dialog id="credits"><h2>Klänge und Lizenzen</h2><p>Fast alle Klänge beruhen auf echten Aufnahmen; die Bühnen-Keyboards, Bass und Kick sind eigene elektronische Klänge. Für die App sind sie zugeschnitten, gestimmt und bearbeitet. Danke an:</p><ul id="credit-list"></ul><p>Schriften: Lalezar und Readex Pro, SIL Open Font License 1.1.</p><form method="dialog"><button class="big">Schließen</button></form></dialog>
+  <dialog id="credits"><h2>Klänge und Lizenzen</h2><p>Fast alle Klänge beruhen auf echten Aufnahmen; die Bühnen-Keyboards, Bass und Schlagzeug sind eigene elektronische Klänge. Für die App sind sie zugeschnitten, gestimmt und bearbeitet. Danke an:</p><ul id="credit-list"></ul><p>Schriften: Lalezar und Readex Pro, SIL Open Font License 1.1.</p><form method="dialog"><button class="big">Schließen</button></form></dialog>
 
   <p id="toast" role="status" hidden></p>
 </div>
