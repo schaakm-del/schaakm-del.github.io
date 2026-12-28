@@ -516,6 +516,7 @@ test('MIDI: Tempo, laufender Status, Vierteltöne, Schlagzeug entfällt, Melodie
   assert.equal(song.tracks.length, 2);
   const piece = pieceFromMidi(song, 'Test');
   assert.equal(piece.part, 1);
+  assert.equal(piece.rhythm, null); // eigene Songs bekommen keinen fremden Beat
   assert.deepEqual(piece.parts[1].notes.map((n) => [n.beat, n.midi, n.beats]), [[0, 62, 1], [1, 63.5, 1], [2, 65, 1], [3, 67, 1]]); // Leertakt entfällt
 });
 

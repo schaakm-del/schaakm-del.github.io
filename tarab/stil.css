@@ -243,6 +243,7 @@ h2:focus { outline: 0; } /* bekommt den Fokus nur, damit Vorlesehilfen und Tasta
 #lesson { padding-bottom: var(--safe-b); }
 /* Songleiste: Original an oder aus, das ganze Stück zum Springen, Stelle wiederholen */
 .song-line { display: flex; gap: 8px; padding: 0 14px; }
+.song-line #lesson-sound { max-width: 96px; line-height: 1.15; }
 .song-line button { flex: none; min-width: 46px; min-height: 44px; padding: 0 10px; font-size: 14px; background: #0003; border-radius: 6px; display: grid; place-items: center; }
 #lesson-loop svg { width: 24px; }
 #lesson-loop[aria-pressed=true] { background: var(--saffron); color: var(--ink); }

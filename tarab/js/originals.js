@@ -2,21 +2,29 @@
 // Sie liegt in IndexedDB auf diesem Gerät. Im Arbeitsspeicher ist immer nur der gerade geöffnete Song.
 import { isOwnId, keepData } from './storage.js';
 import { stretch } from './stretch.js';
+import { measureTake } from './voice.js';
 import { VoiceStore, toFloat, toInt16 } from './voice-store.js';
 
 export class Originals {
   #ctx;
   #store;
-  #open = {}; // { id, samples, rate, buffers: Tempo -> AudioBuffer }
+  #open = {}; // { id, samples, rate, level, buffers: Tempo -> AudioBuffer }
 
   constructor(ctx, store = new VoiceStore('lieder')) {
     this.#ctx = ctx;
     this.#store = store;
   }
 
+  #hold(id, samples, rate) {
+    this.#open = { id, samples, rate, level: measureTake(samples, rate)?.gain ?? 1, buffers: new Map() };
+  }
+
+  /** Faktor, mit dem die geöffnete Aufnahme so laut ist wie jede andere: manche Dateien sind viermal so laut wie andere. */
+  get level() { return this.#open.level ?? 1; }
+
   /** Legt eine Aufnahme ab. Ergebnis: false, wenn sie nur bis zum nächsten geöffneten Song bleibt. */
   async add(id, samples, rate) {
-    this.#open = { id, samples, rate, buffers: new Map() };
+    this.#hold(id, samples, rate);
     try {
       await this.#store.put({ id, rate, pcm: toInt16(samples) });
       keepData();
@@ -32,7 +40,7 @@ export class Originals {
     if (this.#open.id !== id) {
       try {
         const { pcm, rate } = await this.#store.get(id);
-        this.#open = { id, samples: toFloat(pcm), rate, buffers: new Map() };
+        this.#hold(id, toFloat(pcm), rate);
       } catch (error) {
         console.warn('Original nicht lesbar:', error);
         return undefined;

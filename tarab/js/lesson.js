@@ -59,8 +59,7 @@ export function pieceFromMidi({ bpm, quarters, tracks }, name) {
     const round = (n) => Math.round(n * 1000) / 1000;
     return { name: line.name || `Spur ${i + 1}`, notes: line.notes.map((n) => ({ beat: round(n.beat - skip), midi: n.midi, beats: round(n.beats) })) };
   });
-  // Unter gerade Takte passt der Dabke-Rhythmus, unter andere keiner
-  return { name, inst: 'org', bpm, rhythm: quarters % 2 ? null : 'dabke', parts, part: guessMelody(parts) };
+  return { name, inst: 'org', bpm, rhythm: null, parts, part: guessMelody(parts) };
 }
 
 /* Gespeicherte Lieder und Ergebnisse prüfen */

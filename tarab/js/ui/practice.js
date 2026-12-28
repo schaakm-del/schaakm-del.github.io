@@ -24,8 +24,8 @@ const HINTS = {
   tempo: 'Drück die Taste, wenn die Note unten ankommt.',
 };
 // Was man bei einem geholten Song hört. Beim Üben kommt das Keyboard von den eigenen Fingern, dort geht nur mit oder ohne Original.
-const SOUNDS = { original: 'Original', both: 'Beides', notes: 'Nur Noten' };
-const BEHIND = .55; // Lautstärke des Originals hinter dem eigenen Spiel
+const SOUNDS = { both: 'Original + Keyboard', original: 'Nur Original', notes: 'Nur Keyboard' };
+const BEHIND = .6; // Lautstärke des Originals hinter dem Keyboard
 const OFF = .07; // Sekunden, die das Original beim Üben neben den Noten liegen darf
 const SECTION = 12; // so viele Noten hat eine Stelle, die wiederholt wird
 const EXACT = .07; // Sekunden, um die ein Ton im Takt noch genau sitzt
@@ -53,7 +53,7 @@ export function initPractice(app, onResult, onFix) {
   let first = 0; // Note, bei der es losgeht
   let looping = false; // nur die Stelle ab first üben, immer wieder
   let drawn = NaN; // Songposition des gezeichneten Bildes
-  let sound = 'original'; // aus SOUNDS
+  let sound = 'both'; // aus SOUNDS
   let original; // Aufnahme des Songs im gewählten Tempo
   let tape; // laufendes Original
   let fixing = false; // die Noten werden gerade verbessert
@@ -357,7 +357,7 @@ export function initPractice(app, onResult, onFix) {
     if (position === drawn || from < 0) { silence(.15); return; }
     if (tape && Math.abs(tape.at(ctx.currentTime) - from) < OFF) return;
     silence(.03);
-    tape = engine.tape(original, { from, level: BEHIND });
+    tape = engine.tape(original, { from, level: BEHIND * app.originals.level });
   }
 
   function silence(fade) {
@@ -394,7 +394,7 @@ export function initPractice(app, onResult, onFix) {
     lesson.begin(when);
     if (original && !waits) {
       const from = lesson.start / lesson.rate;
-      tape = engine.tape(original, { from: Math.max(0, from), when: when + Math.max(0, -from), level: mode === 'tempo' || sound === 'both' ? BEHIND : 1 });
+      tape = engine.tape(original, { from: Math.max(0, from), when: when + Math.max(0, -from), level: (sound === 'both' ? BEHIND : 1) * app.originals.level });
     }
     if (board.rhythm && !waits) beat.start(when);
     loop();
@@ -481,7 +481,7 @@ export function initPractice(app, onResult, onFix) {
     clearTimeout(hearing);
     silence(.03);
     if (!sample) { engine.play({ type: 'note', inst: piece.inst, midi: midi + board.shift, dur: beats / rate, vel: .8 }); return; }
-    tape = engine.tape(sample, { from: Math.max(0, at / rate) });
+    tape = engine.tape(sample, { from: Math.max(0, at / rate), level: app.originals.level });
     hearing = setTimeout(silence, Math.max(.35, beats / rate) * 1000, .08);
   }
   $('lesson-fix').addEventListener('click', async () => {
@@ -548,9 +548,9 @@ export function initPractice(app, onResult, onFix) {
     $('lesson-speed').textContent = `Tempo ${speed * 100} %`;
     ready();
   });
-  const choices = () => (mode === 'listen' ? ['original', 'both', 'notes'] : ['original', 'notes']);
+  const choices = () => (mode === 'listen' ? Object.keys(SOUNDS) : ['both', 'notes']);
   function showSound() {
-    if (!choices().includes(sound)) sound = 'original';
+    if (!choices().includes(sound)) sound = 'both';
     $('lesson-sound').hidden = !piece.original;
     $('lesson-sound').textContent = mode === 'listen' ? SOUNDS[sound] : `Original ${sound === 'notes' ? 'aus' : 'an'}`;
   }
