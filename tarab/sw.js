@@ -183,7 +183,7 @@ addEventListener('install', (event) => {
 addEventListener('fetch', (event) => {
   const { request } = event;
   const [page] = request.url.split(/[?#]/);
-  if (request.method !== 'GET' || !page.startsWith(HOME) || page.startsWith(`${HOME}api/`) || page.endsWith('.mp4') || request.headers.has('range')) return;
+  if (request.method !== 'GET' || !page.startsWith(HOME) || page.startsWith(`${HOME}api/`) || page.startsWith(`${HOME}privat/`) || page.endsWith('.mp4') || request.headers.has('range')) return;
   if (request.cache === 'reload' && !request.destination) return; // notfall.js will ausdrücklich das Netz
   if (request.mode !== 'navigate') event.respondWith(serve(event).catch(() => fetch(request)));
   else if (page === HOME || page === `${HOME}index.html`) event.respondWith(openApp(event));

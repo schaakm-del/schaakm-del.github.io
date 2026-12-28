@@ -131,8 +131,9 @@ export function initLearn(app) {
   async function renew(piece) {
     if (piece.original && (piece.search ?? 1) < SEARCH) {
       const wanted = confirm('Tarab erkennt Songs jetzt besser und wählt ein passendes Instrument. Noten neu suchen? Noten, die du selbst verbessert hast, werden dabei ersetzt.');
-      const sound = wanted && await app.originals.get(piece.id, 1);
-      const better = sound && await withMelody(app, sound.getChannelData(0), sound.sampleRate, (found) => pieceFromSound(piece.name, found));
+      const ready = wanted && await special.notes(piece.id);
+      const sound = wanted && !ready && await app.originals.get(piece.id, 1);
+      const better = ready || sound && await withMelody(app, sound.getChannelData(0), sound.sampleRate, (found) => pieceFromSound(piece.name, found));
       if (better) Object.assign(piece, better, { id: piece.id });
       if (better || !sound) piece.search = SEARCH; // abgebrochen oder gescheitert: beim nächsten Öffnen nochmal fragen
       saveJson(IMPORTS_KEY, imports);
@@ -182,10 +183,21 @@ export function initLearn(app) {
     },
   });
 
-  /** Ein Teil aus „Manuel Spezial“: Seine Noten entstehen beim ersten Öffnen. Er geht nicht an alle, die Melodie gehört den Künstlern. */
+  app.unlock = special.enter;
+
+  function openNew(piece) {
+    imports = [...imports, { ...piece, imported: true, original: true }];
+    if (!saveJson(IMPORTS_KEY, imports)) app.toast('Der Speicher ist voll. Die Noten bleiben nur bis zum Schließen.');
+    open(imports.at(-1));
+  }
+
+  /** Ein Teil aus „Manuel Spezial“. Ohne fertige Noten entstehen sie beim ersten Öffnen. Er geht nicht an alle. */
   async function openPart(id) {
+    if (!await special.bring(id)) return;
     const known = imports.find((piece) => piece.id === id);
     if (known) { renew(known); return; }
+    const ready = await special.notes(id);
+    if (ready) { openNew({ ...ready, id }); return; }
     const { title } = PARTS.find((part) => part.id === id);
     const slow = setTimeout(app.toast, 300, 'Einen Moment, das Lied wird geöffnet …');
     const sound = await app.originals.get(id, 1);
@@ -193,10 +205,8 @@ export function initLearn(app) {
     if (!sound) { app.toast('Das Lied ist nicht mehr da. Lade es nochmal.'); special.refresh(); return; }
     await withMelody(app, sound.getChannelData(0), sound.sampleRate, (found) => {
       const piece = pieceFromSound(title, found);
-      if (!piece) { app.toast('Hier war keine klare Melodie zu hören.'); return; }
-      imports = [...imports, { ...piece, id, imported: true, original: true }];
-      if (!saveJson(IMPORTS_KEY, imports)) app.toast('Der Speicher ist voll. Die Noten bleiben nur bis zum Schließen.');
-      open(imports.at(-1));
+      if (piece) openNew({ ...piece, id });
+      else app.toast('Hier war keine klare Melodie zu hören.');
     });
   }
 
