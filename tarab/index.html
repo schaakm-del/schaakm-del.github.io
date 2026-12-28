@@ -51,6 +51,7 @@
 <link rel="modulepreload" href="js/ui/learn.js">
 <link rel="modulepreload" href="js/ui/mixer.js">
 <link rel="modulepreload" href="js/ui/motion.js">
+<link rel="modulepreload" href="js/ui/notefix.js">
 <link rel="modulepreload" href="js/ui/practice.js">
 <link rel="modulepreload" href="js/ui/rug.js">
 <link rel="modulepreload" href="js/ui/share.js">
@@ -147,6 +148,11 @@
       <div id="lesson-map" role="slider" tabindex="0" aria-label="Stelle im Song" aria-valuemin="0" aria-valuemax="100"><canvas></canvas><i></i><i hidden></i><i></i></div>
       <button id="lesson-loop" aria-pressed="false" aria-label="Stelle wiederholen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V9a3 3 0 0 1 3-3h10M15 3l3 3-3 3M19 13v2a3 3 0 0 1-3 3H6M9 21l-3-3 3-3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button>
     </div>
+    <div id="fix">
+      <p id="fix-note" role="status"></p><button id="fix-undo">Rückgängig</button><button id="fix-done">Fertig</button>
+      <div><button id="fix-back" aria-label="Vorige Note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3"/></svg></button><button id="fix-hear">Anhören</button><button id="fix-next" aria-label="Nächste Note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3"/></svg></button><button id="fix-remove">Löschen</button><button id="fix-add">Einfügen</button></div>
+      <small>Tippe die richtige Taste an. Nochmal tippen: einen Viertelton tiefer.</small>
+    </div>
     <div class="lane-box">
       <canvas id="lane" aria-hidden="true"></canvas>
       <p id="lesson-streak" hidden><b></b> in Folge</p>
@@ -158,6 +164,7 @@
         <p id="lesson-hint"></p>
         <button id="lesson-start" class="big">Start</button>
         <button id="lesson-other" class="link" hidden>Anderer Song</button>
+        <button id="lesson-fix" class="link" hidden>Noten verbessern</button>
       </div>
     </div>
     <div id="lesson-keys" class="touch"></div>

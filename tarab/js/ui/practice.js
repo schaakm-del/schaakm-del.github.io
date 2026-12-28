@@ -1,11 +1,12 @@
 // Übung: Noten fallen von oben auf die Tasten. Vorspielen, Üben (die Noten warten) oder im Takt spielen.
 import { Beat } from '../beat.js';
-import { Lesson, fit } from '../lesson.js';
+import { Lesson, fit, placeIn } from '../lesson.js';
 import { MAQAMAT, RHYTHMS, isBlack, noteName, pianoNote } from '../theory.js';
 import { openBusy } from './busy.js';
 import { $, chips } from './dom.js';
 import { octaveShift, pianoRow, touchKeys } from './keys.js';
 import { calm, celebrate } from './motion.js';
+import { initNoteFix } from './notefix.js';
 import { initSongMap } from './songmap.js';
 
 const SPEEDS = [1, .75, .5];
@@ -35,7 +36,8 @@ const PRAISE = [
   ['bilder/ernst.webp', 'Nochmal!'], ['bilder/muetze.webp', 'Wird schon!'], ['bilder/lachend.webp', 'Stark!'], ['bilder/trio.webp', 'Perfekt!'],
 ];
 
-export function initPractice(app, onResult) {
+/** onResult(piece, result) meldet einen ganzen Durchgang und liefert, ob er der beste ist; onFix kommt nach jeder geänderten Note. */
+export function initPractice(app, onResult, onFix) {
   const { ctx, engine } = app;
   const beat = new Beat(engine); // eigener Beat, damit der gewebte im Teppich unverändert bleibt
   const root = $('lesson-keys');
@@ -54,6 +56,7 @@ export function initPractice(app, onResult) {
   let sound = 'original'; // aus SOUNDS
   let original; // Aufnahme des Songs im gewählten Tempo
   let tape; // laufendes Original
+  let fixing = false; // die Noten werden gerade verbessert
 
   /* Uhr: was gerade zu hören ist. Zwischen den groben Sprüngen der Audio-Uhr (Android) läuft die Bilduhr weiter. */
   const heard = { time: 0, at: 0 };
@@ -80,7 +83,8 @@ export function initPractice(app, onResult) {
     paint.imageSmoothingEnabled = false; // die Borte hat harte Stufen
     weave(height);
 
-    const { notes, from, to } = fit(piece.parts[piece.part].notes, Math.min(22, Math.max(8, Math.floor(width / KEY_WIDTH))));
+    const room = Math.min(22, Math.max(8, Math.floor(width / KEY_WIDTH)));
+    const { notes, from, to } = fit(piece.parts[piece.part].notes, room, fixing ? room : undefined);
     const maqam = MAQAMAT.find((m) => m.id === piece.maqam);
     const tuning = new Map(notes.map((n) => [n.key, n.midi]).reverse()); // gestimmt wie beim ersten Vorkommen
     root.innerHTML = pianoRow(from, to, (key) => {
@@ -106,7 +110,7 @@ export function initPractice(app, onResult) {
     const shortest = Math.min(...notes.map((n) => n.beats));
     const cycle = rhythm ? rhythm.steps / rhythm.perBeat : 4;
     board = {
-      notes, columns, width, height, rhythm, cycle,
+      notes, from, to, columns, width, height, rhythm, cycle,
       shift: octaveShift(piece.inst, middle) + (piece.tune ?? 0), // so klingt jede Taste, wie das Original gestimmt ist
       perBeat: height / Math.max(2, Math.min(4, height * shortest / 26)), // Pixel pro Schlag: auch kurze Noten bleiben lesbar
     };
@@ -122,6 +126,7 @@ export function initPractice(app, onResult) {
   }
   /** Zeigt Bahn und Songleiste an der Stelle, an der es losgeht. */
   function showPlace() {
+    if (fixing) { fixer.select(first); return; }
     draw(runUp(), chosen());
     map.place(board.notes[first].beat);
     map.announce();
@@ -153,6 +158,7 @@ export function initPractice(app, onResult) {
     },
     drop(position) {
       const title = goTo(position);
+      if (fixing) { fixer.select(first); return; }
       ready(title);
       if (resume) start();
       resume = false;
@@ -196,6 +202,7 @@ export function initPractice(app, onResult) {
   const THICK = 5; // sichtbare Vorderkante einer Note
   const wool = (note) => { // Farbe oben, vorn und der Schrift
     if (note.state === 'hit') return ['#49b3a6', '#23776d', INK];
+    if (note.state === 'chosen') return ['#eda43a', '#a9641a', INK];
     if (noteName(note.midi).endsWith('↓')) return ['#f6c063', '#a9641a', INK];
     return isBlack(note.key) ? ['#b02a35', '#5d0f19', '#fdf1dc'] : ['#fdf1dc', '#c9ab7c', INK];
   };
@@ -256,7 +263,7 @@ export function initPractice(app, onResult) {
       if (note.beat > position) break;
       // Was gerade klingt, leuchtet; beim Üben zeigt das Licht, auf welche Taste die Note wartet
       if (position < note.beat + note.beats && (mode === 'listen' || note.state === 'hit')) shine(note.key, .4);
-      else if (lesson && mode === 'wait' && note.state === 'open') shine(note.key, .55, .35);
+      else if (note.state === 'chosen' || (lesson && mode === 'wait' && note.state === 'open')) shine(note.key, .55, .35);
     }
     paint.globalAlpha = 1;
     paint.textAlign = 'center';
@@ -416,6 +423,7 @@ export function initPractice(app, onResult) {
     $('lesson-hint').textContent = text;
     $('lesson-start').textContent = button;
     $('lesson-other').hidden = !done;
+    $('lesson-fix').hidden = !piece.imported;
   }
 
   function ready(title = '') {
@@ -439,11 +447,71 @@ export function initPractice(app, onResult) {
     if (result.stars === 3) celebrate($('lesson-card'));
   }
 
+  /* ---------- Noten verbessern ---------- */
+  let sample; // Aufnahme in normalem Tempo zum Nachhören
+  let hearing; // Zeitgeber, der sie nach einer Note wieder anhält
+  const fixer = initNoteFix({
+    show(index, quiet) {
+      first = index;
+      for (const note of board.notes) note.state = undefined;
+      const note = board.notes[index];
+      note.state = 'chosen';
+      draw(note.beat, board.notes);
+      map.place(note.beat);
+      map.announce();
+      light('next', [note.key]);
+      if (!quiet) hear(note);
+    },
+    change(notes) {
+      piece.parts[piece.part].notes = notes;
+      board.notes = placeIn(notes, board.from, board.to);
+      map.draw(board.notes);
+      onFix();
+    },
+    done() {
+      closeFix();
+      layout();
+      ready(goTo(board.notes[first].beat));
+      $('lesson-start').focus();
+    },
+  });
+  /** Spielt die Stelle der Aufnahme, an der die Note liegt; ohne Aufnahme die Note selbst. */
+  function hear({ beat: at, beats, midi }) {
+    const rate = piece.bpm / 60;
+    clearTimeout(hearing);
+    silence(.03);
+    if (!sample) { engine.play({ type: 'note', inst: piece.inst, midi: midi + board.shift, dur: beats / rate, vel: .8 }); return; }
+    tape = engine.tape(sample, { from: Math.max(0, at / rate) });
+    hearing = setTimeout(silence, Math.max(.35, beats / rate) * 1000, .08);
+  }
+  $('lesson-fix').addEventListener('click', async () => {
+    halt();
+    sample = piece.original && await app.originals.get(piece.id, 1);
+    if (!visible()) return; // inzwischen woanders
+    fixing = true;
+    $('lesson').classList.add('fixing');
+    $('lesson-card').hidden = true;
+    markLoop();
+    layout();
+    fixer.open(piece.parts[piece.part].notes, first);
+    $('fix-hear').focus(); // der Knopf davor ist mit der Karte verschwunden
+  });
+  function closeFix() {
+    fixing = false;
+    sample = undefined;
+    clearTimeout(hearing);
+    $('lesson').classList.remove('fixing');
+  }
+
   /* ---------- Bedienung ---------- */
   const fingers = touchKeys(root, {
     press(el, vel) {
       const key = +el.dataset.key;
       let midi = +el.dataset.midi;
+      if (fixing) {
+        fixer.press(key, board.notes[first].midi);
+        ({ midi } = board.notes[first]);
+      }
       if (lesson) {
         lesson.advance(now());
         const note = lesson.press(key);
@@ -536,7 +604,7 @@ export function initPractice(app, onResult) {
       layout();
       ready();
     },
-    hide: () => { if (piece) { halt(); fingers.releaseAll(); } },
+    hide: () => { if (piece) { halt(); closeFix(); fingers.releaseAll(); } },
     busy: () => Boolean(lesson),
   };
 }

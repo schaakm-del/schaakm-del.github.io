@@ -71,8 +71,27 @@ export const isPiece = (p) => Boolean(p) && typeof p.id === 'string' && typeof p
   && (p.original === undefined || p.original === true) && (p.tune === undefined || within(p.tune, -1, 1));
 export const isResult = (r) => within(r?.stars, 0, 3) && within(r?.share, 0, 1);
 
-/** Tastenbereich für ein Lied. Passt er nicht auf den Bildschirm, rücken einzelne Töne um Oktaven herein. */
-export function fit(notes, maxWhites) {
+/** Fügt nach der Note index eine gleich hohe ein: in die Lücke dahinter, sonst teilen sich beide ihre Länge. */
+export function insertAfter(notes, index) {
+  const note = notes[index];
+  const end = note.beat + note.beats;
+  const gap = (notes[index + 1]?.beat ?? end + note.beats) - end;
+  const added = gap < CHORD * 2
+    ? [{ ...note, beats: note.beats / 2 }, { ...note, beat: note.beat + note.beats / 2, beats: note.beats / 2 }]
+    : [note, { ...note, beat: end, beats: Math.min(gap, note.beats) }];
+  return [...notes.slice(0, index), ...added, ...notes.slice(index + 1)];
+}
+
+/** Tasten zu den Noten; was außerhalb von from bis to liegt, rückt um Oktaven herein. */
+export const placeIn = (notes, from, to) => notes.map((note) => {
+  let { midi } = note;
+  while (keyOf(midi) < from) midi += 12;
+  while (keyOf(midi) > to) midi -= 12;
+  return { ...note, midi, key: keyOf(midi) };
+});
+
+/** Tastenbereich für ein Lied mit den Noten darin. minWhites = so viele weiße Tasten sind mindestens zu sehen. */
+export function fit(notes, maxWhites, minWhites = MIN_WHITES) {
   const keys = notes.map((n) => keyOf(n.midi));
   const white = (key, step) => (isBlack(key) ? key + step : key);
   const next = (key, step) => white(key + step, step);
@@ -91,16 +110,10 @@ export function fit(notes, maxWhites) {
     }
     [from, to] = range;
   }
-  for (let up = true; count(from, to) < Math.min(MIN_WHITES, maxWhites); up = !up) {
+  for (let up = true; count(from, to) < Math.min(minWhites, maxWhites); up = !up) {
     if (up) to = next(to, 1); else from = next(from, -1);
   }
-  const inRange = notes.map((note) => {
-    let { midi } = note;
-    while (keyOf(midi) < from) midi += 12;
-    while (keyOf(midi) > to) midi -= 12;
-    return { ...note, midi, key: keyOf(midi) };
-  });
-  return { notes: inRange, from, to };
+  return { notes: placeIn(notes, from, to), from, to };
 }
 
 /**
