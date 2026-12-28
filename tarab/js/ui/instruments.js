@@ -51,5 +51,6 @@ export function initInstruments({ ctx, engine }) {
     $('inst-text').textContent = choice.text;
     $('inst-done').textContent = choice.action;
     dialog.showModal();
+    dialog.querySelector('[aria-checked=true]')?.scrollIntoView({ block: 'center' }); // sonst liegt es auf kleinen Handys unter dem Rand
   };
 }

@@ -1,5 +1,5 @@
 // Noten einer geholten Aufnahme verbessern: Note für Note anhören und die richtige Taste antippen.
-import { insertAfter } from '../lesson.js';
+import { insertAfter, struck } from '../lesson.js';
 import { noteName } from '../theory.js';
 import { $ } from './dom.js';
 
@@ -50,7 +50,7 @@ export function initNoteFix({ show, change, done }) {
     /** Setzt die gewählte Note auf die gedrückte Taste. shown = ihre gezeigte Tonhöhe; dieselbe Taste nochmal senkt um einen Viertelton. */
     press(key, shown) {
       const midi = notes[index].midi + (key === shown ? key - .5 : key) - shown;
-      edit(notes.map((note, i) => (i === index ? { ...note, midi } : note)), index, true); // die Taste klingt schon
+      edit(notes.map((note, i) => (i === index ? { ...struck(note), midi } : note)), index, true); // die Taste klingt schon
     },
   };
 }

@@ -1,6 +1,7 @@
 // Singen: über Beat und Spuren singen. Die Stimme wird trocken aufgenommen, Echo und Hall kommen beim Abspielen dazu.
 import { openMic, micProblem } from '../recorder.js';
 import { INSTRUMENTS } from '../samples.js';
+import { LEAD, phrases, played } from '../lesson.js';
 import { isName, loadJson, saveJson, within } from '../storage.js';
 import { VOICE_FX, measureTake, placeVoice, voiceShape } from '../voice.js';
 import { VoiceLibrary } from '../voice-store.js';
@@ -208,7 +209,8 @@ export function initSing(app) {
     if (!notes.length) { say('Hier war keine klare Melodie zu hören. Sing ein paar Töne länger und versuch es nochmal.', true); return; }
 
     const center = notes.map((n) => n.midi).sort((a, b) => a - b)[notes.length >> 1];
-    const play = (inst, from) => notes.map((n) => ({ type: 'note', inst, midi: n.midi + octaveShift(inst, center), t: Math.round((n.t - from) * 1e3) / 1e3, dur: n.dur, vel: .8, glides: [] }));
+    const line = notes.map((n) => ({ beat: n.t, midi: n.midi, beats: n.dur, vel: n.vel, bend: n.bend })); // ein Schlag je Sekunde
+    const play = (inst, from) => phrases(line, inst).map((p) => ({ ...played(p, inst, octaveShift(inst, center), 1), t: Math.max(0, Math.round((p.beat - from - LEAD) * 1e3) / 1e3) }));
     app.pickInstrument({
       selected: player, text: 'Wer soll deine Melodie spielen? Tippe eins an und hör rein.', action: 'Dazunehmen',
       sample: (inst) => play(inst, notes[0].t).filter((e) => e.t < TASTE),

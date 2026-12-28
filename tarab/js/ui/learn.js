@@ -12,9 +12,16 @@ const IMPORTS_KEY = 'tarab.lieder.v1'; // dazugeholte Songs als Übungsstücke
 const LONGEST_SONG = 240; // Sekunden, in denen die Melodie gesucht wird
 const LONGEST_TAKE = 120; // Sekunden am Mikrofon
 const NAME_LENGTH = 28;
+const SEARCH = 2; // Stand der Notensuche: Songs mit älteren Noten bekommen beim Öffnen neue angeboten
 const LEVELS = ['', 'leicht', 'mittel', 'schwer'];
 
 const BUILT_IN = SONGS.map((song) => ({ ...song, parts: [{ name: song.name, notes: fromSequence(song.notes, song.upbeat) }], part: 0 }));
+
+/** found = Ergebnis der Melodiesuche; undefined, wenn sie zu wenig gefunden hat. */
+function pieceFromSound(name, { notes, tune, inst }) {
+  const piece = pieceFromTrack({ name, inst, events: notes.map((note) => ({ type: 'note', ...note })) });
+  return piece && { ...piece, tune, search: SEARCH };
+}
 
 export function initLearn(app) {
   const results = Object.fromEntries(Object.entries(loadJson(RESULTS_KEY, {}, Boolean)).filter(([, result]) => isResult(result)));
@@ -62,9 +69,22 @@ export function initLearn(app) {
     location.hash = 'lesson';
   }
 
+  /** Öffnet ein Stück. Stammen seine Noten aus einer älteren Suche, kann der Nutzer sie vorher aus dem Original neu machen lassen. */
+  async function renew(piece) {
+    if (piece.original && (piece.search ?? 1) < SEARCH) {
+      const wanted = confirm('Tarab erkennt Songs jetzt besser und wählt ein passendes Instrument. Noten neu suchen? Noten, die du selbst verbessert hast, werden dabei ersetzt.');
+      const sound = wanted && await app.originals.get(piece.id, 1);
+      const better = sound && await withMelody(app, sound.getChannelData(0), sound.sampleRate, (found) => pieceFromSound(piece.name, found));
+      if (better) Object.assign(piece, better, { id: piece.id });
+      if (better || !sound) piece.search = SEARCH; // abgebrochen oder gescheitert: beim nächsten Öffnen nochmal fragen
+      saveJson(IMPORTS_KEY, imports);
+    }
+    open(piece);
+  }
+
   $('learn').addEventListener('click', (e) => {
     const { id, remove } = e.target.closest('button')?.dataset ?? {};
-    if (id) open([...BUILT_IN, ...imports, ...recordings].find((p) => p.id === id));
+    if (id) renew([...BUILT_IN, ...imports, ...recordings].find((p) => p.id === id));
     if (!remove || !confirm('Diesen Song löschen?')) return;
     imports = imports.filter((p) => p.id !== remove);
     saveJson(IMPORTS_KEY, imports);
@@ -82,9 +102,9 @@ export function initLearn(app) {
   }
 
   /** Melodie aus einem Ausschnitt suchen und als Übung öffnen. */
-  const learnSound = (name, samples, rate) => withMelody(app, samples, rate, async ({ notes, tune }) => {
-    const piece = pieceFromTrack({ name, inst: 'org', events: notes.map((note) => ({ type: 'note', ...note })) });
-    if (piece) await add({ ...piece, tune }, { samples, rate });
+  const learnSound = (name, samples, rate) => withMelody(app, samples, rate, async (found) => {
+    const piece = pieceFromSound(name, found);
+    if (piece) await add(piece, { samples, rate });
     else app.toast('Hier war keine klare Melodie zu hören. Nimm eine Stelle, an der ein Instrument oder eine Stimme vorn liegt.');
   });
   const choose = (name, samples, rate) => app.cut(name, samples, rate, { longest: LONGEST_SONG, action: 'Noten machen', onSave: learnSound });

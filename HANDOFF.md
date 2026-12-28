@@ -10,7 +10,8 @@
 - Keine Melodien, Texte oder Ausschnitte der Vorbild-Songs: geschützt. Lernen geht mit gemeinfreien Liedern (Quelle in `songs.js`) und Songs, die der Nutzer selbst öffnet oder vorspielt
 - Stimme und eigene Klänge bleiben auf dem Gerät: IndexedDB `tarab`, Namen in `localStorage`
 - Gespeichertes und Links gelten als fremde Eingabe: streng geprüft (`storage.js`, `isTrack`, `isPiece`, `isVoiceEvent`), Beschädigtes fällt einzeln weg; neue Felder dort aufnehmen. Neues Link-Format heißt neue `VERSION` in `share.js`
-- Geholte Songs: Die Aufnahme bleibt auf dem Gerät und läuft mit den Noten mit (`originals.js`), langsamer in gleicher Tonhöhe (`stretch.js`). `tune` im Stück stimmt das Keyboard auf sie ein. Vorgabe beim Zuhören: Original leiser hinter dem Keyboard, nie ein eigener Beat; `originals.level` macht alle Aufnahmen gleich laut
+- Geholte Songs: Die Aufnahme bleibt auf dem Gerät und läuft mit den Noten mit (`originals.js`), langsamer in gleicher Tonhöhe (`stretch.js`). `tune` im Stück stimmt das Keyboard auf sie ein. Vorgabe beim Zuhören: Original leiser hinter dem Instrument, nie ein eigener Beat; `originals.level` macht alle Aufnahmen gleich laut
+- Schön neben dem Original klingt es nur, wenn das Instrument der Stimme folgt: Noten tragen ihren Tonverlauf (`bend`, gespielt von `phrases`), unsichere fallen weg (`DOUBT`), Einsatz um `LEAD` früher. Gemessen an 22 Liedern mit Gesang: richtige Tonhöhe 55 → 81 %, Reibung 21 → 7 %. `timbre.js` wählt das Instrument (Gesang: Klarinette oder Ney), der Nutzer kann wechseln. Bessere Suche: `SEARCH` in `learn.js` erhöhen, dann bieten alte Songs neue Noten an
 - Safari malt `preserve-3d` neben `will-change` an der falschen Stelle, obwohl die Maße stimmen: nur ein Foto des Fensters zeigt es
 - Party-Stil: Übergänge je Rhythmus (`fills` in `theory.js`), Aufbau ganzer Lieder in `templates.js`, Echo der Keyboards im Tempo (`engine.tempo`). Vorbild sind Tempo, Klang und Aufbau der Lieder des Nutzers, die Melodien sind eigene
 - Aufnahme speichert Ereignisse statt Audio, der Export rechnet mit derselben Engine eine WAV. `studio.play(from)` startet an jeder Stelle, Klingendes setzt mittendrin ein
@@ -28,7 +29,7 @@
 **Dateien** (`tarab/js/`)
 - `app.js` Laden, Seitenwechsel, Leiste; `ui/` die Seiten, `ui/practice.js` Übung, `ui/notefix.js` falsch erkannte Noten richtigstellen, `ui/songmap.js` ihre Songleiste, `ui/busy.js` Wartefenster, `ui/instruments.js` Fenster mit allen Instrumenten
 - `engine.js` Klang, `samples.js` Aufnahmen, `beat.js` Beat, `theory.js` Tonleitern und Rhythmen, `held.js` Triller, Wirbel und Beugen, `studio.js` Spuren und Export
-- `lesson.js` Lernlogik, `melody.js` Noten aus Ton (rechnet im Worker mit dem kleinen Netz aus `../netz/`, `netz-2.wasm` entsteht aus `netz.c`; nach Änderungen neu benennen), `originals.js` und `stretch.js` mitlaufende Aufnahme, `midi.js`, `songs.js`, `templates.js`, `share.js`
+- `lesson.js` Lernlogik, `timbre.js` passendes Instrument (`TRAITS` an den Klängen der App gemessen, nach Klangänderungen neu messen), `melody.js` Noten aus Ton (rechnet im Worker mit dem kleinen Netz aus `../netz/`, `netz-2.wasm` entsteht aus `netz.c`; nach Änderungen neu benennen), `originals.js` und `stretch.js` mitlaufende Aufnahme, `midi.js`, `songs.js`, `templates.js`, `share.js`
 - `recorder.js` Mikrofon, `voice.js` Effekte, `voice-store.js` Ablage, `own-boards.js`, `offline.js`
 - `tests/`: ein Test je Bereich
 
