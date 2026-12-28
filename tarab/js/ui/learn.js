@@ -81,7 +81,7 @@ export function initLearn(app) {
     } catch (error) {
       if (!signal.aborted) throw error;
     } finally {
-      $('busy').close();
+      if (!signal.aborted) $('busy').close(); // abgebrochen ist es schon zu, und inzwischen kann ein anderes offen sein
     }
   }
   const choose = (name, samples, rate) => app.cut(name, samples, rate, { longest: LONGEST_SONG, action: 'Noten machen', onSave: learnSound });

@@ -84,6 +84,7 @@ export function initMixer(app) {
     if (loading) {
       say('Ein paar Klänge laden noch, gleich geht’s los.');
       await loading.catch(() => { /* gemeldet beim Laden; was da ist, erklingt */ });
+      if (document.hidden || location.hash !== '#mixer') return; // inzwischen woanders: nicht in eine Übung oder Aufnahme platzen
     }
     if (player.tracks === tracks && !player.playing && !player.recording) player.play();
   }
