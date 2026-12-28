@@ -70,31 +70,84 @@ export function noteName(midi) {
 // Spuren des Beats: Schläge aus HITS, dazu der Bass, der die Tonleiter mitspielt (laut = Grundton, leise = Quinte)
 export const TRACKS = ['dum', 'tek', 'ka', 'tabl', 'kick', 'snare', 'hihat', 'clap', 'riqJingle', 'bass'];
 
-const LEVELS = { x: 1, o: 0.5, '.': 0 };
+const LEVELS = { x: 1, o: 0.5, r: 2, '.': 0 };
 
 /** 'x..o' -> [1, 0, 0, 0.5] */
 export function parseTrack(str) {
   return Array.from(str, (c) => LEVELS[c] ?? 0);
 }
 
-// x = laut (Grundgerüst), o = leise (Füllung). perBeat = Schritte pro Viertel.
+/*
+ * Übergänge am Ende eines Bogens, seltene zuerst: every = jeder wievielte Takt. Ein Zeichen je Schritt wie in den Rhythmen,
+ * dazu r = zwei schnelle Schläge in einem Schritt und „-“ = es bleibt beim Grundmuster.
+ */
+const PARTY_FILLS = [
+  { every: 8, tracks: {
+    dum: '--------x..x..x.', tek: '--------.xx.xxrr', ka: '--------rr.r.r..', tabl: '--------x..x..x.',
+    kick: '--------x.....x.', snare: '--------.o.ooxxr', hihat: '--------x...x...', clap: '--------........',
+  } },
+  { every: 4, tracks: { tek: '------------x.xr', ka: '------------.rr.', snare: '------------x.ox' } },
+];
+const DABKE_FILLS = [
+  { every: 8, tracks: {
+    dum: '--------x.......', tek: '--------..rrrrrr', ka: '--------........', tabl: '--------x.......', kick: '--------x.......',
+    snare: '--------..ooooxx', clap: '--------........',
+  } },
+  { every: 4, tracks: { tek: '------------xorr', ka: '------------....', snare: '------------x..o' } },
+];
+
+/** Wie laut eine Spur an diesem Schritt spielt: aus dem Übergang des Takts oder sonst aus dem Grundmuster. */
+export function levelAt(tracks, fills, id, bar, step) {
+  const sign = fills?.find(({ every }) => (bar + 1) % every === 0)?.tracks[id]?.[step] ?? '-';
+  return sign === '-' ? tracks[id][step] : LEVELS[sign];
+}
+
+// x = laut (Grundgerüst), o = leise (Füllung). perBeat = Schritte pro Viertel. fills = Übergänge, siehe oben.
 export const RHYTHMS = [
   {
-    id: 'party', name: 'Dabke-Party', ar: 'حفلة', info: 'Mit Drumcomputer und Bass, wie auf der Hochzeit', steps: 16, perBeat: 4, bpm: 118,
+    id: 'party', name: 'Dabke-Party', ar: 'حفلة', info: 'Mit Drumcomputer und Bass, wie auf der Hochzeit', steps: 16, perBeat: 4, bpm: 118, fills: PARTY_FILLS,
     tracks: {
-      dum: 'x.......x.......',
+      dum: 'x.....o.x.......',
       tek: '..x...x...x...x.',
-      ka: '...o.....o.o...o',
+      ka: '...o.o...o.o.o.o',
       tabl: 'x.......x.......',
       kick: 'x...x...x...x...',
-      snare: '....x.......x..o',
-      hihat: 'xoxoxoxoxoxoxoxo',
+      snare: '..o.x..o..o.x..o',
+      hihat: 'x.oox.oox.oox.oo',
       clap: '....x.......x...',
-      bass: 'x..x..o.x..x..o.',
+      bass: 'x..xx.o.x..xx.o.',
     },
   },
   {
-    id: 'dabke', name: 'Dabke', ar: 'دبكة', info: 'Nawari, der Reihentanz aus Syrien, Palästina und dem Libanon', steps: 16, perBeat: 4, bpm: 112,
+    // Schlagfolge, Lautstärken und Schellengalopp nach Messungen an einer Hochzeitsaufnahme
+    id: 'schwer', name: 'Schwere Dabke', ar: 'دبكة ثقيلة', info: 'Tief und stampfend, der Rasselgalopp treibt', steps: 16, perBeat: 4, bpm: 84, fills: PARTY_FILLS,
+    tracks: {
+      dum: 'o.....o.o.......',
+      tek: '..x.o.......x.o.',
+      ka: '...o.o.o.o.o...o',
+      kick: 'x.....x.x.......',
+      snare: '..x.o.......x...',
+      hihat: 'x.oox.oox.oox.oo',
+      clap: '............x...',
+      bass: 'x.....x.x...o.o.',
+    },
+  },
+  {
+    id: 'schnell', name: 'Schnelle Dabke', ar: 'دبكة سريعة', info: 'Vier Kicks im Takt, dazwischen klatscht es', steps: 16, perBeat: 4, bpm: 134, fills: PARTY_FILLS,
+    tracks: {
+      dum: 'x.....x.x.....o.',
+      tek: '..x...x...x..xx.',
+      ka: '...o.o.o.o.oo..o',
+      tabl: 'x.......x.......',
+      kick: 'x...x...x...x...',
+      snare: '..x...x...x...x.',
+      hihat: 'x.oox.oox.oox.oo',
+      clap: '....x.......x...',
+      bass: 'x.x.x.o.x.x.x.o.',
+    },
+  },
+  {
+    id: 'dabke', name: 'Dabke', ar: 'دبكة', info: 'Nawari, der Reihentanz aus Syrien, Palästina und dem Libanon', steps: 16, perBeat: 4, bpm: 112, fills: DABKE_FILLS,
     tracks: {
       dum: '..x.....x.......',
       tek: 'x...o.x...o.x.o.',
@@ -107,7 +160,7 @@ export const RHYTHMS = [
     },
   },
   {
-    id: 'chobi', name: 'Chobi', ar: 'جوبي', info: 'Der Reihentanz aus dem Irak', steps: 16, perBeat: 4, bpm: 108,
+    id: 'chobi', name: 'Chobi', ar: 'جوبي', info: 'Der Reihentanz aus dem Irak', steps: 16, perBeat: 4, bpm: 108, fills: DABKE_FILLS,
     tracks: {
       dum: 'x.x...x.........',
       tek: '....o...x...x...',
@@ -129,7 +182,7 @@ export const RHYTHMS = [
     },
   },
   {
-    id: 'baladi', name: 'Baladi', ar: 'بلدي', info: 'Erdig, zum Tanzen', steps: 16, perBeat: 4, bpm: 96,
+    id: 'baladi', name: 'Baladi', ar: 'بلدي', info: 'Erdig, zum Tanzen', steps: 16, perBeat: 4, bpm: 96, fills: DABKE_FILLS,
     tracks: {
       dum: 'x.x.....x.......',
       tek: '....o.x...o.x.o.',
@@ -139,7 +192,7 @@ export const RHYTHMS = [
     },
   },
   {
-    id: 'saidi', name: 'Saidi', ar: 'صعيدي', info: 'Aus Oberägypten, für den Stocktanz', steps: 16, perBeat: 4, bpm: 108,
+    id: 'saidi', name: 'Saidi', ar: 'صعيدي', info: 'Aus Oberägypten, für den Stocktanz', steps: 16, perBeat: 4, bpm: 108, fills: DABKE_FILLS,
     tracks: {
       dum: 'x.....x.x.......',
       tek: '..x.o.....o.x.o.',
@@ -150,7 +203,7 @@ export const RHYTHMS = [
     },
   },
   {
-    id: 'malfuf', name: 'Malfuf', ar: 'ملفوف', info: 'Schnell und rollend', steps: 16, perBeat: 4, bpm: 116,
+    id: 'malfuf', name: 'Malfuf', ar: 'ملفوف', info: 'Schnell und rollend', steps: 16, perBeat: 4, bpm: 116, fills: DABKE_FILLS,
     tracks: {
       dum: 'x.......x.......',
       tek: '...x..x....x..x.',
@@ -159,7 +212,7 @@ export const RHYTHMS = [
     },
   },
   {
-    id: 'karachi', name: 'Karachi', ar: 'كراتشي', info: 'Wie Ayyub, nur umgedreht', steps: 16, perBeat: 4, bpm: 116,
+    id: 'karachi', name: 'Karachi', ar: 'كراتشي', info: 'Wie Ayyub, nur umgedreht', steps: 16, perBeat: 4, bpm: 116, fills: DABKE_FILLS,
     tracks: {
       dum: '......x.......x.',
       tek: 'x...x...x.o.x...',
@@ -172,7 +225,7 @@ export const RHYTHMS = [
     },
   },
   {
-    id: 'laff', name: 'Laff', ar: 'لف', info: 'Rollt ohne Pause, für das schnelle Ende', steps: 16, perBeat: 4, bpm: 132,
+    id: 'laff', name: 'Laff', ar: 'لف', info: 'Rollt ohne Pause, für das schnelle Ende', steps: 16, perBeat: 4, bpm: 132, fills: DABKE_FILLS,
     tracks: {
       dum: 'x.......x.......',
       tek: '...x..x....x..x.',
@@ -184,7 +237,7 @@ export const RHYTHMS = [
     },
   },
   {
-    id: 'ayyub', name: 'Ayyub', ar: 'أيوب', info: 'Treibend, fast wie in Trance', steps: 16, perBeat: 4, bpm: 112,
+    id: 'ayyub', name: 'Ayyub', ar: 'أيوب', info: 'Treibend, fast wie in Trance', steps: 16, perBeat: 4, bpm: 112, fills: DABKE_FILLS,
     tracks: {
       dum: 'x...x...x...x...',
       tek: '......x.......x.',

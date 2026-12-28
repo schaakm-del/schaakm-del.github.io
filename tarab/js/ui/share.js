@@ -75,6 +75,7 @@ export function initShare(app) {
       if (lost) toast(lost);
       return;
     }
+    guest.stop(); // ein zweiter Link, während der erste noch vorspielt
     guest.tracks = song.tracks;
     show('Ein Song für dich', `Im Studio liegt schon dein eigener Song. Anhören lässt ihn da, Ersetzen löscht ihn. ${lost}`,
       ['Anhören', () => (guest.playing ? guest.stop() : app.pages.mixer.playWhenLoaded(guest, say))],

@@ -109,7 +109,7 @@ const SONG = [
 /** Echte Engine ohne Ton, damit auch das Nachschlagen im Klangverzeichnis geprüft wird. */
 globalThis.AudioParam = class {};
 const DRUM = { buffer: { duration: 1.5 }, onset: 0 };
-const audioNode = () => ({ connect() {}, gain: {} });
+const audioNode = () => ({ connect() {}, gain: {}, delayTime: { setValueAtTime() {} } });
 class QuietEngine extends Engine {
   constructor() {
     super({
@@ -118,7 +118,7 @@ class QuietEngine extends Engine {
         if (!(length > 0 && rate >= 3000 && rate <= 768000)) throw new RangeError('wie im Browser');
         return { duration: length / rate, getChannelData: () => new Float32Array(length), copyToChannel() {} };
       },
-      ...Object.fromEntries(['Analyser', 'WaveShaper', 'Gain', 'DynamicsCompressor', 'BiquadFilter', 'Convolver'].map((type) => [`create${type}`, audioNode])),
+      ...Object.fromEntries(['Analyser', 'WaveShaper', 'Gain', 'DynamicsCompressor', 'BiquadFilter', 'Convolver', 'Delay', 'StereoPanner'].map((type) => [`create${type}`, audioNode])),
     }, Object.assign(new Map([['dum-1.mp3', DRUM], ['zaghrouta.mp3', { buffer: { duration: 2.5 }, onset: 0.1 }]]), { need: async () => {} }));
   }
   play(event) {
@@ -186,6 +186,7 @@ test('Speicher: von beschädigten Liedern bleiben nur spielbare', () => {
   seed = 3;
   const piece = { id: 'import-1', name: 'Lied', inst: 'org', bpm: 100, rhythm: null, part: 0, imported: true, parts: [{ name: 'a', notes: [60, 62, 64, 65].map((midi, beat) => ({ beat, midi, beats: 1 })) }] };
   assert.ok(isPiece(piece));
+  assert.ok(!isPiece({ ...piece, parts: [{ name: 'a', notes: [{ beat: 2 ** 54, midi: 60, beats: 1 }] }] })); // dort käme das Zeichnen nie ans Ende
   for (let i = 0; i < 6000; i++) {
     const damaged = corrupt(piece);
     if (!isPiece(damaged)) continue;

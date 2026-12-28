@@ -8,6 +8,8 @@ import { VoiceChannel, playVoice, voiceTail } from './voice.js';
 const MAX_VOICES = 40;
 const OWN_LEVEL = 1;
 const NOTE_LEVEL = 1.6; // Melodie trägt über den Trommeln
+const SOFT = 0.65; // leiser gespielte Schläge nehmen die leisen Aufnahmen, wo es welche gibt
+const ECHO = { beats: 0.75, across: 0.5 }; // punktierte Achtel, die übliche Echozeit am Bühnen-Keyboard
 const PAN = { riqJingle: 0.28, riqTek: 0.22, riqDum: 0.15, sagatOpen: -0.32, sagatClosed: -0.3, clap: 0.18, ka: -0.08, tek: 0.06 };
 const CHOKES = { sagatClosed: 'sagatOpen' }; // geschlossene Zimbel dämpft die offene
 // Für Klänge ohne eigenes Vibrato: Ney, Cello und Klarinette sind gerade gespielt, die Keyboards gerechnet. Es beginnt nach
@@ -16,6 +18,7 @@ const VIBRATO = {
   ney: { cents: 7, hz: 5.1, from: 0.3, full: 0.9 },
   cello: { cents: 8, hz: 5.3, from: 0.3, full: 0.9 },
   clarinet: { cents: 4, hz: 4.9, from: 0.3, full: 0.9 },
+  org: { cents: 19, hz: 5.8, from: 0.16, full: 0.4 },
   orgMijwiz: { cents: 14, hz: 6.3, from: 0.16, full: 0.42 },
   orgZamr: { cents: 20, hz: 6, from: 0.16, full: 0.42 },
   orgStreicher: { cents: 13, hz: 5.6, from: 0.2, full: 0.5 },
@@ -27,7 +30,7 @@ const jitter = (range) => (Math.random() * 2 - 1) * range;
 const ratio = (semitones) => 2 ** (semitones / 12);
 
 /** Alle Dateien, die ein Instrument, Schlag oder Clip braucht. */
-const filesOf = (def) => def.zones?.map((z) => z.file) ?? def.files ?? [def.file];
+const filesOf = (def) => def.zones?.map((z) => z.file) ?? (def.files ? [...def.files, ...def.soft ?? []] : [def.file]);
 
 /**
  * Lädt die Klänge zum Losspielen (Trommeln, Bass, erstes Keyboard) und meldet deren echten Anteil (0..1). Der Rest kommt im
@@ -160,6 +163,8 @@ export class Engine extends EventTarget {
   #bus;
   #tape; // Eingang für fertige Musik
   #send;
+  #echo;
+  #delays;
   #voices = new Set();
   #turn = new Map(); // Reihum-Zähler je Klang
   #takes = new Set(); // laufende Gesangsaufnahmen; zählen nicht zur Höchstzahl der Stimmen
@@ -175,7 +180,7 @@ export class Engine extends EventTarget {
     ceiling.connect(this.analyser);
     const half = node(ctx, 'Gain', { gain: 0.5 }, ceiling); // Kennlinie deckt -2..2 ab
     const limiter = node(ctx, 'DynamicsCompressor', { threshold: -2, knee: 2, ratio: 20, attack: 0.002, release: 0.12 }, half);
-    const trim = node(ctx, 'Gain', { gain: 0.7 }, limiter); // gleicht die automatische Anhebung der Kompressoren aus
+    const trim = node(ctx, 'Gain', { gain: 0.88 }, limiter); // gleicht die automatische Anhebung der Kompressoren aus; so viel Druck wie auf fertigen Aufnahmen
     this.#tape = trim; // fertige Musik ist schon abgemischt und braucht nur den Schutz vor Übersteuern
     const glue = node(ctx, 'DynamicsCompressor', { threshold: -12, knee: 12, ratio: 1.5, attack: 0.03, release: 0.18 }, trim);
     const air = node(ctx, 'BiquadFilter', { type: 'highshelf', frequency: 7500, gain: 1.2 }, glue);
@@ -184,6 +189,24 @@ export class Engine extends EventTarget {
 
     const room = node(ctx, 'Convolver', { buffer: createRoom(ctx) }, this.#bus);
     this.#send = node(ctx, 'BiquadFilter', { type: 'highpass', frequency: 190, Q: 0.5 }, room); // Bässe bleiben trocken und klar
+
+    // Echo der Keyboards: springt von links nach rechts, jede Wiederholung leiser und dumpfer
+    const [left, right] = [-0.7, 0.7].map((pan) => {
+      const delay = ctx.createDelay(1.5);
+      delay.connect(ctx.createStereoPanner ? node(ctx, 'StereoPanner', { pan }, this.#bus) : this.#bus);
+      return delay;
+    });
+    this.#delays = [left, right];
+    this.#echo = node(ctx, 'BiquadFilter', { type: 'highpass', frequency: 420, Q: 0.5 }, left);
+    left.connect(node(ctx, 'Gain', { gain: ECHO.across }, right));
+    right.connect(node(ctx, 'BiquadFilter', { type: 'lowpass', frequency: 3200, Q: 0.4 }, node(ctx, 'Gain', { gain: ECHO.across }, left)));
+    this.tempo = 100;
+  }
+
+  /** Schläge pro Minute; danach richtet sich das Echo. */
+  set tempo(bpm) {
+    const seconds = Math.min(1.5, (60 / bpm) * ECHO.beats);
+    for (const { delayTime } of this.#delays) delayTime.setValueAtTime(seconds, this.ctx.currentTime);
   }
 
   noteOn(inst, midi, when = this.ctx.currentTime, vel = 0.8, level = 1) {
@@ -235,8 +258,10 @@ export class Engine extends EventTarget {
     if (!def) return;
     when = Math.max(when, this.ctx.currentTime);
     if (CHOKES[id]) for (const v of this.#voices) if (v.inst === CHOKES[id] && v.start < when) v.fade(when, 0.04);
+    const soft = def.soft && vel < SOFT;
     this.#voice({
-      inst: id, file: this.#roundRobin(id, def.files), when, vel: vel * (1 + jitter(0.05)), pan: PAN[id],
+      inst: id, file: soft ? this.#roundRobin(`${id}:leise`, def.soft) : this.#roundRobin(id, def.files), when,
+      vel: (soft ? vel + 1 - SOFT : vel) * (1 + jitter(0.05)), pan: PAN[id],
       gain: def.gain * level, reverb: def.reverb, rate: ratio(jitter(0.03)),
     });
   }
@@ -368,7 +393,7 @@ export class Engine extends EventTarget {
     const detune = jitter(0.025);
     const legato = legatoFrom !== undefined;
     const voice = this.#voice({
-      inst, file: zone.file, loop: zone.loop, when, vel: vel * (1 + jitter(0.04)), gain: def.gain * level * NOTE_LEVEL, reverb: def.reverb,
+      inst, file: zone.file, loop: zone.loop, when, vel: vel * (1 + jitter(0.04)), gain: def.gain * level * NOTE_LEVEL, reverb: def.reverb, echo: def.echo,
       rate: ratio((legato ? legatoFrom : midi) - zone.midi + detune),
       attack: legato ? 0.07 : def.kind === 'pluck' ? 0.0015 : 0.012,
       skip: legato && zone.loop ? zone.loop[0] : 0, // legato: ohne neues Anblas- oder Bogengeräusch
@@ -385,7 +410,7 @@ export class Engine extends EventTarget {
     return voice;
   }
 
-  #voice({ inst, file, loop, when, vel, gain, reverb, rate, pan = 0, attack = 0.0015, skip = 0, vibrato }) {
+  #voice({ inst, file, loop, when, vel, gain, reverb, echo, rate, pan = 0, attack = 0.0015, skip = 0, vibrato }) {
     const { ctx } = this;
     const { buffer, onset } = this.sounds.get(file);
     this.#makeRoom(when);
@@ -397,8 +422,8 @@ export class Engine extends EventTarget {
       release.connect(out);
     }
     out.connect(this.#bus);
-    const send = node(ctx, 'Gain', { gain: reverb }, this.#send);
-    out.connect(send);
+    const sends = [node(ctx, 'Gain', { gain: reverb }, this.#send), ...(echo ? [node(ctx, 'Gain', { gain: echo }, this.#echo)] : [])];
+    for (const send of sends) out.connect(send);
 
     const env = node(ctx, 'Gain', { gain: 0 }, release);
     const level = gain * Math.max(0, vel) ** 1.5;
@@ -456,7 +481,7 @@ export class Engine extends EventTarget {
     };
     source.onended = () => {
       this.#voices.delete(voice);
-      [source, tone, env, release, out, send].forEach((n) => n.disconnect());
+      [source, tone, env, release, out, ...sends].forEach((n) => n.disconnect());
     };
     this.#voices.add(voice);
     return voice;
