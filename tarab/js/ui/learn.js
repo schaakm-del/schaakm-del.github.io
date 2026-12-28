@@ -101,7 +101,7 @@ export function initLearn(app) {
     try {
       if (/\.(midi?|kar)$/i.test(file.name)) add(pieceFromMidi(parseMidi(await file.arrayBuffer()), name));
       else {
-        const { samples, rate } = await readSound(app.ctx, file);
+        const { samples, rate } = await readSound(app, file);
         choose(name, samples, rate);
       }
     } catch (error) {

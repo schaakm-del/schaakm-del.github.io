@@ -35,7 +35,7 @@ const DRUMS = {
     name: 'Riq', ar: 'رق', depth: 24, side: '#a65f28',
     back: `<circle cx="200" cy="200" r="199" fill="#8a4a1c"/>`,
     zones: [
-      ['riqJingle', hoop(150, 197), '#c98d3a', 200, 376], ['riqTek', hoop(76, 146), '#f3e3c4', 200, 92],
+      ['riqJingle', hoop(140, 197), '#c98d3a', 200, 363], ['riqTek', hoop(76, 136), '#f3e3c4', 200, 94],
       ['riqDum', disc(72), '#fff6e2', 200, 200],
     ],
     front: jingles,
@@ -82,7 +82,7 @@ export function initDrums(app) {
       <svg class="body" viewBox="0 0 400 400" aria-hidden="true">${LIGHT}${body.map((d) => `<path d="${d}" fill="${side}"/><path d="${d}" fill="url(#drum-side)"/>`).join('')}</svg>
       <svg viewBox="0 0 400 400" role="group" aria-label="${name}">${back}${zones.map(([hit, d, fill]) => `<path class="zone" data-hit="${hit}" d="${d}" fill="${fill}" stroke="#2c130f33" stroke-width="2" role="button" tabindex="0" aria-label="${HITS[hit].name}"/>`).join('')}
       ${body.map((d) => `<path d="${d}" fill="url(#drum-light)" pointer-events="none"/>`).join('')}
-      ${zones.map(([hit, , , x, y]) => `<text x="${x}" y="${y}" font-size="30" fill="#241009">${HITS[hit].name}</text><text x="${x}" y="${y + 24}" font-size="21" fill="#8f1a26" lang="ar">${HITS[hit].ar}</text>`).join('')}${front}</svg></div>`;
+      ${zones.map(([hit, , , x, y]) => `<text x="${x}" y="${y}" font-size="30" fill="#241009">${HITS[hit].name}</text><text x="${x}" y="${y + 24}" font-size="21" fill="#4a0a11" lang="ar">${HITS[hit].ar}</text>`).join('')}${front}</svg></div>`;
     drum = root.firstElementChild;
   }
 

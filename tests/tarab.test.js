@@ -10,6 +10,7 @@ import { parseMidi } from '../tarab/js/midi.js';
 import { Beat } from '../tarab/js/beat.js';
 import { Studio, encodeWav } from '../tarab/js/studio.js';
 import { loadSounds } from '../tarab/js/engine.js';
+import { titleOf } from '../tarab/js/ui/sound-input.js';
 
 const maqam = (id) => MAQAMAT.find((m) => m.id === id);
 const rhythm = (id) => RHYTHMS.find((r) => r.id === id);
@@ -493,4 +494,17 @@ test('Startseite: lädt jedes Modul vor, damit ein Update keine alten Dateien mi
   const own = ['notfall.js', 'recorder-worklet.js']; // werden nicht als Modul der App importiert
   const files = readdirSync(new URL('js/', app), { recursive: true }).filter((f) => f.endsWith('.js') && !own.includes(f));
   assert.deepEqual(listed.sort(), files.sort());
+});
+
+test('Übung: eine andere Breite ändert Tasten, nie die Zahl oder Reihenfolge der Noten', () => {
+  for (const song of SONGS) { // darauf baut das Weiterspielen nach dem Drehen
+    const notes = fromSequence(song.notes, song.upbeat);
+    for (const whites of [8, 22]) assert.deepEqual(fit(notes, whites).notes.map((n) => n.beat), notes.map((n) => n.beat), song.id);
+  }
+});
+
+test('Eigene Datei: der Name wird zwischen zwei Wörtern gekürzt', () => {
+  assert.equal(titleOf({ name: 'Mein_Lied-aus-Bagdad_live_2024.wav' }, 16), 'Mein Lied aus');
+  assert.equal(titleOf({ name: 'Mein Lied.mp3' }, 9), 'Mein Lied');
+  assert.equal(titleOf({ name: `${'x'.repeat(40)}.mp3` }, 28), 'x'.repeat(28));
 });

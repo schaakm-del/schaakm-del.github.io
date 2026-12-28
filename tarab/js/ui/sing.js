@@ -8,6 +8,7 @@ import { $, chips } from './dom.js';
 const SETTINGS_KEY = 'tarab.stimme.v1';
 const MONITOR_GAIN = 4; // solange noch keine Aufnahme die Lautstärke verraten hat
 const TOO_LOUD = 0.97;
+const SINGING = 'Sing! Zum Beenden nochmal tippen.';
 const isSettings = (s) => Boolean(s) && isName(s.fx) && Boolean(VOICE_FX[s.fx]) && within(s.echo, 0, 1) && within(s.shift, -1, 1) && typeof s.headphones === 'boolean' && within(s.gain, 0, 99);
 const percent = (v) => `${Math.round(v * 100)} %`;
 
@@ -22,6 +23,7 @@ export function initSing(app) {
   let monitor = null; // Kanalzug zum Mithören
   let listening = false; // Mithören gewünscht; nie gespeichert, weil es ohne Kopfhörer pfeift
   let editing = null; // Spur, deren Klang gerade eingestellt wird
+  let warned = 0; // Zeitpunkt des letzten zu lauten Tons, solange die Warnung steht
 
   /* ---------- Anzeige ---------- */
   function say(text, problem = false) {
@@ -50,7 +52,14 @@ export function initSing(app) {
     const share = peak > 0 ? Math.min(1, Math.max(0, 1 + 20 * Math.log10(peak) / 54)) : 0;
     $('mic-level').style.transform = `scaleX(${share})`;
     $('mic-level').classList.toggle('loud', peak > TOO_LOUD);
-    if (peak > TOO_LOUD) say('Zu laut! Geh ein Stück weg vom Mikrofon.');
+    const now = performance.now();
+    if (peak > TOO_LOUD) {
+      if (!warned) say('Zu laut! Geh ein Stück weg vom Mikrofon.');
+      warned = now;
+    } else if (warned && now - warned > 2000) {
+      if (state === 'recording') say(SINGING);
+      warned = 0;
+    }
   }
   function option(id, on, note, enabled = true) {
     $(id).setAttribute('aria-pressed', on);
@@ -124,7 +133,8 @@ export function initSing(app) {
     session = { mic, origin: studio.origin, lost: false };
     updateMonitor();
     setState('recording');
-    say('Sing! Zum Beenden nochmal tippen.');
+    warned = 0;
+    say(SINGING);
   }
 
   async function finish() {
