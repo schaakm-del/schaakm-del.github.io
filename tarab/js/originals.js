@@ -1,5 +1,6 @@
 // Originale zu den dazugeholten Songs: Damit man das Lied beim Üben wiedererkennt, läuft die Aufnahme mit den Noten mit.
 // Sie liegt in IndexedDB auf diesem Gerät. Im Arbeitsspeicher ist immer nur der gerade geöffnete Song.
+import { toMono } from './own-boards.js';
 import { isOwnId, keepData } from './storage.js';
 import { stretch } from './stretch.js';
 import { measureTake } from './voice.js';
@@ -35,12 +36,24 @@ export class Originals {
     }
   }
 
+  /** Legt eine Aufnahme als MP3 ab, ohne sie zu entpacken. */
+  async addFile(id, mp3) {
+    await this.#store.put({ id, mp3 });
+    keepData();
+  }
+
+  /** Kennungen aller abgelegten Aufnahmen. */
+  ids() { return this.#store.ids(); }
+
   /** Die Aufnahme im Tempo speed, spielfertig. undefined, wenn sie fehlt oder nicht lesbar ist. */
   async get(id, speed, onProgress) {
     if (this.#open.id !== id) {
       try {
-        const { pcm, rate } = await this.#store.get(id);
-        this.#hold(id, toFloat(pcm), rate);
+        const { pcm, rate, mp3 } = await this.#store.get(id);
+        if (mp3) {
+          const sound = await this.#ctx.decodeAudioData(mp3);
+          this.#hold(id, toMono(sound), sound.sampleRate);
+        } else this.#hold(id, toFloat(pcm), rate);
       } catch (error) {
         console.warn('Original nicht lesbar:', error);
         return undefined;
@@ -55,6 +68,8 @@ export class Originals {
     }
     return buffers.get(speed);
   }
+
+  remove(ids) { return Promise.all(ids.map((id) => this.#store.delete(id))); }
 
   /** Löscht, was zu keinem Song mehr gehört. */
   async tidy(used) {

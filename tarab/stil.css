@@ -52,8 +52,8 @@ h2:focus { outline: 0; } /* bekommt den Fokus nur, damit Vorlesehilfen und Tasta
 /* ---------- Fotos und Filme ---------- */
 .photo { position: relative; overflow: hidden; }
 .photo img, .photo video { width: 100%; height: 100%; object-fit: cover; }
-.photo video { position: absolute; inset: 0; opacity: 0; transition: opacity .6s; }
-.photo video.on { opacity: 1; }
+.photo :is(video, .slide) { position: absolute; inset: 0; opacity: 0; transition: opacity .6s; }
+.photo :is(video, .slide).on { opacity: 1; }
 
 /* ---------- Start ---------- */
 #start { background: linear-gradient(#3b2b45, #6d3a3f 22%, #2c0f12 66%, #1c0a0c); padding-top: 0; }
@@ -221,6 +221,15 @@ h2:focus { outline: 0; } /* bekommt den Fokus nur, damit Vorlesehilfen und Tasta
 .songs ul { list-style: none; padding: 0; display: grid; gap: 8px; }
 .songs li { display: flex; align-items: stretch; background: #0003; border-radius: 6px; }
 .songs .big { cursor: pointer; }
+/* „Manuel Spezial“: ein Lied mit seinen Teilen */
+.songs .medley { display: block; padding: 12px; }
+.medley > div { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; }
+.medley > div :not(.link) { grid-column: 1; }
+.medley > div b { font: 400 23px/1.2 var(--display); color: var(--saffron); }
+.medley > div span { justify-self: start; font-size: 16px; }
+.medley > div small { font-size: 14px; }
+.medley .link { grid-area: 1 / 2 / span 2; }
+.medley ul { margin-top: 10px; }
 /* Der Spieler sitzt hinter den Tasten, die Noten fallen hinter ihm */
 #learn .stage { height: clamp(130px, 23dvh, 210px); margin: -4px -14px 0; isolation: isolate; }
 #learn .stage::after { content: ""; position: absolute; inset: auto 0 0; height: 36px; background:
