@@ -104,13 +104,19 @@ async function tidy(current) {
 
 /* ---------- Klänge, Bilder, Schriften ---------- */
 const isMedia = (url) => url.startsWith(HOME) && !/(?:\/|\.html|\.js|\.css|\.mp4)$/.test(url);
-const outdated = (response, stand) => !(Math.abs(Date.parse(response.headers.get('last-modified')) - stand.changed) <= SPREAD);
+// Cloudflare nennt keine Änderungszeit (changed ist dann 0). Dort bekommt jede Datei beim Speichern einen Vermerk, und
+// veraltet ist, was vor dem Stand geladen wurde.
+const LOADED = 'x-geladen';
+const outdated = ({ headers }, stand) => !(stand.changed
+  ? Math.abs(Date.parse(headers.get('last-modified')) - stand.changed) <= SPREAD
+  : Number(headers.get(LOADED)) >= stand.id);
 
 async function loadMedia(cache, url, stand) {
-  let response = await fetch(url);
-  if (outdated(response, stand)) response = await fetch(url, { cache: 'no-cache' }); // kam aus dem Zwischenspeicher des Browsers
+  let response = await fetch(url, { cache: stand.changed ? 'default' : 'no-cache' });
+  if (stand.changed && outdated(response, stand)) response = await fetch(url, { cache: 'no-cache' }); // kam aus dem Zwischenspeicher des Browsers
   if (!response.ok) throw new Error(`HTTP ${response.status}: ${url}`);
-  await cache.put(url, response.clone()).catch((error) => console.warn('Nicht gespeichert:', error));
+  const kept = stand.changed ? response.clone() : new Response(response.clone().body, { headers: [...response.headers, [LOADED, Date.now()]] });
+  await cache.put(url, kept).catch((error) => console.warn('Nicht gespeichert:', error));
   return response;
 }
 
@@ -177,7 +183,7 @@ addEventListener('install', (event) => {
 addEventListener('fetch', (event) => {
   const { request } = event;
   const [page] = request.url.split(/[?#]/);
-  if (request.method !== 'GET' || !page.startsWith(HOME) || page.endsWith('.mp4') || request.headers.has('range')) return;
+  if (request.method !== 'GET' || !page.startsWith(HOME) || page.startsWith(`${HOME}api/`) || page.endsWith('.mp4') || request.headers.has('range')) return;
   if (request.cache === 'reload' && !request.destination) return; // notfall.js will ausdrücklich das Netz
   if (request.mode !== 'navigate') event.respondWith(serve(event).catch(() => fetch(request)));
   else if (page === HOME || page === `${HOME}index.html`) event.respondWith(openApp(event));

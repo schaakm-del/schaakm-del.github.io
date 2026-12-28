@@ -2,6 +2,7 @@
 import { SONGS } from '../songs.js';
 import { fromSequence, isPiece, isResult, pieceFromMidi, pieceFromTrack } from '../lesson.js';
 import { parseMidi } from '../midi.js';
+import { getSong, isOnline, listSongs, log, publish, withdraw } from '../online.js';
 import { loadJson, saveJson } from '../storage.js';
 import { $, escape } from './dom.js';
 import { initPractice } from './practice.js';
@@ -13,6 +14,7 @@ const IMPORTS_KEY = 'tarab.lieder.v1'; // dazugeholte Songs als Übungsstücke
 const LONGEST_SONG = 240; // Sekunden, in denen die Melodie gesucht wird, auch am Mikrofon
 const NAME_LENGTH = 28;
 const SEARCH = 3; // Stand der Notensuche: Songs mit älteren Noten bekommen beim Öffnen neue angeboten
+const NEWS = 5000; // Millisekunden, nach denen die Liste für alle nach neuen Songs fragt
 const LEVELS = ['', 'leicht', 'mittel', 'schwer'];
 
 const BUILT_IN = SONGS.map((song) => ({ ...song, parts: [{ name: song.name, notes: fromSequence(song.notes, song.upbeat) }], part: 0 }));
@@ -28,9 +30,12 @@ export function initLearn(app) {
   let imports = loadJson(IMPORTS_KEY, [], Array.isArray).filter(isPiece)
     .map((piece) => ({ ...piece, rhythm: null })); // früher bekamen MIDI-Songs einen Beat, der nicht zu ihnen gehört
   let recordings = [];
+  let shared = []; // Songs von allen: { id, title, name }
+  let news;
   app.originals.tidy(new Set(imports.filter((p) => p.original).map((p) => p.id)));
 
   const practice = initPractice(app, (piece, result) => {
+    log(`Übung fertig: ${piece.name}, ${result.stars} von 3 Sternen, ${Math.round(result.share * 100)} %`);
     const best = results[piece.id];
     if (best && best.share >= result.share) return false;
     results[piece.id] = result;
@@ -53,7 +58,7 @@ export function initLearn(app) {
   const row = (piece) => {
     const stars = results[piece.id]?.stars ?? 0;
     const about = [LEVELS[piece.level], piece.info].filter(Boolean).join(', ');
-    return `<li><button class="song" data-id="${escape(piece.id)}"><b>${escape(piece.name)}</b>${piece.ar ? `<span lang="ar" dir="rtl">${escape(piece.ar)}</span>` : ''}${about ? `<small>${escape(about)}</small>` : ''}<i class="stars" aria-label="${stars} von 3 Sternen">${[0, 1, 2].map((i) => `<i${i < stars ? ' class="on"' : ''}></i>`).join('')}</i>${melody(piece)}</button>${piece.imported ? `<button class="link" data-remove="${escape(piece.id)}" aria-label="${escape(piece.name)} löschen">Löschen</button>` : ''}</li>`;
+    return `<li><button class="song" data-id="${escape(piece.id)}"><b>${escape(piece.name)}</b>${piece.ar ? `<span lang="ar" dir="rtl">${escape(piece.ar)}</span>` : ''}${about ? `<small>${escape(about)}</small>` : ''}<i class="stars" aria-label="${stars} von 3 Sternen">${[0, 1, 2].map((i) => `<i${i < stars ? ' class="on"' : ''}></i>`).join('')}</i>${piece.parts ? melody(piece) : ''}</button>${piece.imported ? `<button class="link" data-remove="${escape(piece.id)}" aria-label="${escape(piece.name)} löschen">Löschen</button>` : ''}</li>`;
   };
 
   function render() {
@@ -62,9 +67,57 @@ export function initLearn(app) {
     $('import-list').innerHTML = imports.map(row).join('');
     $('own-list').innerHTML = recordings.map(row).join('');
     $('own-hint').hidden = recordings.length > 0;
+    renderShared();
+  }
+
+  /* ---------- Songs für alle ---------- */
+  function renderShared() {
+    $('shared').hidden = !isOnline();
+    if (isOnline()) $('song-privacy').textContent = 'Titel, Noten und dein Name erscheinen sofort bei allen, die Aufnahme bleibt auf deinem Handy.';
+    const mine = new Set(imports.map((piece) => piece.shared?.id));
+    const others = shared.filter(({ id }) => !mine.has(id));
+    $('shared-hint').hidden = others.length > 0;
+    $('shared-list').innerHTML = others.map(({ id, title, name }) => row({ id: `alle-${id}`, name: title, info: name && `von ${name}` })).join('');
+  }
+
+  /** Neue Songs zeigen und eigene nachreichen, die ohne Netz liegen geblieben sind. */
+  async function refreshShared() {
+    if (!isOnline() || document.hidden) return;
+    await Promise.all(imports.filter((piece) => piece.shared === false).map(share));
+    try {
+      shared = await listSongs();
+      renderShared();
+    } catch (error) {
+      console.warn('Songs von allen nicht geladen:', error); // die alte Liste bleibt stehen
+    }
+  }
+
+  async function share(piece) {
+    piece.shared = undefined; // unterwegs, damit er nicht doppelt losgeht
+    try {
+      piece.shared = await publish(piece);
+    } catch (error) {
+      console.warn('Song nicht für alle gespeichert:', error);
+      if (error.status === 413) app.toast('Der Song ist zu groß, um ihn allen zu zeigen.');
+      else piece.shared = false;
+    }
+    saveJson(IMPORTS_KEY, imports);
+  }
+
+  async function openShared(id) {
+    try {
+      const piece = await getSong(id);
+      if (!isPiece(piece)) throw new Error('Song beschädigt');
+      open(piece);
+    } catch (error) {
+      console.warn('Song nicht geladen:', error);
+      app.toast(error.status === 404 ? 'Diesen Song gibt es nicht mehr.' : 'Der Song ist nicht angekommen. Versuch es nochmal.');
+      refreshShared();
+    }
   }
 
   function open(piece) {
+    log(`Übt: ${piece.name}`);
     practice.open(piece);
     location.hash = 'lesson';
   }
@@ -84,8 +137,12 @@ export function initLearn(app) {
 
   $('learn').addEventListener('click', (e) => {
     const { id, remove } = e.target.closest('button')?.dataset ?? {};
-    if (id) renew([...BUILT_IN, ...imports, ...recordings].find((p) => p.id === id));
-    if (!remove || !confirm('Diesen Song löschen?')) return;
+    if (id?.startsWith('alle-')) openShared(id.slice(5));
+    else if (id) renew([...BUILT_IN, ...imports, ...recordings].find((p) => p.id === id));
+    if (!remove) return;
+    const gone = imports.find((p) => p.id === remove);
+    if (!confirm(gone.shared ? 'Diesen Song löschen? Er verschwindet dann auch bei allen anderen.' : 'Diesen Song löschen?')) return;
+    if (gone.shared) withdraw(gone.shared).catch(() => app.toast('Kein Netz: Bei den anderen bleibt der Song stehen.'));
     imports = imports.filter((p) => p.id !== remove);
     saveJson(IMPORTS_KEY, imports);
     app.originals.tidy(new Set(imports.map((p) => p.id)));
@@ -96,8 +153,10 @@ export function initLearn(app) {
   async function add(piece, sound) {
     const id = `import-${Date.now()}`;
     const kept = !sound || await app.originals.add(id, sound.samples, sound.rate);
-    imports = [{ ...piece, id, imported: true, original: Boolean(sound) || undefined }, ...imports];
+    imports = [{ ...piece, id, imported: true, original: Boolean(sound) || undefined, shared: isOnline() ? false : undefined }, ...imports];
     if (!saveJson(IMPORTS_KEY, imports) || !kept) app.toast('Der Speicher ist voll. Der Song bleibt nur bis zum Schließen.');
+    log(`Song hochgeladen: ${piece.name}`);
+    if (isOnline()) share(imports[0]);
     open(imports[0]);
   }
 
@@ -146,5 +205,19 @@ export function initLearn(app) {
   });
 
   showTake();
-  return { learn: { show: render, hide: take.cancel, busy: take.running }, lesson: practice };
+  return {
+    learn: {
+      show() {
+        render();
+        refreshShared();
+        news = setInterval(refreshShared, NEWS);
+      },
+      hide() {
+        clearInterval(news);
+        take.cancel();
+      },
+      busy: take.running,
+    },
+    lesson: practice,
+  };
 }

@@ -74,6 +74,8 @@ h2:focus { outline: 0; } /* bekommt den Fokus nur, damit Vorlesehilfen und Tasta
 .steam path:nth-child(3) { animation-delay: -1.7s; }
 @keyframes steam { 0% { transform: translateY(6px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
 #load-text { min-height: 1.4em; }
+#notice { display: grid; gap: 4px; width: min(100%, 320px); font-size: 14px; }
+#notice small { font-size: 12px; line-height: 1.3; }
 #go { width: min(100%, 320px); min-height: 60px; font-size: 30px; transition: opacity .3s, background-color .3s; }
 #go:disabled { opacity: .35; }
 .ready #go { animation: pulse 1.1s ease-in-out infinite; }
@@ -440,7 +442,7 @@ input[type=range] { flex: 1; height: 44px; accent-color: var(--saffron); touch-a
 .nudge { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
 .nudge button { min-height: 44px; border-radius: 6px; background: #fff2; font-size: 14px; }
 #cut-form, #tube-form { display: grid; gap: 6px; font-size: 14px; }
-#cut-name, #tube-link { min-width: 0; min-height: 48px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--cloth); color: var(--ink); font-size: 17px; -webkit-user-select: text; user-select: text; }
+#cut-name, #tube-link, #who { min-width: 0; min-height: 48px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--cloth); color: var(--ink); font-size: 17px; -webkit-user-select: text; user-select: text; }
 .cut-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .cut-actions .big { padding-inline: 8px; }
 #tube iframe { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 44dvh; border: 0; }
@@ -606,4 +608,15 @@ dialog #toast { position: fixed; margin: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Startseite mit Name und Hinweis: Auf niedrigen Bildschirmen geben Foto und Teeglas Platz ab */
+@media (orientation: portrait) {
+  #start.asks .photo { height: clamp(150px, 100dvh - 500px, min(52dvh, 500px)); }
+  .asks .photo :is(img, video) { object-position: 50% 12%; }
+}
+@media (max-height: 620px) and (orientation: portrait) { .asks .glass { height: 60px; } }
+@media (max-height: 480px) and (orientation: landscape) {
+  .asks .glass { height: 44px; }
+  .asks h1 { font-size: 44px; }
 }

@@ -1,0 +1,12 @@
+{
+  "name": "tarab",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" },
+  "cloudflare": {
+    "bindings": {
+      "LOG_PASSWORD": { "description": "Passwort für die LOG-Seite. Trag hier dein eigenes ein." },
+      "DB": { "description": "Speicher für Songs und LOG. Einfach so lassen." }
+    }
+  }
+}

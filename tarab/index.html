@@ -27,6 +27,7 @@
 <link rel="modulepreload" href="js/timbre.js">
 <link rel="modulepreload" href="js/midi.js">
 <link rel="modulepreload" href="js/offline.js">
+<link rel="modulepreload" href="js/online.js">
 <link rel="modulepreload" href="js/originals.js">
 <link rel="modulepreload" href="js/own-boards.js">
 <link rel="modulepreload" href="js/recorder.js">
@@ -82,6 +83,7 @@
         <path d="M12 145 H108" stroke="#f3b24a" stroke-width="6" stroke-linecap="round"/>
       </svg>
       <p id="load-text" role="status" aria-live="polite">Tee wird aufgesetzt …</p>
+      <div id="notice" hidden><label for="who">Dein Name (freiwillig)</label><input id="who" maxlength="30" autocomplete="nickname" enterkeyhint="done"><small>Die App schreibt für den Betreiber mit: Uhrzeit, IP-Adresse, Gerät, Name und was du antippst. Nach 30 Tagen wird es gelöscht.</small></div>
       <button id="go" class="big" disabled>Yalla, los! <span lang="ar">يلا</span></button>
     </div>
   </section>
@@ -126,9 +128,10 @@
     <div class="songs">
       <div class="stage"><i class="fall" aria-hidden="true"></i><i class="lights" aria-hidden="true"></i><img class="puppet" src="bilder/lachend.webp" alt=""></div>
       <h3>Dein Lieblingssong</h3>
-      <p>Öffne einen Song (MP3, M4A, WAV, MIDI) oder ein Video von deinem Handy, die App zieht den Ton heraus. Oder nimm einen YouTube-Link oder spiel ihn auf einem anderen Gerät ab. Daraus werden fallende Noten. Dein Song bleibt auf deinem Handy.</p>
+      <p>Öffne einen Song (MP3, M4A, WAV, MIDI) oder ein Video von deinem Handy, die App zieht den Ton heraus. Oder nimm einen YouTube-Link oder spiel ihn auf einem anderen Gerät ab. Daraus werden fallende Noten. <span id="song-privacy">Dein Song bleibt auf deinem Handy.</span></p>
       <div class="song-ways"><label class="big file">Song öffnen<input id="song-file" type="file" accept="audio/*,video/*,.mp3,.m4a,.wav,.ogg,.mp4,.mov,.mid,.midi,.kar"></label><button id="song-tube" class="big">YouTube-Link</button><button id="song-hear" class="big quiet" aria-pressed="false"></button></div>
       <ul id="import-list"></ul>
+      <div id="shared" hidden><h3>Von allen</h3><p id="shared-hint">Noch hat niemand einen Song geöffnet. Mach den Anfang!</p><ul id="shared-list"></ul></div>
       <h3>Volkslieder</h3>
       <ul id="song-list"></ul>
       <h3>Deine Aufnahmen</h3>

@@ -7,6 +7,7 @@ import { RHYTHMS } from './theory.js';
 import { CREDITS } from './samples.js';
 import { NET } from './melody.js';
 import { keepOffline } from './offline.js';
+import { connect, log, myName, setMyName, startLog } from './online.js';
 import { $ } from './ui/dom.js';
 import { calm, danceSteps, pose, still, tilt } from './ui/motion.js';
 import { initInstruments } from './ui/instruments.js';
@@ -106,6 +107,7 @@ function swap(id) {
   screen = id;
   app.pages[id]?.show?.();
   const title = $(id).querySelector('h2');
+  if (id !== 'lesson') log(`Öffnet: ${id === 'menu' ? 'Menü' : title.firstChild.textContent.trim()}`); // die Übung meldet ihren Song selbst
   title.tabIndex = -1;
   title.focus({ preventScroll: true }); // Vorlesehilfen und Tastatur machen auf der neuen Seite weiter
   runStage();
@@ -300,6 +302,8 @@ document.addEventListener('visibilitychange', catchUp);
 
 function start() {
   started = true;
+  setMyName($('who').value);
+  if (!$('notice').hidden) startLog('.touch, #rug-grid'); // nur wer den Hinweis gesehen hat, steht im LOG
   wake();
   if (!location.hash) history.replaceState(null, '', '#menu');
   markEntry();
@@ -316,6 +320,12 @@ function showProgress(share) {
 }
 
 async function boot() {
+  $('who').value = myName();
+  $('who').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+  connect().then((online) => {
+    $('notice').hidden = !online || started;
+    $('start').classList.toggle('asks', !$('notice').hidden); // macht Platz für den Hinweis
+  });
   let sounds;
   try {
     sounds = await loadSounds(ctx, showProgress);

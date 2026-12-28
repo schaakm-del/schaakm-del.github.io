@@ -55,7 +55,8 @@ function createWorker(caches, server) {
       const found = await server.files?.[url.slice(HOME.length)];
       if (!server.files) throw new TypeError('kein Netz');
       if (!found) return new Response('', { status: 404 });
-      return new Response(found.text, { headers: { server: 'GitHub.com', 'last-modified': new Date(found.changed).toUTCString(), 'content-type': 'text/plain' } });
+      const github = { server: 'GitHub.com', 'last-modified': new Date(found.changed).toUTCString() };
+      return new Response(found.text, { headers: { ...(!server.timeless && github), 'content-type': 'text/plain' } });
     },
   });
   const send = async (type, event) => {
@@ -88,7 +89,7 @@ function createWorker(caches, server) {
 const all = (v) => [v, v, v, v];
 
 test('Worker: ein Stand enthält jede Skript- und Stildatei der App', async () => {
-  const names = readdirSync(APP, { recursive: true }).map((name) => name.replaceAll('\\', '/')).filter((name) => /\.(js|css)$/.test(name) && name !== 'sw.js');
+  const names = readdirSync(APP, { recursive: true }).map((name) => name.replaceAll('\\', '/')).filter((name) => /\.(js|css)$/.test(name) && name !== 'sw.js' && !name.startsWith('log/')); // log/ ist eine eigene Seite und braucht immer Netz
   const files = Object.fromEntries(names.map((name) => [name, { text: readFileSync(new URL(name, APP), 'utf8'), changed: 0 }]));
   files[''] = { text: readFileSync(new URL('index.html', APP), 'utf8'), changed: 0 };
   const caches = createCaches();
@@ -183,6 +184,31 @@ test('Worker: Klänge sofort aus dem Speicher, nach neuer samples.js zuerst fris
   assert.equal((await sound('d'))[0], '2');
   server.files = site(3);
   assert.deepEqual(await sound('e'), ['3', true]);
+});
+
+test('Worker: auf Servern ohne Änderungszeit kommen Klänge aus dem Speicher und werden nach einem Update einmal erneuert', async () => {
+  const server = { files: site(1), timeless: true };
+  const worker = createWorker(createCaches(), server);
+  await worker.install();
+  await worker.versions('a');
+  const fetched = () => worker.asked.filter((url) => url === 'klang/dum.mp3').length;
+  assert.equal(await worker.get('a', 'klang/dum.mp3'), '//1');
+  assert.equal(await worker.get('a', 'klang/dum.mp3'), '//1');
+  assert.equal(fetched(), 1);
+  await new Promise((done) => { setTimeout(done, 5); });
+  server.files = site(2, 1); // neue Fassung, samples.js unverändert
+  await worker.versions('b');
+  assert.equal(await worker.get('b', 'klang/dum.mp3'), '//1'); // sofort der alte, der neue kommt im Hintergrund
+  await new Promise((done) => { setTimeout(done, 5); });
+  assert.equal(await worker.get('b', 'klang/dum.mp3'), '//2');
+  assert.equal(fetched(), 2);
+});
+
+test('Worker: Anfragen an den Server der App gehen immer ins Netz', async () => {
+  const worker = createWorker(createCaches(), { files: site(1) });
+  await worker.install();
+  await worker.versions('a');
+  assert.equal(await worker.get('a', 'api/songs'), undefined);
 });
 
 test('Worker: Filme, Teilstücke und das Nachladen aus notfall.js gehen am Worker vorbei', async () => {
