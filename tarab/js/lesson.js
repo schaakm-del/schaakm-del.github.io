@@ -66,7 +66,8 @@ export function pieceFromMidi({ bpm, quarters, tracks }, name) {
 const isNote = (n) => Boolean(n) && [n.beat, n.beats].every(Number.isFinite) && n.beats > 0 && within(n.midi, 0, 127);
 const isPart = (part) => typeof part?.name === 'string' && Array.isArray(part.notes) && part.notes.length > 0 && part.notes.every(isNote);
 export const isPiece = (p) => Boolean(p) && typeof p.id === 'string' && typeof p.name === 'string' && isName(p.inst) && Boolean(INSTRUMENTS[p.inst])
-  && within(p.bpm, 1, 999) && Array.isArray(p.parts) && p.parts.every(isPart) && Number.isInteger(p.part) && Boolean(p.parts[p.part]);
+  && within(p.bpm, 1, 999) && Array.isArray(p.parts) && p.parts.every(isPart) && Number.isInteger(p.part) && Boolean(p.parts[p.part])
+  && (p.original === undefined || p.original === true) && (p.tune === undefined || within(p.tune, -1, 1));
 export const isResult = (r) => within(r?.stars, 0, 3) && within(r?.share, 0, 1);
 
 /** Tastenbereich für ein Lied. Passt er nicht auf den Bildschirm, rücken einzelne Töne um Oktaven herein. */

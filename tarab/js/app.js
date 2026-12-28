@@ -1,6 +1,7 @@
 // Einstieg: laden, starten, Seiten wechseln, Beat- und Aufnahmeleiste, Bühne.
 import { loadSounds, Engine } from './engine.js';
 import { Beat } from './beat.js';
+import { Originals } from './originals.js';
 import { Studio } from './studio.js';
 import { RHYTHMS } from './theory.js';
 import { CREDITS } from './samples.js';
@@ -323,7 +324,7 @@ async function boot() {
   engine.addEventListener('missing', ({ detail }) => toast(`${detail} lädt noch, gleich geht’s.`));
   const beat = new Beat(engine);
   app = {
-    ctx, engine, beat, studio: new Studio(engine, beat), pages: {}, toast, clock,
+    ctx, engine, beat, studio: new Studio(engine, beat), originals: new Originals(ctx), pages: {}, toast, clock,
     // Eine Tonleiter für alles: Keyboard, Läufe und den Bass im Beat
     get maqam() { return beat.maqam; },
     set maqam(maqam) { beat.maqam = maqam; },

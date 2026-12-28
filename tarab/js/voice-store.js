@@ -2,7 +2,8 @@
 import { isOwnId } from './storage.js';
 
 const DB = 'tarab';
-const STORES = ['stimmen', 'klaenge']; // Gesang im Song, eigene Klänge fürs Soundboard
+const STORES = ['stimmen', 'klaenge', 'lieder']; // Gesang im Song, eigene Klänge fürs Soundboard, Originale zum Üben
+const EDITION = 2; // erhöhen, wenn STORES wächst
 const OPEN_TIMEOUT = 5000; // manche iPhone-Versionen lassen das Öffnen hängen
 
 // Schleifen statt TypedArray.from mit Funktion: bei drei Minuten Gesang am Handy Zehntelsekunden statt Sekunden Stillstand
@@ -67,9 +68,12 @@ export class VoiceStore {
 
   #open() {
     this.#opening ??= new Promise((resolve, reject) => {
-      const request = indexedDB.open(DB, 1);
+      const request = indexedDB.open(DB, EDITION);
       setTimeout(() => reject(new Error('Speicher antwortet nicht')), OPEN_TIMEOUT);
-      request.onupgradeneeded = () => STORES.forEach((name) => request.result.createObjectStore(name));
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        for (const name of STORES) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
+      };
       request.onerror = () => reject(request.error);
       request.onsuccess = () => {
         const db = request.result;

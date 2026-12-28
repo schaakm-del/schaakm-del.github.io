@@ -215,6 +215,7 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; }
 #lesson { padding-bottom: var(--safe-b); }
 #lesson h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 #lesson .switch button { padding: 0 12px; font-size: 15px; }
+#lesson-sound { align-self: center; min-height: 36px; }
 #lesson-speed { padding: 0 12px; font-size: 14px; background: #0003; border-radius: 6px; white-space: nowrap; }
 .lane-box { flex: 1; min-height: 0; margin: 0 6px -8px; position: relative; isolation: isolate; overflow: hidden; background: #0003; }
 #lane { position: absolute; bottom: 0; left: 50%; translate: -50% 0; transform-origin: 50% 100%; background: #0003; }
