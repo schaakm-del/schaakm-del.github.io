@@ -155,6 +155,7 @@ export const RHYTHMS = [
       tabl: '..x.....x.......',
       kick: '..x.....x.......',
       snare: 'x.....x.....x...',
+      hihat: 'x.oox.oox.oox.oo',
       clap: '....x.......x...',
       bass: 'x.x...o.x...o...',
     },
