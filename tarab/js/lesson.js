@@ -8,6 +8,7 @@ import { guessMelody } from './midi.js';
 
 export const WINDOW = 0.2; // Sekunden, die ein Ton im Takt daneben liegen darf
 const MIN_WHITES = 8; // mindestens eine Oktave zeigen
+const LAST = 100000; // Schläge: weit hinter dem Ende des längsten Songs; das Zeichnen zählt sie einzeln ab
 const CHORD = 0.06; // Schläge: was dichter zusammen liegt, gilt als gleichzeitig
 
 /** [[Tonhöhe oder null, Länge], …] -> [{ beat, midi, beats }] */
@@ -51,7 +52,7 @@ export function pieceFromTrack({ id, name, inst, events, grid }) {
 
 /** Eine gelesene MIDI-Datei als Übungsstück, beginnend mit dem Takt der ersten Note. */
 export function pieceFromMidi({ bpm, quarters, tracks }, name) {
-  const lines = tracks.map((t) => ({ name: t.name, notes: melody(t.notes) })).filter((t) => enough(t.notes));
+  const lines = tracks.map((t) => ({ name: t.name, notes: melody(t.notes.filter((n) => n.beat + n.beats < LAST)) })).filter((t) => enough(t.notes));
   if (!lines.length) throw new Error('In der Datei ist keine Melodie zum Üben.');
   const parts = lines.map((line, i) => {
     const skip = Math.floor(line.notes[0].beat / quarters) * quarters;
@@ -63,10 +64,11 @@ export function pieceFromMidi({ bpm, quarters, tracks }, name) {
 }
 
 /* Gespeicherte Lieder und Ergebnisse prüfen */
-const isNote = (n) => Boolean(n) && [n.beat, n.beats].every(Number.isFinite) && n.beats > 0 && within(n.midi, 0, 127);
+const isNote = (n) => Boolean(n) && within(n.beat, -LAST, LAST) && within(n.beats, 0, LAST) && n.beats > 0 && within(n.midi, 0, 127);
 const isPart = (part) => typeof part?.name === 'string' && Array.isArray(part.notes) && part.notes.length > 0 && part.notes.every(isNote);
 export const isPiece = (p) => Boolean(p) && typeof p.id === 'string' && typeof p.name === 'string' && isName(p.inst) && Boolean(INSTRUMENTS[p.inst])
-  && within(p.bpm, 1, 999) && Array.isArray(p.parts) && p.parts.every(isPart) && Number.isInteger(p.part) && Boolean(p.parts[p.part]);
+  && within(p.bpm, 1, 999) && Array.isArray(p.parts) && p.parts.every(isPart) && Number.isInteger(p.part) && Boolean(p.parts[p.part])
+  && (p.original === undefined || p.original === true) && (p.tune === undefined || within(p.tune, -1, 1));
 export const isResult = (r) => within(r?.stars, 0, 3) && within(r?.share, 0, 1);
 
 /** Tastenbereich für ein Lied. Passt er nicht auf den Bildschirm, rücken einzelne Töne um Oktaven herein. */
@@ -117,6 +119,8 @@ export class Lesson {
     this.start = start;
     this.position = start;
     this.wrong = 0;
+    this.streak = 0; // richtige Töne in Folge
+    this.longest = 0;
     this.end = Math.max(...notes.map((n) => n.beat + n.beats));
   }
 
@@ -146,7 +150,9 @@ export class Lesson {
     if (this.mode !== 'tempo') return;
     for (const note of this.notes) {
       if (note.beat + WINDOW * this.rate >= this.position) break;
-      if (note.state === 'open') note.state = 'missed';
+      if (note.state !== 'open') continue;
+      note.state = 'missed';
+      this.streak = 0;
     }
   }
 
@@ -165,9 +171,11 @@ export class Lesson {
     }
     if (!note) {
       if (this.next) this.wrong += 1;
+      this.streak = 0;
       return undefined;
     }
     note.state = 'hit';
+    this.longest = Math.max(this.longest, ++this.streak);
     if (this.mode === 'wait') this.position = Math.max(this.position, note.beat); // wer schneller ist, muss nicht warten
     return note;
   }

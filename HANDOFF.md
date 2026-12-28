@@ -6,10 +6,13 @@
 
 **Entscheidungen Tarab**
 - Statische Seite, ES-Module, kein Build, keine Abhängigkeiten. CSP in `index.html`: nur eigene Skripte, keine fremden Adressen
-- Klänge sind echte Aufnahmen (CC0, CC BY, Nachweis in `samples.js`); Bühnen-Keyboards, Bass und Kick eigene Synthese. Für Mijwiz, Arghul und Shabbaba fand sich nichts frei Lizenziertes, Rababa stammt aus einer Ribab-, Buzuq aus Bouzouki-Aufnahmen
+- Klänge sind echte Aufnahmen (CC0, CC BY, Nachweis in `samples.js`); Bühnen-Keyboards, Bass und Drumcomputer (Kick, Snare, Hi-Hat, Rassel) eigene Synthese. Für Mijwiz, Arghul und Shabbaba fand sich nichts frei Lizenziertes, Rababa stammt aus einer Ribab-, Buzuq aus Bouzouki-Aufnahmen
 - Keine Melodien, Texte oder Ausschnitte der Vorbild-Songs: geschützt. Lernen geht mit gemeinfreien Liedern (Quelle in `songs.js`) und Songs, die der Nutzer selbst öffnet oder vorspielt
 - Stimme und eigene Klänge bleiben auf dem Gerät: IndexedDB `tarab`, Namen in `localStorage`
 - Gespeichertes und Links gelten als fremde Eingabe: streng geprüft (`storage.js`, `isTrack`, `isPiece`, `isVoiceEvent`), Beschädigtes fällt einzeln weg; neue Felder dort aufnehmen. Neues Link-Format heißt neue `VERSION` in `share.js`
+- Geholte Songs: Die Aufnahme bleibt auf dem Gerät und läuft mit den Noten mit (`originals.js`), langsamer in gleicher Tonhöhe (`stretch.js`). `tune` im Stück stimmt das Keyboard auf sie ein
+- Safari malt `preserve-3d` neben `will-change` an der falschen Stelle, obwohl die Maße stimmen: nur ein Foto des Fensters zeigt es
+- Party-Stil: Übergänge je Rhythmus (`fills` in `theory.js`), Aufbau ganzer Lieder in `templates.js`, Echo der Keyboards im Tempo (`engine.tempo`). Vorbild sind Tempo, Klang und Aufbau der Lieder des Nutzers, die Melodien sind eigene
 - Aufnahme speichert Ereignisse statt Audio, der Export rechnet mit derselben Engine eine WAV
 - Laden: Trommeln, Bass und Party-Keyboard zuerst, der Rest im Hintergrund, Gebrauchtes vorgezogen (`engine.prefer`)
 - Jedes neue Modul gehört in die `modulepreload`-Liste (Test prüft das): `notfall.js` und `sw.js` arbeiten damit
@@ -22,9 +25,9 @@
 **Geschenkspiel:** Auslosung per `crypto.getRandomValues`, Geschenk steht vor dem Klick nirgends im Seiteninhalt, Ergebnis je Gerät in `localStorage`
 
 **Dateien** (`tarab/js/`)
-- `app.js` Laden, Seitenwechsel, Leiste; `ui/` die Seiten, `ui/busy.js` Wartefenster, `ui/instruments.js` Instrumentenauswahl
+- `app.js` Laden, Seitenwechsel, Leiste; `ui/` die Seiten, `ui/practice.js` Übung, `ui/songmap.js` ihre Songleiste, `ui/busy.js` Wartefenster, `ui/instruments.js` Instrumentenauswahl
 - `engine.js` Klang, `samples.js` Aufnahmen, `beat.js` Beat, `theory.js` Tonleitern und Rhythmen, `held.js` Triller und Beugen, `studio.js` Spuren und Export
-- `lesson.js` Lernlogik, `melody.js` Noten aus Ton, `midi.js`, `songs.js`, `templates.js`, `share.js`
+- `lesson.js` Lernlogik, `melody.js` Noten aus Ton, `originals.js` und `stretch.js` mitlaufende Aufnahme, `midi.js`, `songs.js`, `templates.js`, `share.js`
 - `recorder.js` Mikrofon, `voice.js` Effekte, `voice-store.js` Ablage, `own-boards.js`, `offline.js`
 - `tests/`: ein Test je Bereich
 

@@ -37,26 +37,28 @@ const toMidi = (hz) => 69 + 12 * Math.log2(hz / 440);
 const toHz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 
 /**
- * Ergebnis: [{ t, midi, dur }] in Sekunden, midi in Vierteltönen; leer, wenn nichts Melodisches zu hören ist.
+ * Ergebnis: notes = [{ t, midi, dur }] in Sekunden, midi in Vierteltönen; leer, wenn nichts Melodisches zu hören ist.
+ * tune = Halbtöne, um die die Aufnahme höher klingt als notiert.
  * onProgress meldet den Anteil (0..1); zwischendurch bekommt die Oberfläche Zeit zum Zeichnen.
  */
 export async function findMelody(samples, rate, onProgress = () => {}) {
   await breathe();
   const sound = resample(samples, rate);
   const strength = await listen(sound, (share) => onProgress(share * 0.95));
-  if (!strength) return [];
+  if (!strength) return NOTHING;
   const offset = tuning(strength);
   // Erst grob folgen, dann in der gefundenen Lage: Das hält einzelne Ausflüge in Obertöne und Begleitung fern
   const heard = follow(strength, offset).filter((state) => state >= 0).sort();
-  if (!heard.length) return [];
+  if (!heard.length) return NOTHING;
   await breathe();
   const path = follow(strength, offset, heard[heard.length >> 1]);
   await breathe();
-  const notes = inScale(strokes(sound, segments(path), offset));
+  const { notes, tune } = onPlainKeys(inScale(strokes(sound, segments(path), offset)), offset);
   onProgress(1);
-  return notes.map(({ t, midi, dur }) => ({ t: round(t), midi, dur: round(dur) }));
+  return { notes: notes.map(({ t, midi, dur }) => ({ t: round(t), midi, dur: round(dur) })), tune: round(tune) };
 }
 
+const NOTHING = { notes: [], tune: 0 };
 const round = (n) => Math.round(n * 1000) / 1000;
 const breathe = () => new Promise((resolve) => { setTimeout(resolve); });
 
@@ -293,4 +295,12 @@ function inScale(notes) {
     const near = [quarters - 1, quarters + 1].filter(fits).sort((a, b) => weight[b % 24] - weight[a % 24])[0];
     return near === undefined ? note : { ...note, midi: near / 2 };
   });
+}
+
+/** Liegt fast alles auf Vierteltönen, ist die Aufnahme anders gestimmt: Dann rücken die Noten auf die normalen Tasten. */
+function onPlainKeys(notes, offset) {
+  const quarter = notes.reduce((sum, { midi, dur }) => sum + (midi % 1 ? dur : -dur), 0);
+  if (quarter <= 0) return { notes, tune: offset };
+  const step = offset > 0 ? 0.5 : -0.5;
+  return { notes: notes.map((note) => ({ ...note, midi: note.midi + step })), tune: offset - step };
 }

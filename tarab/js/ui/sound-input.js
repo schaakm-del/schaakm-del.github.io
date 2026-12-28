@@ -9,7 +9,10 @@ const SURELY_SHORT = 5e6; // Byte; so klein ist auch schlecht aufgelöster Ton k
 const HEAD_TIMEOUT = 3000;
 
 /** Lesbarer Name aus einem Dateinamen. */
-export const titleOf = (file, longest) => file.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, longest);
+export function titleOf(file, longest) {
+  const name = file.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ').trim();
+  return name.length > longest ? name.slice(0, longest + 1).replace(/\s+\S*$/, '').slice(0, longest) : name; // möglichst zwischen zwei Wörtern kürzen
+}
 
 /** Spieldauer in Sekunden, ohne die Datei zu entpacken; NaN, wenn der Browser sie nicht nennt. */
 async function lengthOf(file) {
@@ -27,10 +30,18 @@ async function lengthOf(file) {
 }
 
 /** Tondatei als eine Spur: { samples, rate }. Fehler tragen eine Meldung für den Nutzer. */
-export async function readSound(ctx, file) {
+export async function readSound({ ctx, toast }, file) {
   if (file.size > MAX_FILE) throw new Error('Die Datei ist zu groß. Höchstens 40 MB.');
-  const length = file.size > SURELY_SHORT ? await lengthOf(file) : 0;
-  if (length > MAX_LENGTH && length < Infinity) throw new Error('Die Aufnahme ist zu lang. Höchstens 20 Minuten.');
+  const slow = setTimeout(toast, 300, 'Einen Moment, die Datei wird gelesen …');
+  try {
+    const length = file.size > SURELY_SHORT ? await lengthOf(file) : 0;
+    if (length > MAX_LENGTH && length < Infinity) throw new Error('Die Aufnahme ist zu lang. Höchstens 20 Minuten.');
+    return await decode(ctx, file);
+  } finally {
+    clearTimeout(slow);
+  }
+}
+async function decode(ctx, file) {
   try {
     const buffer = await ctx.decodeAudioData(await file.arrayBuffer());
     return { samples: toMono(buffer), rate: buffer.sampleRate };
@@ -77,13 +88,17 @@ export function initTake(app, { longest, headphones, onChange, onSound }) {
     ending = mic;
     const { samples, rate } = await mic.stop();
     if (ending !== mic) return; // inzwischen weggetippt
+    ending = undefined;
     const heard = measureTake(samples, rate);
     if (!heard) { app.toast('Es war nichts zu hören. Geh näher ans Mikrofon.'); return; }
     onSound(samples.slice(heard.start, heard.end), rate);
   }
 
   return {
-    toggle: () => (take ? stop() : start()),
+    toggle() {
+      if (take) stop();
+      else if (!ending) start(); // ein Doppeltipp auf Stopp soll keine neue Aufnahme beginnen
+    },
     cancel: () => stop({ discard: true }),
     running: () => Boolean(take),
   };

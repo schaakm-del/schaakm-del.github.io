@@ -11,7 +11,7 @@ const TICK = 80; // Millisekunden
 const LEAD_IN = 0.12; // Sekunden Vorlauf vor dem ersten Ton
 const TAIL = 2; // Nachhall am Ende der Datei
 const EXPORT_RATE = 44100;
-const EXPORT_CHUNK = 0.25; // Sekunden; auch wartende Stimmen kosten Rechenzeit, deshalb kurz
+const EXPORT_BATCH = 40; // so viele Töne auf einmal einplanen
 
 const round = (n) => Math.round(n * 1e4) / 1e4;
 const byTime = (a, b) => a.event.t - b.event.t;
@@ -105,7 +105,7 @@ export class Studio extends EventTarget {
       const { when, bpm } = this.grid();
       const phrase = this.#engine.phrase(id, maqam, when, bpm);
       const take = this.#take;
-      const events = take ? phrase.events.map((e) => ({ ...e, t: when - this.#origin + e.t })) : [];
+      const events = take ? phrase.events.map((e) => ({ ...e, t: Math.max(0, when - this.#origin + e.t) })) : []; // auch wer im Vorlauf tippt, beginnt bei null
       take?.events.push(...events);
       return {
         duration: phrase.duration,
@@ -237,30 +237,27 @@ export class Studio extends EventTarget {
     const ctx = new OfflineAudioContext(2, Math.ceil(lead + seconds * EXPORT_RATE), EXPORT_RATE);
     const engine = new this.#engine.constructor(ctx, this.#engine.sounds);
     engine.tempo = this.#bpm;
-    // Häppchenweise einplanen: Tausende wartende Stimmen auf einmal würden das Rechnen am Handy stark bremsen
+    // Häppchenweise einplanen, denn auch wartende Töne kosten Rechenzeit: Dichte Songs brauchen kurze Häppchen, dünne lange
     let next = 0;
-    const scheduleUntil = (time) => {
-      for (; next < entries.length && entries[next].event.t < time; next++) {
+    const plan = (from) => {
+      const full = entries[next + EXPORT_BATCH]?.event.t ?? Infinity;
+      const until = ctx.suspend ? Math.min(from + 1, Math.max(from + 0.1, full)) : Infinity; // Firefox kann das Rechnen nicht anhalten
+      for (; next < entries.length && entries[next].event.t < until; next++) {
         const { track, event } = entries[next];
         engine.play(event, LEAD_IN + event.t, track.volume);
       }
+      if (until >= seconds) return;
+      ctx.suspend(until).then(() => {
+        // Das Rechnen selbst lässt sich nicht abbrechen; ohne Töne ist der Rest aber schnell durch und der Speicher wieder frei
+        if (signal?.aborted) engine.stopAll();
+        else {
+          onProgress((until / seconds) * 0.95);
+          plan(until);
+        }
+        ctx.resume();
+      });
     };
-    if (ctx.suspend) {
-      scheduleUntil(EXPORT_CHUNK + 0.05);
-      for (let t = EXPORT_CHUNK; t < seconds; t += EXPORT_CHUNK) {
-        ctx.suspend(t).then(() => {
-          // Ein Browser kann das Rechnen nicht abbrechen; ohne Töne ist der Rest aber schnell durch und der Speicher wieder frei
-          if (signal?.aborted) engine.stopAll();
-          else {
-            scheduleUntil(t + EXPORT_CHUNK + 0.05);
-            onProgress((t / seconds) * 0.95);
-          }
-          ctx.resume();
-        });
-      }
-    } else {
-      scheduleUntil(Infinity); // Firefox kann das Rechnen nicht anhalten
-    }
+    plan(0);
     const buffer = await ctx.startRendering();
     signal?.throwIfAborted();
     const channels = [0, 1].map((c) => buffer.getChannelData(c).subarray(lead));

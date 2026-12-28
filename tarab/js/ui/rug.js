@@ -65,7 +65,9 @@ export function initRug(app) {
     if (!beat.playing && +knot.dataset.v) sound(knot.dataset.track, +knot.dataset.v);
   });
   $('bpm').addEventListener('input', (e) => beat.setBpm(+e.target.value));
-  $('rug-clear').addEventListener('click', () => beat.clear());
+  $('rug-clear').addEventListener('click', () => {
+    if (beat.rhythmId || confirm('Deinen eigenen Beat löschen?')) beat.clear(); // einen fertigen Rhythmus holt man mit einem Tipp zurück
+  });
 
   const select = chips($('rhythm-chips'), RHYTHMS, beat.rhythmId, (id) => {
     beat.setRhythm(id);

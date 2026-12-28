@@ -26,12 +26,14 @@
 <link rel="modulepreload" href="js/melody.js">
 <link rel="modulepreload" href="js/midi.js">
 <link rel="modulepreload" href="js/offline.js">
+<link rel="modulepreload" href="js/originals.js">
 <link rel="modulepreload" href="js/own-boards.js">
 <link rel="modulepreload" href="js/recorder.js">
 <link rel="modulepreload" href="js/samples.js">
 <link rel="modulepreload" href="js/share.js">
 <link rel="modulepreload" href="js/songs.js">
 <link rel="modulepreload" href="js/storage.js">
+<link rel="modulepreload" href="js/stretch.js">
 <link rel="modulepreload" href="js/studio.js">
 <link rel="modulepreload" href="js/templates.js">
 <link rel="modulepreload" href="js/theory.js">
@@ -53,6 +55,7 @@
 <link rel="modulepreload" href="js/ui/rug.js">
 <link rel="modulepreload" href="js/ui/share.js">
 <link rel="modulepreload" href="js/ui/sing.js">
+<link rel="modulepreload" href="js/ui/songmap.js">
 <link rel="modulepreload" href="js/ui/sound-input.js">
 </head>
 <body>
@@ -86,8 +89,9 @@
       <h2>Ahlan! <span lang="ar" dir="rtl">أهلاً</span></h2>
       <p>Was spielst du heute?</p>
     </header>
+    <i class="lights" aria-hidden="true"></i>
     <nav class="tiles" aria-label="Bereiche">
-      <a class="tile keyboard" href="#keyboard"><img src="bilder/lachend.webp" alt=""><b>Keyboard</b><span lang="ar">مفاتيح</span><small>Party-Keyboard, Zurna, Oud, Saz …</small></a>
+      <a class="tile keyboard" href="#keyboard"><i class="frame" aria-hidden="true"><img src="bilder/lachend.webp" alt=""></i><b>Keyboard</b><span lang="ar">مفاتيح</span><small>Party-Keyboard, Zurna, Oud, Saz …</small></a>
       <a class="tile learn" href="#learn"><i class="fall" aria-hidden="true"></i><b>Lernen</b><span lang="ar">تعلّم</span><small>Songs spielen lernen</small></a>
       <a class="tile drums" href="#drums"><img src="bilder/ernst.webp" alt=""><b>Trommeln</b><span lang="ar">إيقاع</span><small>Darbuka, Tabl, Schlagzeug</small></a>
       <a class="tile rug" href="#rug"><i class="weave" aria-hidden="true"></i><b>Beat-Teppich</b><span lang="ar">سجادة</span><small>Dabke, Chobi, Maqsum</small></a>
@@ -104,7 +108,7 @@
     <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Keyboard <span lang="ar">مفاتيح</span></h2><button id="inst-all" class="link">Alle Instrumente</button></header>
     <div class="chips" id="inst-chips" role="radiogroup" aria-label="Instrument"></div>
     <div class="chips" id="maqam-chips" role="radiogroup" aria-label="Tonleiter (Maqam)"></div>
-    <div class="stage"><img class="puppet" src="bilder/lachend.webp" alt=""><p id="maqam-mood"></p></div>
+    <div class="stage"><i class="lights" aria-hidden="true"></i><img class="puppet" src="bilder/lachend.webp" alt=""><p id="maqam-mood"></p></div>
     <div class="tools">
       <div class="switch" role="radiogroup" aria-label="Tastenart"><button id="mode-easy" role="radio">Leicht</button><button id="mode-piano" role="radio">Klavier</button></div>
       <div class="options"><button id="trill" class="touch" aria-pressed="false">Triller</button><button id="backing" aria-pressed="false">Begleitung</button></div>
@@ -137,8 +141,15 @@
       <button id="lesson-speed" aria-label="Tempo umschalten">Tempo 100 %</button>
     </div>
     <div class="chips" id="lesson-parts" role="radiogroup" aria-label="Stimme" hidden></div>
+    <div class="song-line">
+      <button id="lesson-sound" hidden></button>
+      <div id="lesson-map" role="slider" tabindex="0" aria-label="Stelle im Song" aria-valuemin="0" aria-valuemax="100"><canvas></canvas><i></i><i hidden></i><i></i></div>
+      <button id="lesson-loop" aria-pressed="false" aria-label="Stelle wiederholen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V9a3 3 0 0 1 3-3h10M15 3l3 3-3 3M19 13v2a3 3 0 0 1-3 3H6M9 21l-3-3 3-3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button>
+    </div>
     <div class="lane-box">
       <canvas id="lane" aria-hidden="true"></canvas>
+      <p id="lesson-streak" hidden><b></b> in Folge</p>
+      <p id="lesson-cheer" aria-hidden="true"><img alt=""><b></b></p>
       <div id="lesson-card">
         <img id="lesson-image" alt="" hidden>
         <strong id="lesson-verdict" role="status"></strong>
@@ -155,7 +166,7 @@
   <section id="drums" class="screen play" hidden>
     <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Trommeln <span lang="ar">إيقاع</span></h2></header>
     <div class="chips" id="drum-chips" role="radiogroup" aria-label="Trommel"></div>
-    <div class="stage"><img class="puppet" src="bilder/ernst.webp" alt=""></div>
+    <div class="stage"><i class="lights" aria-hidden="true"></i><img class="puppet" src="bilder/ernst.webp" alt=""></div>
     <div id="skin" class="touch"></div>
   </section>
 
@@ -172,7 +183,7 @@
   <section id="board" class="screen play" hidden>
     <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Soundboard <span lang="ar">أصوات</span></h2><button id="board-edit" class="link" hidden>Ändern</button></header>
     <div class="chips" id="board-chips" role="radiogroup" aria-label="Board wählen"></div>
-    <div class="stage"><img class="puppet" src="bilder/muetze.webp" alt=""><p class="bubble" id="bubble" dir="auto" hidden></p></div>
+    <div class="stage"><i class="lights" aria-hidden="true"></i><img class="puppet" src="bilder/muetze.webp" alt=""><p class="bubble" id="bubble" dir="auto" hidden></p></div>
     <p class="hint" id="board-hint"></p>
     <div id="board-tools" hidden>
       <div id="board-add"><button id="board-record" aria-pressed="false">Aufnehmen</button><label class="file">Datei öffnen<input id="board-file" type="file" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.ogg"></label></div>
@@ -185,7 +196,7 @@
   <section id="sing" class="screen play" data-state="idle" hidden>
     <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Singen <span lang="ar">غناء</span></h2></header>
     <div class="chips" id="fx-chips" role="radiogroup" aria-label="Klang der Stimme"></div>
-    <div class="stage"><img class="puppet" src="bilder/ernst.webp" alt=""></div>
+    <div class="stage"><i class="lights" aria-hidden="true"></i><img class="puppet" src="bilder/ernst.webp" alt=""></div>
     <div class="mic-deck">
       <button id="mic" aria-pressed="false" aria-label="Singen und aufnehmen"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="16" y="4" width="16" height="25" rx="8" fill="currentColor"/><path d="M9 21v2a15 15 0 0 0 30 0v-2M24 38v7M15 45h18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button>
       <div class="track-line" aria-hidden="true"><i id="mic-level"></i></div>
@@ -203,7 +214,7 @@
   <!-- Studio -->
   <section id="mixer" class="screen play" hidden>
     <header class="bar"><a class="back" href="#menu" aria-label="Zurück zum Menü"></a><h2>Studio <span lang="ar">استوديو</span></h2><button id="song-clear" class="link">Neu</button></header>
-    <div class="stage"><img class="puppet" src="bilder/trio.webp" alt=""></div>
+    <div class="stage"><i class="lights" aria-hidden="true"></i><img class="puppet" src="bilder/trio.webp" alt=""></div>
     <div class="deck"><button id="song-play" class="round" aria-label="Song abspielen"></button><div class="time"><b id="song-time">0:00</b><div class="track-line"><i id="song-pos"></i></div></div><button id="song-export" class="big">Song teilen</button><button id="song-link" class="link">Link teilen zum Weiterbauen</button></div>
     <button id="keep-song" hidden><b>Safari löscht Songs</b>, wenn du Tarab sieben Tage nicht öffnest. <u>So bleiben sie da</u></button>
     <ul id="song-tracks"></ul>
@@ -228,7 +239,7 @@
 
   <dialog id="share"><h2 id="share-title"></h2><p id="share-text"></p><div class="busy-actions"><button id="share-main" class="big"></button><button id="share-second" class="big quiet"></button><button id="share-close" class="link"></button></div></dialog>
 
-  <dialog id="keep"><h2>Auf den Home-Bildschirm</h2><p>Dann startet Tarab wie eine App, im ganzen Bildschirm, und deine Songs bleiben dauerhaft da.</p>
+  <dialog id="keep"><h2 tabindex="-1" autofocus>Auf den Home-Bildschirm</h2><p>Dann startet Tarab wie eine App, im ganzen Bildschirm, und deine Songs bleiben dauerhaft da.</p>
     <ol><li>Tippe in Safari auf <b>•••</b> und dann auf <b>Teilen</b>. Siehst du das Teilen-Zeichen schon, tippe gleich darauf.</li><li>Scrolle nach unten zu <b>Zu Home-Bildschirm hinzufügen</b>.</li><li>Schalte <b>Als Web-App öffnen</b> ein und tippe auf <b>Hinzufügen</b>.</li></ol>
     <p>Die App dort beginnt leer. Deinen Song nimmst du so mit: hier im Studio „Link teilen“ und kopieren, dort „Song-Link einfügen“. Stimme und eigene Klänge passen nicht in den Link, teile solche Songs vorher als Tondatei.</p>
     <button id="keep-close" class="big">Alles klar</button></dialog>

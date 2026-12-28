@@ -10,6 +10,7 @@ import { parseMidi } from '../tarab/js/midi.js';
 import { Beat } from '../tarab/js/beat.js';
 import { Studio, encodeWav } from '../tarab/js/studio.js';
 import { loadSounds } from '../tarab/js/engine.js';
+import { titleOf } from '../tarab/js/ui/sound-input.js';
 
 const maqam = (id) => MAQAMAT.find((m) => m.id === id);
 const rhythm = (id) => RHYTHMS.find((r) => r.id === id);
@@ -250,6 +251,21 @@ test('Studio: ein beim Stoppen unfertiger Lauf enthält nur, was erklungen ist',
   assert.deepEqual(studio.tracks[0].events.map((e) => [e.t, e.dur]), [[0, 0.4], [0.5, 0.1]]);
 });
 
+test('Studio: ein im Vorlauf getippter Lauf beginnt bei null, sonst fiele die Spur beim nächsten Laden weg', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  studio.record();
+  studio.capture.hit('dum');
+  engine.ctx.currentTime += 1;
+  studio.stop();
+  studio.record();
+  engine.ctx.currentTime += 0.05;
+  studio.capture.phrase('oudLauf');
+  engine.ctx.currentTime += 3;
+  studio.stop();
+  assert.equal(studio.tracks[1].events[0].t, 0);
+  assert.equal(new Studio(engine, beat).tracks.length, 2);
+});
+
 test('Studio: Wiedergabe beachtet Stummschalten, Lautstärke und Löschen', (t) => {
   recordNotes(t);
   const { id } = studio.tracks[0];
@@ -457,6 +473,7 @@ test('Lesson üben: wartet auf die richtige Taste und zählt Fehler', () => {
   lesson.advance(112);
   assert.ok(lesson.done);
   assert.deepEqual(lesson.result(), { share: 2 / 3, stars: 1 });
+  assert.equal(lesson.longest, 2);
 });
 
 test('Lesson im Takt: nur rechtzeitige Töne zählen', () => {
@@ -464,7 +481,9 @@ test('Lesson im Takt: nur rechtzeitige Töne zählen', () => {
   lesson.begin(10); // Note 1 bei 12 s, Note 2 bei 12,5 s
   lesson.advance(11.9);
   assert.ok(lesson.press(62));
+  assert.equal(lesson.streak, 1);
   lesson.advance(12.75);
+  assert.deepEqual([lesson.streak, lesson.longest], [0, 1]); // eine verpasste Note beendet die Serie
   assert.equal(lesson.notes[1].state, 'missed');
   assert.equal(lesson.press(64), undefined);
   assert.equal(lesson.result().share, 0.5);
@@ -521,4 +540,17 @@ test('Startseite: lädt jedes Modul vor, damit ein Update keine alten Dateien mi
   const own = ['notfall.js', 'recorder-worklet.js']; // werden nicht als Modul der App importiert
   const files = readdirSync(new URL('js/', app), { recursive: true }).filter((f) => f.endsWith('.js') && !own.includes(f));
   assert.deepEqual(listed.sort(), files.sort());
+});
+
+test('Übung: eine andere Breite ändert Tasten, nie die Zahl oder Reihenfolge der Noten', () => {
+  for (const song of SONGS) { // darauf baut das Weiterspielen nach dem Drehen
+    const notes = fromSequence(song.notes, song.upbeat);
+    for (const whites of [8, 22]) assert.deepEqual(fit(notes, whites).notes.map((n) => n.beat), notes.map((n) => n.beat), song.id);
+  }
+});
+
+test('Eigene Datei: der Name wird zwischen zwei Wörtern gekürzt', () => {
+  assert.equal(titleOf({ name: 'Mein_Lied-aus-Bagdad_live_2024.wav' }, 16), 'Mein Lied aus');
+  assert.equal(titleOf({ name: 'Mein Lied.mp3' }, 9), 'Mein Lied');
+  assert.equal(titleOf({ name: `${'x'.repeat(40)}.mp3` }, 28), 'x'.repeat(28));
 });

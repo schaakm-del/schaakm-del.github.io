@@ -186,6 +186,7 @@ test('Speicher: von beschädigten Liedern bleiben nur spielbare', () => {
   seed = 3;
   const piece = { id: 'import-1', name: 'Lied', inst: 'org', bpm: 100, rhythm: null, part: 0, imported: true, parts: [{ name: 'a', notes: [60, 62, 64, 65].map((midi, beat) => ({ beat, midi, beats: 1 })) }] };
   assert.ok(isPiece(piece));
+  assert.ok(!isPiece({ ...piece, parts: [{ name: 'a', notes: [{ beat: 2 ** 54, midi: 60, beats: 1 }] }] })); // dort käme das Zeichnen nie ans Ende
   for (let i = 0; i < 6000; i++) {
     const damaged = corrupt(piece);
     if (!isPiece(damaged)) continue;
@@ -327,4 +328,34 @@ test('Aufnehmen: wer gleich nach dem Stopp weggeht, bekommt kein Schnittfenster 
     assert.equal(heard.length, 1);
     assert.equal(browser.live, 0);
   }
+});
+
+test('Aufnehmen: ein Doppeltipp auf Stopp beginnt keine zweite Aufnahme hinter dem Schnittfenster', async (t) => {
+  const browser = fakeBrowser(t);
+  const heard = [];
+  const app = { ctx: browser.ctx, beat: { stop() {} }, studio: { stop() {} }, toast: (text) => assert.fail(text) };
+  const take = initTake(app, { longest: 20, headphones: false, onChange() {}, onSound: (samples) => heard.push(samples) });
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  for (const count of [1, 2]) { // danach geht das Aufnehmen wieder
+    take.toggle();
+    await pause(30);
+    take.toggle();
+    take.toggle();
+    await pause(80);
+    assert.equal(heard.length, count);
+    assert.equal(take.running(), false);
+    assert.equal(browser.live, 0);
+  }
+});
+
+test('Mikrofon: ein spät geschlossenes stellt den iPhone-Ton nicht um, solange schon das nächste läuft', async (t) => {
+  const browser = fakeBrowser(t);
+  const session = navigator.audioSession = { type: 'playback' };
+  const first = await openMic(browser.ctx, { headphones: false });
+  const second = await openMic(browser.ctx, { headphones: false });
+  first.release();
+  first.release();
+  assert.equal(session.type, 'play-and-record');
+  second.release();
+  assert.equal(session.type, 'playback');
 });

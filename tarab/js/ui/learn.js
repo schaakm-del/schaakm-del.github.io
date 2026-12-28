@@ -22,6 +22,7 @@ export function initLearn(app) {
   const results = Object.fromEntries(Object.entries(loadJson(RESULTS_KEY, {}, Boolean)).filter(([, result]) => isResult(result)));
   let imports = loadJson(IMPORTS_KEY, [], Array.isArray).filter(isPiece);
   let recordings = [];
+  app.originals.tidy(new Set(imports.filter((p) => p.original).map((p) => p.id)));
 
   const practice = initPractice(app, (piece, result) => {
     const best = results[piece.id];
@@ -56,12 +57,16 @@ export function initLearn(app) {
     if (!remove || !confirm('Diesen Song löschen?')) return;
     imports = imports.filter((p) => p.id !== remove);
     saveJson(IMPORTS_KEY, imports);
+    app.originals.tidy(new Set(imports.map((p) => p.id)));
     render();
   });
 
-  function add(piece) {
-    imports = [{ ...piece, id: `import-${Date.now()}`, imported: true }, ...imports];
-    if (!saveJson(IMPORTS_KEY, imports)) app.toast('Der Speicher ist voll. Der Song bleibt nur bis zum Schließen.');
+  /** sound = { samples, rate }: die Aufnahme, aus der die Noten stammen */
+  async function add(piece, sound) {
+    const id = `import-${Date.now()}`;
+    const kept = !sound || await app.originals.add(id, sound.samples, sound.rate);
+    imports = [{ ...piece, id, imported: true, original: Boolean(sound) || undefined }, ...imports];
+    if (!saveJson(IMPORTS_KEY, imports) || !kept) app.toast('Der Speicher ist voll. Der Song bleibt nur bis zum Schließen.');
     open(imports[0]);
   }
 
@@ -69,14 +74,14 @@ export function initLearn(app) {
   async function learnSound(name, samples, rate) {
     const { signal, progress } = openBusy('Die Melodie wird gesucht …');
     try {
-      const notes = await findMelody(samples, rate, (share) => { signal.throwIfAborted(); progress(share); });
+      const { notes, tune } = await findMelody(samples, rate, (share) => { signal.throwIfAborted(); progress(share); });
       const piece = pieceFromTrack({ name, inst: 'org', events: notes.map((note) => ({ type: 'note', ...note })) });
-      if (piece) add(piece);
+      if (piece) await add({ ...piece, tune }, { samples, rate });
       else app.toast('Hier war keine klare Melodie zu hören. Nimm eine Stelle, an der ein Instrument oder eine Stimme vorn liegt.');
     } catch (error) {
       if (!signal.aborted) throw error;
     } finally {
-      $('busy').close();
+      if (!signal.aborted) $('busy').close(); // abgebrochen ist es schon zu, und inzwischen kann ein anderes offen sein
     }
   }
   const choose = (name, samples, rate) => app.cut(name, samples, rate, { longest: LONGEST_SONG, action: 'Noten machen', onSave: learnSound });
@@ -101,7 +106,7 @@ export function initLearn(app) {
     try {
       if (/\.(midi?|kar)$/i.test(file.name)) add(pieceFromMidi(parseMidi(await file.arrayBuffer()), name));
       else {
-        const { samples, rate } = await readSound(app.ctx, file);
+        const { samples, rate } = await readSound(app, file);
         choose(name, samples, rate);
       }
     } catch (error) {

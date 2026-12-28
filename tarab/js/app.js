@@ -1,6 +1,7 @@
 // Einstieg: laden, starten, Seiten wechseln, Beat- und Aufnahmeleiste, Bühne.
 import { loadSounds, Engine } from './engine.js';
 import { Beat } from './beat.js';
+import { Originals } from './originals.js';
 import { Studio } from './studio.js';
 import { RHYTHMS } from './theory.js';
 import { CREDITS } from './samples.js';
@@ -46,11 +47,13 @@ let screen = 'start';
 let toastTimer;
 function toast(text) {
   const el = $('toast');
+  (document.querySelector('dialog[open]') ?? $('app')).append(el); // hinter einem offenen Fenster wäre er nicht zu lesen
   el.textContent = text;
   el.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
 }
+addEventListener('close', () => $('app').append($('toast')), true); // schließt das Fenster, bleibt der Hinweis stehen
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -95,11 +98,14 @@ function swap(id) {
   app.pages[screen]?.hide?.();
   $(screen).hidden = true;
   $(id).hidden = false;
-  $('menu').classList.remove('dance'); // beim Zurückkommen auf der nächsten Eins neu einsetzen
+  $('app').classList.remove('dance'); // auf der neuen Seite mit der nächsten Eins neu einsetzen
   $('app').dataset.screen = id;
   $('transport').hidden = id === 'lesson'; // die Übung hat ihren eigenen Beat
   screen = id;
   app.pages[id]?.show?.();
+  const title = $(id).querySelector('h2');
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true }); // Vorlesehilfen und Tastatur machen auf der neuen Seite weiter
   runStage();
 }
 
@@ -243,11 +249,11 @@ function initTransport() {
   beat.addEventListener('step', ({ detail: { step } }) => {
     if (step % beat.perBeat) return;
     danceBeat(beat.stepDuration * beat.perBeat * 1000);
-    if (!step && !$('menu').hidden) $('menu').classList.add('dance'); // setzt genau auf der Eins ein
+    if (!step) $('app').classList.add('dance'); // setzt genau auf der Eins ein
   });
   beat.addEventListener('change', () => {
-    $('menu').classList.remove('dance');
-    $('menu').style.setProperty('--beat', `${beat.stepDuration * beat.perBeat}s`);
+    $('app').classList.remove('dance');
+    $('app').style.setProperty('--beat', `${beat.stepDuration * beat.perBeat}s`);
     if (!beat.playing) endDance();
     runStage();
   });
@@ -323,7 +329,7 @@ async function boot() {
   engine.addEventListener('missing', ({ detail }) => toast(`${detail} lädt noch, gleich geht’s.`));
   const beat = new Beat(engine);
   app = {
-    ctx, engine, beat, studio: new Studio(engine, beat), pages: {}, toast, clock,
+    ctx, engine, beat, studio: new Studio(engine, beat), originals: new Originals(ctx), pages: {}, toast, clock,
     // Eine Tonleiter für alles: Keyboard, Läufe und den Bass im Beat
     get maqam() { return beat.maqam; },
     set maqam(maqam) { beat.maqam = maqam; },

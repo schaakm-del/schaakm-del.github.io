@@ -1,0 +1,59 @@
+// Originale zu den dazugeholten Songs: Damit man das Lied beim Üben wiedererkennt, läuft die Aufnahme mit den Noten mit.
+// Sie liegt in IndexedDB auf diesem Gerät. Im Arbeitsspeicher ist immer nur der gerade geöffnete Song.
+import { isOwnId, keepData } from './storage.js';
+import { stretch } from './stretch.js';
+import { VoiceStore, toFloat, toInt16 } from './voice-store.js';
+
+export class Originals {
+  #ctx;
+  #store;
+  #open = {}; // { id, samples, rate, buffers: Tempo -> AudioBuffer }
+
+  constructor(ctx, store = new VoiceStore('lieder')) {
+    this.#ctx = ctx;
+    this.#store = store;
+  }
+
+  /** Legt eine Aufnahme ab. Ergebnis: false, wenn sie nur bis zum nächsten geöffneten Song bleibt. */
+  async add(id, samples, rate) {
+    this.#open = { id, samples, rate, buffers: new Map() };
+    try {
+      await this.#store.put({ id, rate, pcm: toInt16(samples) });
+      keepData();
+      return true;
+    } catch (error) {
+      console.warn('Original nicht gespeichert:', error);
+      return false;
+    }
+  }
+
+  /** Die Aufnahme im Tempo speed, spielfertig. undefined, wenn sie fehlt oder nicht lesbar ist. */
+  async get(id, speed, onProgress) {
+    if (this.#open.id !== id) {
+      try {
+        const { pcm, rate } = await this.#store.get(id);
+        this.#open = { id, samples: toFloat(pcm), rate, buffers: new Map() };
+      } catch (error) {
+        console.warn('Original nicht lesbar:', error);
+        return undefined;
+      }
+    }
+    const { samples, rate, buffers } = this.#open;
+    if (!buffers.has(speed)) {
+      const sound = speed === 1 ? samples : await stretch(samples, rate, speed, onProgress);
+      const buffer = this.#ctx.createBuffer(1, sound.length, rate);
+      buffer.copyToChannel(sound, 0);
+      buffers.set(speed, buffer);
+    }
+    return buffers.get(speed);
+  }
+
+  /** Löscht, was zu keinem Song mehr gehört. */
+  async tidy(used) {
+    try {
+      for (const id of await this.#store.ids()) if (isOwnId(id) && !used.has(id)) await this.#store.delete(id);
+    } catch (error) {
+      console.warn('Originale nicht aufgeräumt:', error); // nächster Start räumt nach
+    }
+  }
+}

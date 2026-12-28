@@ -6,6 +6,7 @@ import { loadJson, saveJson } from '../storage.js';
 import { $, chips } from './dom.js';
 import { initInstruments } from './instruments.js';
 import { keyHtml, octaveShift, pianoRow, touchKeys } from './keys.js';
+import { rise } from './motion.js';
 
 const TAP = 220; // Millisekunden: kürzer gedrückt rastet der Triller ein
 const HINT_KEY = 'tarab.beugen.v1';
@@ -39,6 +40,8 @@ export function initKeyboard(app) {
       ? easyRow(7) + easyRow(0)
       : octaveRow(c + 12) + octaveRow(c);
     $('oct').textContent = `Oktave ${octave > 0 ? '+' : ''}${octave}`;
+    $('oct-up').disabled = octave === 2;
+    $('oct-down').disabled = octave === -2;
     $('maqam-mood').textContent = app.maqam.mood;
     $('mode-easy').setAttribute('aria-checked', mode === 'easy');
     $('mode-piano').setAttribute('aria-checked', mode === 'piano');
@@ -46,11 +49,20 @@ export function initKeyboard(app) {
 
   /* Spielen: Wischen gleitet von Ton zu Ton, gezupfte Saiten werden neu angeschlagen; hoch und runter ziehen beugt */
   const held = new HeldNotes(app.ctx, app.studio, (midi) => nextTone(app.maqam, midi));
-  const press = (key, vel) => held.press(inst, +key.dataset.midi, vel);
+  const stage = $('keyboard').querySelector('.stage');
+  function show(key) {
+    const { left, width } = key.getBoundingClientRect();
+    const { classList } = key;
+    rise(stage, left + width / 2 - stage.getBoundingClientRect().left, classList.contains('tonic') ? '#d2404c' : classList.contains('quarter') ? '#f6c063' : '#fdf1dc');
+  }
+  function press(key, vel) {
+    show(key);
+    return held.press(inst, +key.dataset.midi, vel);
+  }
   const fingers = touchKeys(root, {
     press,
     slide(voice, key, vel) {
-      if (INSTRUMENTS[inst].kind === 'sustain') { voice.glide(+key.dataset.midi); return voice; }
+      if (INSTRUMENTS[inst].kind === 'sustain') { show(key); voice.glide(+key.dataset.midi); return voice; }
       voice.stop();
       return press(key, vel * .85);
     },
@@ -97,8 +109,8 @@ export function initKeyboard(app) {
   const selectMaqam = chips($('maqam-chips'), MAQAMAT, app.maqam.id, (id) => { app.maqam = MAQAMAT.find((m) => m.id === id); render(); });
   $('mode-easy').addEventListener('click', () => { mode = 'easy'; render(); });
   $('mode-piano').addEventListener('click', () => { mode = 'piano'; render(); });
-  $('oct-up').addEventListener('click', () => { octave = Math.min(2, octave + 1); render(); });
-  $('oct-down').addEventListener('click', () => { octave = Math.max(-2, octave - 1); render(); });
+  $('oct-up').addEventListener('click', () => { octave += 1; render(); });
+  $('oct-down').addEventListener('click', () => { octave -= 1; render(); });
 
   render();
   return {

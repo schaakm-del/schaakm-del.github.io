@@ -31,18 +31,19 @@ function render(notes, seconds, { drums = false, detune = 0 } = {}) {
 // eigene Tonfolge in Bayati, E halb-tief; ein Ton wird wiederholt
 const TUNE = [62, 63.5, 65, 67, 67, 65, 63.5, 62].map((midi, i) => ({ t: 0.2 + i * 0.35, midi, dur: 0.33 }));
 
-for (const [name, options] of [['allein', {}], ['mit Trommeln und Bass', { drums: true }], ['auf verstimmter Aufnahme', { detune: 0.2 }]]) {
+for (const [name, options] of [['allein', {}], ['mit Trommeln und Bass', { drums: true }], ['auf verstimmter Aufnahme', { detune: 0.2 }], ['fast einen Viertelton zu tief', { detune: -0.45 }]]) {
   test(`findMelody: erkennt Vierteltöne und Anschläge ${name}`, async () => {
     const shares = [];
-    const found = await findMelody(render(TUNE, 3.4, options), RATE, (share) => shares.push(share));
+    const { notes: found, tune } = await findMelody(render(TUNE, 3.4, options), RATE, (share) => shares.push(share));
     assert.deepEqual(found.map((n) => n.midi), TUNE.map((n) => n.midi));
     found.forEach((n, i) => assert.ok(Math.abs(n.t - TUNE[i].t) < 0.09, `Note ${i} bei ${n.t}`));
+    assert.ok(Math.abs(tune - (options.detune ?? 0)) < 0.05, `Stimmung ${tune}`);
     assert.equal(shares.at(-1), 1);
   });
 }
 
 test('findMelody: Stille und zu kurze Aufnahmen ergeben nichts', async () => {
-  assert.deepEqual(await findMelody(new Float32Array(RATE), RATE), []);
-  assert.deepEqual(await findMelody(new Float32Array(100), RATE), []);
-  assert.deepEqual(await findMelody(new Float32Array(0), RATE), []);
+  assert.deepEqual(await findMelody(new Float32Array(RATE), RATE), { notes: [], tune: 0 });
+  assert.deepEqual(await findMelody(new Float32Array(100), RATE), { notes: [], tune: 0 });
+  assert.deepEqual(await findMelody(new Float32Array(0), RATE), { notes: [], tune: 0 });
 });
