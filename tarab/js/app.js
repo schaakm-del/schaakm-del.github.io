@@ -8,6 +8,7 @@ import { CREDITS } from './samples.js';
 import { NET } from './melody.js';
 import { keepOffline } from './offline.js';
 import { connect, log, myName, setMyName, startLog } from './online.js';
+import { initCamera } from './ui/camera.js';
 import { $ } from './ui/dom.js';
 import { calm, danceSteps, pose, still, tilt } from './ui/motion.js';
 import { initInstruments } from './ui/instruments.js';
@@ -300,7 +301,7 @@ document.addEventListener('visibilitychange', catchUp);
 function start() {
   started = true;
   setMyName($('who').value);
-  if (!$('notice').hidden) startLog('.touch, #rug-grid'); // nur wer den Hinweis gesehen hat, steht im LOG
+  if (!$('notice').hidden) { startLog('.touch, #rug-grid'); initCamera(); } // nur wer den Hinweis gesehen hat, steht im LOG
   wake();
   if (!location.hash) history.replaceState(null, '', '#menu');
   markEntry();

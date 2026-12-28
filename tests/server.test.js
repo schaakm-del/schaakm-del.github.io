@@ -83,6 +83,29 @@ test('LOG: nach 30 Tagen ist ein Eintrag weg', async () => {
   assert.deepEqual((await call('POST', 'admin', { password: PASSWORD })).data.events.map((e) => e.what), ['neu']);
 });
 
+test('Schnappschuss: nur ein echtes kleines Bild, mit Gerät und Name, neue zuerst', async () => {
+  const img = (c = 'A') => `data:image/jpeg;base64,${c.repeat(200)}`;
+  assert.equal((await call('POST', 'shot', { name: 'Ali', img: img() })).status, 200);
+  assert.equal((await call('POST', 'shot', { img: 'kein bild' })).status, 400);
+  assert.equal((await call('POST', 'shot', { img: 'data:image/jpeg;base64,AAAA' })).status, 400); // zu kurz
+  assert.equal((await call('POST', 'shot', { img: `data:image/jpeg;base64,${'A'.repeat(90e3)}` })).status, 400); // zu groß
+  const first = (await call('POST', 'admin', { password: PASSWORD })).data.shots;
+  assert.equal(first.length, 1);
+  assert.deepEqual([first[0].name, first[0].device, first[0].img], ['Ali', 'iPhone, iOS 26.1, Safari 26', img()]);
+  await call('POST', 'shot', { name: 'Sara', img: img('B') });
+  const neu = (await call('POST', 'admin', { password: PASSWORD, shotsAfter: first[0].id })).data.shots;
+  assert.deepEqual(neu.map((s) => s.name), ['Sara']); // nur der neue, nicht noch einmal alle Bilder
+});
+
+test('Schnappschuss: nach 30 Tagen weg', async () => {
+  const img = `data:image/jpeg;base64,${'A'.repeat(200)}`;
+  await call('POST', 'shot', { name: 'neu', img });
+  await call('POST', 'shot', { name: 'alt', img });
+  await db.prepare('UPDATE shots SET at = ? WHERE name = ?').bind(Date.now() - 31 * 864e5, 'alt').run();
+  await server.default.scheduled({}, { DB: db });
+  assert.deepEqual((await call('POST', 'admin', { password: PASSWORD })).data.shots.map((s) => s.name), ['neu']);
+});
+
 test('deviceOf: nennt Gerät und Browser lesbar', () => {
   const { deviceOf } = server;
   assert.equal(deviceOf('Mozilla/5.0 (Linux; Android 10; K) Chrome/140.0.0.0 Mobile Safari/537.36', { model: 'SM-S921B', version: '16.0.0' }), 'SM-S921B, Android 16, Chrome 140');

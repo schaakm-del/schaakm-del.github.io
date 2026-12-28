@@ -56,6 +56,13 @@ function send() {
     .catch((error) => console.warn('LOG nicht angekommen:', error));
 }
 
+/** Ein Schnappschuss beim Öffnen, fürs LOG. Geht nur mit Server und nur, wenn die Kamera etwas geliefert hat. */
+export function sendShot(img) {
+  if (!server || !img) return;
+  ask('POST', 'shot', { name: myName(), device, img }, { keepalive: true })
+    .catch((error) => console.warn('Schnappschuss nicht angekommen:', error));
+}
+
 export function log(what) {
   if (!logging) return;
   const last = queue.at(-1);
