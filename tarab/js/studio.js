@@ -11,6 +11,7 @@ const TICK = 80; // Millisekunden
 const LEAD_IN = 0.12; // Sekunden Vorlauf vor dem ersten Ton
 const TAIL = 2; // Nachhall am Ende der Datei
 const EXPORT_RATE = 44100;
+const SHORTEST = 0.15; // Sekunden: kürzere Reste eines Tons lohnen beim Springen nicht
 const EXPORT_BATCH = 40; // so viele Töne auf einmal einplanen
 
 const round = (n) => Math.round(n * 1e4) / 1e4;
@@ -143,13 +144,14 @@ export class Studio extends EventTarget {
     this.#changed();
   }
 
-  play() {
+  /** Spielt ab Songsekunde from. */
+  play(from = 0) {
     this.stop();
     if (!this.tracks.length) return;
     this.measure();
     this.#beat.stop();
     this.playing = true;
-    this.#run();
+    this.#run(from);
     this.#changed();
   }
 
@@ -313,10 +315,10 @@ export class Studio extends EventTarget {
     return { when: start + Math.max(0, Math.ceil((this.#now + 0.005 - start) / beat)) * beat, bpm: grid.bpm };
   }
 
-  #run() {
-    this.#origin = this.#now + LEAD_IN;
+  #run(from = 0) {
+    this.#origin = this.#now + LEAD_IN - from;
     this.#engine.tempo = this.#bpm;
-    this.#queue = this.#entries();
+    this.#queue = this.#entries().flatMap(({ track, event }) => restOf(event, from).map((rest) => ({ track, event: rest })));
     this.#cursor = 0;
     this.#timer = setInterval(() => this.#tick(), TICK);
     this.#tick();
@@ -408,6 +410,19 @@ export function isTrack(t) {
   return Boolean(t) && isNumber(t.id) && typeof t.name === 'string' && typeof t.muted === 'boolean' && within(t.volume, 0, 1.5)
     && (t.grid === undefined || (within(t.grid?.start, -1, MAX_TIME) && within(t.grid.bpm, 20, 400)))
     && Array.isArray(t.events) && t.events.length > 0 && t.events.every(isEvent);
+}
+
+/** Was ab Songsekunde from noch erklingt, als Liste mit höchstens einem Ereignis. Schläge und Rufe setzen nicht mittendrin ein. */
+function restOf(event, from) {
+  const gone = from - event.t;
+  if (gone <= 0) return [event];
+  if (event.dur - gone < SHORTEST) return [];
+  const rest = { ...event, t: from, dur: event.dur - gone };
+  if (event.type === 'voice') return [{ ...rest, skip: event.skip + gone }];
+  if (event.type !== 'note') return [];
+  const reached = event.glides.filter(([dt]) => dt <= gone).at(-1);
+  const glides = event.glides.filter(([dt]) => dt > gone).map(([dt, ...target]) => [dt - gone, ...target]);
+  return [{ ...rest, midi: reached?.[1] ?? event.midi, glides }];
 }
 
 /** Instrument oder Art, die in einer Spur am häufigsten vorkommt. */
