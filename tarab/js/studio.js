@@ -105,7 +105,7 @@ export class Studio extends EventTarget {
       const { when, bpm } = this.grid();
       const phrase = this.#engine.phrase(id, maqam, when, bpm);
       const take = this.#take;
-      const events = take ? phrase.events.map((e) => ({ ...e, t: when - this.#origin + e.t })) : [];
+      const events = take ? phrase.events.map((e) => ({ ...e, t: Math.max(0, when - this.#origin + e.t) })) : []; // auch wer im Vorlauf tippt, beginnt bei null
       take?.events.push(...events);
       return {
         duration: phrase.duration,

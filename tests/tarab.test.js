@@ -222,6 +222,21 @@ test('Studio: ein beim Stoppen unfertiger Lauf enthält nur, was erklungen ist',
   assert.deepEqual(studio.tracks[0].events.map((e) => [e.t, e.dur]), [[0, 0.4], [0.5, 0.1]]);
 });
 
+test('Studio: ein im Vorlauf getippter Lauf beginnt bei null, sonst fiele die Spur beim nächsten Laden weg', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  studio.record();
+  studio.capture.hit('dum');
+  engine.ctx.currentTime += 1;
+  studio.stop();
+  studio.record();
+  engine.ctx.currentTime += 0.05;
+  studio.capture.phrase('oudLauf');
+  engine.ctx.currentTime += 3;
+  studio.stop();
+  assert.equal(studio.tracks[1].events[0].t, 0);
+  assert.equal(new Studio(engine, beat).tracks.length, 2);
+});
+
 test('Studio: Wiedergabe beachtet Stummschalten, Lautstärke und Löschen', (t) => {
   recordNotes(t);
   const { id } = studio.tracks[0];
