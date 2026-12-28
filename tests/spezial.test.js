@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { readMp3 } from '../tarab/js/mp3.js';
 import { PARTS, SPECIAL, songOf } from '../tarab/js/special.js';
+import { getPrivate, myCode, unlock } from '../tarab/js/private.js';
 import { isOwnId } from '../tarab/js/storage.js';
 
 const SOUNDS = new URL('../tarab/klang/', import.meta.url);
@@ -48,4 +49,34 @@ test('Manuel Spezial: jedes Lied ist lückenlos in Teile von höchstens vier Min
 test('Manuel Spezial: erkennt ein Lied an seiner Länge und keins an einer fremden', () => {
   for (const song of SPECIAL) assert.equal(songOf(song.seconds + 0.5), song);
   assert.equal(songOf(200), undefined);
+});
+
+test('Private Lieder: Nur der richtige Schlüssel öffnet sie, ohne ihn liegt nichts Lesbares im Repo', async (t) => {
+  const store = new Map();
+  globalThis.localStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+  const raw = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+  const sealed = Buffer.concat([iv, Buffer.from(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, Buffer.from('Noten')))]);
+  let status = 200;
+  t.mock.method(globalThis, 'fetch', async () => new Response(sealed, { status }));
+  const code = Buffer.from(raw).toString('base64url');
+
+  assert.equal(await unlock('https://example.org/tarab/#spezial=' + 'A'.repeat(22)), false);
+  assert.equal(await unlock('hallo'), false);
+  assert.equal(myCode(), '');
+  assert.equal(await unlock(` https://example.org/tarab/#spezial=${code} `), true);
+  assert.equal(myCode(), code);
+  assert.equal(Buffer.from(await getPrivate('spezial-1-1.json')).toString(), 'Noten');
+  status = 404;
+  await assert.rejects(getPrivate('fehlt.mp3'), /HTTP 404/);
+
+  const folder = new URL('../tarab/privat/', import.meta.url);
+  assert.deepEqual(readdirSync(folder).sort(), PARTS.flatMap(({ id }) => [`${id}.json.bin`, `${id}.mp3.bin`]).sort());
+  for (const name of readdirSync(folder)) { // verschlüsselt heißt: jedes Byte gleich häufig, keine lesbare Datei
+    const seen = new Array(256).fill(0);
+    const data = readFileSync(new URL(name, folder)).subarray(0, 4096);
+    for (const byte of data) seen[byte]++;
+    assert.ok(Math.max(...seen) < 45, `${name} sieht nicht verschlüsselt aus`);
+  }
 });

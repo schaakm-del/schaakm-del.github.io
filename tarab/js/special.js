@@ -1,5 +1,5 @@
 // „Manuel Spezial“: feste Liste seiner Lieder. Aufnahmen und Melodien gehören den Künstlern, darum stehen hier nur Titel und Länge.
-// Den Ton holt jeder einmal aus seiner eigenen Datei, die Noten entstehen auf dem Gerät. Erkannt wird die Datei an ihrer Länge.
+// Ton und Noten kommen entweder mit seinem Link (private.js) oder aus eigenen Dateien, die an ihrer Länge erkannt werden.
 const LONG = 1.5; // Sekunden, um die eine andere Abschrift desselben Liedes abweichen darf
 
 /** cuts = Sekunden, an denen ein neuer Teil beginnt: leise Stellen, höchstens vier Minuten auseinander */
