@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; connect-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; connect-src 'self' blob:; worker-src 'self'; manifest-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Tarab – Arabische Musik selber machen</title>
@@ -59,6 +59,7 @@
 <link rel="modulepreload" href="js/ui/sing.js">
 <link rel="modulepreload" href="js/ui/songmap.js">
 <link rel="modulepreload" href="js/ui/sound-input.js">
+<link rel="modulepreload" href="js/ui/youtube.js">
 </head>
 <body>
 <div id="app" data-screen="start">
@@ -125,8 +126,8 @@
     <div class="songs">
       <div class="stage"><i class="fall" aria-hidden="true"></i><i class="lights" aria-hidden="true"></i><img class="puppet" src="bilder/lachend.webp" alt=""></div>
       <h3>Dein Lieblingssong</h3>
-      <p>Öffne einen Song (MP3, M4A, WAV, MIDI) oder spiel ihn auf einem anderen Gerät ab. Die App macht fallende Noten daraus. Alles bleibt auf deinem Handy.</p>
-      <div class="song-ways"><label class="big file">Song öffnen<input id="song-file" type="file" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.ogg,.mid,.midi,.kar"></label><button id="song-hear" class="big quiet" aria-pressed="false"></button></div>
+      <p>Öffne einen Song (MP3, M4A, WAV, MIDI), nimm einen YouTube-Link oder spiel ihn auf einem anderen Gerät ab. Die App macht fallende Noten daraus. Dein Song bleibt auf deinem Handy.</p>
+      <div class="song-ways"><label class="big file">Song öffnen<input id="song-file" type="file" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.ogg,.mid,.midi,.kar"></label><button id="song-tube" class="big">YouTube-Link</button><button id="song-hear" class="big quiet" aria-pressed="false"></button></div>
       <ul id="import-list"></ul>
       <h3>Volkslieder</h3>
       <ul id="song-list"></ul>
@@ -258,6 +259,14 @@
     <button id="keep-close" class="big">Alles klar</button></dialog>
 
   <dialog id="instruments"><h2>Instrumente</h2><p id="inst-text"></p><div id="inst-families"></div><button id="inst-done" class="big">Damit spielen</button></dialog>
+
+  <dialog id="tube">
+    <h2>Von YouTube</h2>
+    <form id="tube-form"><label for="tube-link">Link zum Video</label><input id="tube-link" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="https://youtu.be/…"><button class="big quiet">Video öffnen</button></form>
+    <div id="tube-video"></div>
+    <p id="tube-text" role="status"></p>
+    <div class="busy-actions"><button id="tube-hear" class="big" aria-pressed="false" hidden></button><button id="tube-close" class="link">Schließen</button></div>
+  </dialog>
 
   <dialog id="cut">
     <h2>Ausschnitt</h2>

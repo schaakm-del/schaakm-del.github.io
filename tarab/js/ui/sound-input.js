@@ -11,11 +11,11 @@ const MAX_LENGTH = 20 * 60; // Sekunden; entpackt belegt Ton ein Vielfaches der 
 const SURELY_SHORT = 5e6; // Byte; so klein ist auch schlecht aufgelöster Ton kaum länger, das Nachsehen lohnt nicht
 const HEAD_TIMEOUT = 3000;
 
+/** Kürzt einen Namen, möglichst zwischen zwei Wörtern. */
+export const shorten = (name, longest) => (name.length > longest ? name.slice(0, longest + 1).replace(/\s+\S*$/, '').slice(0, longest) : name);
+
 /** Lesbarer Name aus einem Dateinamen. */
-export function titleOf(file, longest) {
-  const name = file.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ').trim();
-  return name.length > longest ? name.slice(0, longest + 1).replace(/\s+\S*$/, '').slice(0, longest) : name; // möglichst zwischen zwei Wörtern kürzen
-}
+export const titleOf = (file, longest) => shorten(file.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ').trim(), longest);
 
 /** Spieldauer in Sekunden, ohne die Datei zu entpacken; NaN, wenn der Browser sie nicht nennt. */
 async function lengthOf(file) {
@@ -69,10 +69,10 @@ export async function withMelody({ toast }, samples, rate, use) {
 }
 
 /**
- * Aufnahme übers Mikrofon, höchstens longest Sekunden. onChange meldet Beginn und Ende, onSound(samples, rate) bekommt
+ * Aufnahme übers Mikrofon, höchstens longest Sekunden. onChange meldet Beginn und Ende, onOpen, dass das Mikrofon läuft, onSound(samples, rate) bekommt
  * das Gehörte ohne Stille am Rand. headphones wie bei openMic: true lässt das Signal unbearbeitet.
  */
-export function initTake(app, { longest, headphones, onChange, onSound }) {
+export function initTake(app, { longest, headphones, onChange, onOpen = () => {}, onSound }) {
   let take; // laufende Aufnahme: { mic, timer }, solange das Mikrofon öffnet: {}
   let ending; // gestoppte Aufnahme, deren letzte Töne noch kommen
 
@@ -86,6 +86,7 @@ export function initTake(app, { longest, headphones, onChange, onSound }) {
       if (take !== mine) { mic.release(); return; } // inzwischen weggetippt
       mine.mic = mic;
       mine.timer = setTimeout(stop, longest * 1000);
+      onOpen();
     } catch (error) {
       console.warn('Mikrofon:', error);
       if (take !== mine) return;

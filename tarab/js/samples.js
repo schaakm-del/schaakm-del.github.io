@@ -1,5 +1,6 @@
 // Klangverzeichnis: Einzeltöne, Schläge und Aufnahmen samt Quellen. Dateien liegen in ../klang/.
-// midi = gemessene Tonhöhe der Aufnahme, loop = nahtlose Schleife in Sekunden ab Einsatz.
+// midi = gemessene Tonhöhe der Aufnahme, loop = nahtlose Schleife in Sekunden ab Einsatz,
+// from = so viele Sekunden nach dem Einsatz beginnt der Ton erst, davor ist die Aufnahme überblasen und damit schief.
 
 /** Familien, nach denen die Auswahl sortiert ist */
 export const FAMILIES = { keys: 'Tasten und Bass', wind: 'Bläser', pluck: 'Gezupft und geschlagen', bow: 'Gestrichen' };
@@ -118,7 +119,7 @@ export const INSTRUMENTS = {
   ney: { name: "Ney", ar: "ناي", family: 'wind', kind: 'sustain', gain: 0.355, reverb: 0.4, release: 0.14, zones: [
     { file: 'ney-d4.mp3', midi: 61.99, loop: [0.50219955, 0.89403628] },
     { file: 'ney-c5.mp3', midi: 72.29, loop: [0.67285714, 1.66551020] },
-    { file: 'ney-ds5.mp3', midi: 74.74, loop: [0.69961451, 2.08410431] },
+    { file: 'ney-ds5.mp3', midi: 74.74, from: 0.06, loop: [0.69961451, 2.08410431] },
     { file: 'ney-as5.mp3', midi: 82.07, loop: [1.16306122, 2.07734694] },
     { file: 'ney-ds6.mp3', midi: 87.21, loop: [0.77623583, 1.27256236] },
   ] },

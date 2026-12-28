@@ -56,7 +56,7 @@ const NARROW = 0.4; // Halbtöne, um die ein Oberton danebenliegen darf
 const SEEN = 0.02; // darunter ist keine Tonhöhe zu erkennen
 const OVERTONES = [1, 2, 3, 4, 5, 6].map((h) => 12 * Math.log2(h)); // Halbtöne über dem Grundton
 const FIRM = 5; // so viel mehr als das Netz zählt die Lautstärke dafür, ob ein Ton sicher ist
-const DOUBT = -4; // darunter ist er zu unsicher und fällt weg
+const DOUBT = -3; // darunter ist er zu unsicher und fällt weg
 const STEADY = 0.35; // Halbtöne: was weniger schwankt, ist ein gerader Ton
 const BEND = 0.12; // Halbtöne zwischen zwei Punkten eines Tonverlaufs
 const ACCENT = 0.4; // so stark folgt die Lautstärke der Aufnahme

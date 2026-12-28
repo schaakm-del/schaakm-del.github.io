@@ -76,3 +76,12 @@ test('OwnBoards: beschädigte Daten und gesperrter Speicher halten nichts auf', 
   assert.equal(await boards.addClip(boards.list[0], 'bleibt', tone(1), RATE), false);
   assert.equal(boards.list[0].clips.length, 1); // bis zum Schließen spielbar
 });
+
+test('videoIn: findet das Video in jeder Art von YouTube-Link und sonst nichts', async () => {
+  const { videoIn } = await import('../tarab/js/ui/youtube.js');
+  for (const link of [
+    'https://youtu.be/M7lc1UVf-VE?si=abc', 'https://www.youtube.com/watch?v=M7lc1UVf-VE', 'https://m.youtube.com/watch?list=RD12&v=M7lc1UVf-VE&index=9',
+    'https://music.youtube.com/watch?v=M7lc1UVf-VE&feature=share', 'youtube.com/shorts/M7lc1UVf-VE', 'https://www.youtube.com/live/M7lc1UVf-VE?t=5', 'Hör mal: https://youtu.be/M7lc1UVf-VE super',
+  ]) assert.equal(videoIn(link), 'M7lc1UVf-VE', link);
+  for (const link of ['', 'M7lc1UVf-VE', 'https://example.com/watch?v=M7lc1UVf-VE', 'https://nichtyoutube.com/watch?v=M7lc1UVf-VE', 'https://www.youtube.com/@kanal', 'https://youtu.be/zukurz', 'https://youtu.be/M7lc1UVf-VE-zu-lang']) assert.equal(videoIn(link), undefined, link);
+});
